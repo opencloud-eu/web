@@ -14,6 +14,7 @@ import {
 import { unref } from 'vue'
 import { FolderLoaderOptions } from './types'
 import { DriveItem } from '@opencloud-eu/web-client/graph/generated'
+import { buildResourceFromDriveItem } from '@opencloud-eu/web-client'
 import {
   isLocationGuestLinkActive,
   isLocationSpacesActive,
@@ -66,8 +67,23 @@ export class FolderLoaderSpace implements FolderLoader {
           ? [...DavProperties.Default, DavProperty.DownloadURL]
           : DavProperties.Default
 
+        // Graph listing is opt-in while it is being validated against PROPFIND,
+        // toggle with localStorage.setItem('oc_graph_listing', '1').
+        const useGraphListing =
+          !isPublicSpaceResource(space) &&
+          (() => {
+            try {
+              return window.localStorage.getItem('oc_graph_listing') === '1'
+            } catch {
+              return false
+            }
+          })()
+
+        // eslint-disable-next-line prefer-const
         let { resource: currentFolder, children: resources } = yield* call(
-          webdav.listFiles(space, { path, fileId }, { signal: signal1, davProperties })
+          useGraphListing
+            ? listFilesViaGraph({ graphClient, webdav, space, path, fileId, signal: signal1 })
+            : webdav.listFiles(space, { path, fileId }, { signal: signal1, davProperties })
         )
 
         // a file can't be shown as folder -> show its parent folder and select the file instead
@@ -168,5 +184,49 @@ export class FolderLoaderSpace implements FolderLoader {
         throw error
       }
     }).restartable()
+  }
+}
+
+// listFilesViaGraph lists a folder through the graph children endpoint. The
+// current folder still comes from webdav: graph has no "stat this item" in the
+// listing call, and the loader needs it for the route correction.
+const listFilesViaGraph = async ({
+  graphClient,
+  webdav,
+  space,
+  path,
+  fileId,
+  signal
+}: {
+  graphClient: any
+  webdav: any
+  space: SpaceResource
+  path: string
+  fileId: string
+  signal: AbortSignal
+}) => {
+  const { resource: currentFolder } = await webdav.listFiles(
+    space,
+    { path, fileId },
+    { depth: 0, signal }
+  )
+
+  const driveItems = await graphClient.driveItems.listDriveItemChildren(
+    space.id.toString(),
+    currentFolder.id.toString(),
+    {
+      select: [
+        '@libre.graph.permissions.actions.allowedValues',
+        '@libre.graph.shareTypes'
+      ]
+    },
+    { signal }
+  )
+
+  return {
+    resource: currentFolder,
+    children: driveItems.map((item: DriveItem) =>
+      buildResourceFromDriveItem(item, space, { parentPath: currentFolder.path })
+    )
   }
 }
