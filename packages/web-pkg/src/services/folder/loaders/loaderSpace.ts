@@ -12,7 +12,6 @@ import {
   dirname
 } from '@opencloud-eu/web-client'
 import { unref } from 'vue'
-import { listFilesViaGraph } from './graphListing'
 import { DriveItem } from '@opencloud-eu/web-client/graph/generated'
 import {
   isLocationGuestLinkActive,
@@ -58,9 +57,8 @@ export class FolderLoaderSpace implements FolderLoader {
       try {
         resourcesStore.clearResourceList()
 
-        // eslint-disable-next-line prefer-const
         let { resource: currentFolder, children: resources } = yield* call(
-          listFilesViaGraph({ graphClient, space, path, fileId, signal: signal1 })
+          webdav.listFiles(space, { path, fileId }, { signal: signal1 })
         )
 
         // a file can't be shown as folder -> show its parent folder and select the file instead
