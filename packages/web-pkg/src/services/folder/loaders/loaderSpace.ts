@@ -26,7 +26,6 @@ import {
   setCurrentUserShareSpacePermissions
 } from '../../../helpers'
 import { useFileRouteReplace } from '../../../composables'
-import { DavProperties, DavProperty } from '@opencloud-eu/web-client/webdav'
 
 export class FolderLoaderSpace implements FolderLoader {
   public isEnabled(): boolean {
@@ -61,18 +60,9 @@ export class FolderLoaderSpace implements FolderLoader {
       try {
         resourcesStore.clearResourceList()
 
-        // public links need the download url to make previews work.
-        // copy the defaults instead of pushing into them, they are shared by all requests
-        const davProperties = isPublicSpaceResource(space)
-          ? [...DavProperties.Default, DavProperty.DownloadURL]
-          : DavProperties.Default
-
         // eslint-disable-next-line prefer-const
         let { resource: currentFolder, children: resources } = yield* call(
-          // public links have no drive, they are only reachable over webdav
-          isPublicSpaceResource(space)
-            ? webdav.listFiles(space, { path, fileId }, { signal: signal1, davProperties })
-            : listFilesViaGraph({ graphClient, space, path, fileId, signal: signal1 })
+          listFilesViaGraph({ graphClient, space, path, fileId, signal: signal1 })
         )
 
         // a file can't be shown as folder -> show its parent folder and select the file instead
