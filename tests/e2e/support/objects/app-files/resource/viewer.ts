@@ -4,7 +4,6 @@ import path from 'path'
 import { editor, sidebar } from '../utils'
 import { appConfig } from '../../../../playwright.config'
 import { waitProcessingToFinish } from '../fileEvents'
-import { encodeWebDavPath } from '../../../utils'
 import {
   appBarContextMenu,
   collaboraDocTextAreaSelector,
