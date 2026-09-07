@@ -324,8 +324,8 @@ const showDrop = async ({
   // fixes a timing issue with the rendering of the drop
   await awaitAnimationFrame()
 
-  if (!unref(drop)) {
-    // closed again, or unmounted, while we were waiting for the render
+  // escape can close the drop again while it is still positioning itself
+  if (!unref(isOpen) || !unref(drop)) {
     return
   }
 
@@ -363,6 +363,10 @@ const showDrop = async ({
       })
     ]
   })
+
+  if (!unref(isOpen) || !unref(drop)) {
+    return
+  }
 
   Object.assign(unref(drop).style, { left: `${x}px`, top: `${y}px` })
   unref(anchor)?.setAttribute('aria-expanded', 'true')
@@ -581,6 +585,23 @@ const anchorListenerTarget = computed(() => {
   return unref(anchor)
 })
 useEventListener(anchorListenerTarget, 'keydown', handleAnchorKeydown)
+
+// Escape has to close the drop even when the focus never entered it, which is
+// the case whenever it was opened by pointer: a context menu on right click for
+// instance. Tied to isOpen rather than to the drop element, so a key pressed
+// while the drop is still positioning itself closes it as well. A key pressed
+// inside the drop never gets here, the drop's own handler stops it.
+useEventListener(
+  () => (unref(isOpen) ? document : null),
+  'keydown',
+  (event: KeyboardEvent) => {
+    if (event.code !== 'Escape') {
+      return
+    }
+    hideDrop()
+    unref(anchor)?.focus()
+  }
+)
 useEventListener(
   () => (mode === 'click' ? unref(anchorListenerTarget) : null),
   'click',
