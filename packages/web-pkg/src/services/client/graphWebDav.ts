@@ -35,7 +35,9 @@ export function createGraphWebDav(inner: WebDAV, graphClient: () => Graph): WebD
         { signal: options?.signal }
       )
 
-      return buildResourceFromDriveItem(driveItem, space, '', pathOf(driveItem, space, resource))
+      return buildResourceFromDriveItem(driveItem, space, {
+        path: pathOf(driveItem, space, resource)
+      })
     }
   }
 }
