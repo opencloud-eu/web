@@ -19,6 +19,7 @@ import {
   resourceNameSelector,
   subContextMenuAction
 } from './shared'
+import { isFolderListingResponse } from '../../../utils/folderListing'
 
 const topbarFilenameSelector = '#app-top-bar-resource .oc-resource-name'
 const appBarSaveAsButton = '#oc-openfile-contextmenu .oc-files-actions-save-as-trigger'
@@ -168,7 +169,7 @@ export const editTextDocument = async ({
   await page.locator(textEditorPlainTextInput).fill(content)
   const [putRequest] = await Promise.all([
     page.waitForResponse((resp) => resp.status() === 204 && resp.request().method() === 'PUT'),
-    page.waitForResponse((resp) => resp.status() === 207 && resp.request().method() === 'PROPFIND'),
+    page.waitForResponse(isFolderListingResponse),
     page.locator(saveTextFileInEditorButton).click()
   ])
 
