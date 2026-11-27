@@ -116,24 +116,24 @@ describe('useFileActionsCreateNewFile', () => {
   })
 
   describe('quickCreateActions', () => {
-    it('only contains actions of file extensions with quickCreate enabled', () => {
+    it('only contains actions of file extensions that opt in to quick create', () => {
       getWrapper({
         fileExtensions: [
+          { extension: 'txt', quickCreate: false },
+          { extension: 'odp', quickCreate: true },
+          { extension: 'md' },
+          { extension: 'ocnote', quickCreate: true }
+        ].map(({ extension, quickCreate }) =>
           mock<ApplicationFileExtension>({
             app: 'text-editor',
-            extension: 'ocnote',
-            newFileMenu: { menuTitle: vi.fn(), quickCreate: true }
-          }),
-          mock<ApplicationFileExtension>({
-            app: 'text-editor',
-            extension: 'txt',
-            newFileMenu: { menuTitle: vi.fn(), quickCreate: false }
+            extension,
+            newFileMenu: { menuTitle: vi.fn(), quickCreate }
           })
-        ],
+        ),
         setup: ({ actions, quickCreateActions }) => {
-          expect(unref(actions).map(({ ext }) => ext)).toEqual(['ocnote', 'txt'])
-          expect(unref(quickCreateActions).map(({ ext }) => ext)).toEqual(['ocnote'])
-          expect(unref(quickCreateActions)[0]).toBe(unref(actions)[0])
+          expect(unref(actions).map(({ ext }) => ext)).toEqual(['txt', 'odp', 'md', 'ocnote'])
+          expect(unref(quickCreateActions).map(({ ext }) => ext)).toEqual(['odp', 'ocnote'])
+          expect(unref(quickCreateActions)[0]).toBe(unref(actions)[1])
         }
       })
     })

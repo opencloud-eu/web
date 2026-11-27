@@ -33,7 +33,7 @@ export const useUploadActions = (): ComputedRef<ActionExtension[]> => {
       action: unref(createNewShortcutActions)[0]
     },
     ...unref(quickCreateActions).map((action): ActionExtension => ({
-      id: `com.github.opencloud-eu.web.files.quick-create.new-file.${action.ext || 'default'}`,
+      id: `com.github.opencloud-eu.web.files.quick-create.new-file.${action.ext}`,
       extensionPointIds: [quickCreateExtensionPoint.id],
       type: 'action',
       action

@@ -57,9 +57,25 @@ describe('QuickCreateItem', () => {
     expect(wrapper.find('button').classes()).toContain('justify-center')
   })
 
+  it('has no gap next to the hidden text in icon only mode', () => {
+    const { wrapper } = getWrapper({ iconOnly: true })
+    expect(wrapper.find('button').classes()).toContain('gap-0')
+  })
+
   it('disables the button if the action is disabled', () => {
     const { wrapper } = getWrapper({ action: getAction({ isDisabled: () => true }) })
     expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+  })
+
+  it('renders a placeholder that is neither identifiable nor interactive', async () => {
+    const action = getAction({ id: 'quick-create-note' })
+    const { wrapper } = getWrapper({ action, placeholder: true })
+    const button = wrapper.find('button')
+    expect(button.attributes('id')).toBeUndefined()
+    expect(button.classes()).not.toContain('oc-files-actions-create-new-file')
+    expect(button.classes()).not.toContain('quick-create-item-ocnote')
+    await button.trigger('click')
+    expect(action.handler).not.toHaveBeenCalled()
   })
 })
 
@@ -79,11 +95,12 @@ function getAction(opts: Partial<FileAction> = {}) {
 function getWrapper({
   action = getAction(),
   space = mock<SpaceResource>(),
-  iconOnly = false
+  iconOnly = false,
+  placeholder = false
 }: Partial<PartialComponentProps<typeof QuickCreateItem>> = {}) {
   return {
     wrapper: mount(QuickCreateItem, {
-      props: { action, space, iconOnly },
+      props: { action, space, iconOnly, placeholder },
       global: { plugins: [...defaultPlugins()], stubs: { ResourceIcon: true } }
     })
   }

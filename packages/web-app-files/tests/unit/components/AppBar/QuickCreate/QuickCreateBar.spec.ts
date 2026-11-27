@@ -14,7 +14,8 @@ vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
 
 vi.mock('@vueuse/core', async (importOriginal) => ({
   ...(await importOriginal<any>()),
-  useElementSize: vi.fn()
+  useElementSize: vi.fn(),
+  useResizeObserver: vi.fn()
 }))
 
 const selectors = {
@@ -42,18 +43,15 @@ describe('QuickCreateBar', () => {
     expect(wrapper.find(selectors.bar).exists()).toBe(false)
   })
 
-  it('sorts app file types first, then custom actions, then external file types', () => {
+  it('keeps the order of the registered actions', () => {
     const { wrapper } = getWrapper({
-      actions: [
-        createAction('custom', ''),
-        createAction('create-new-file', 'ocnote'),
-        createAction('create-new-file', 'odt', { isExternal: true })
-      ]
+      actions: ['ocnote', 'excalidraw', 'odt'].map((ext) => createAction('create-new-file', ext))
     })
-    const names = getItems(wrapper).map((item) => item.props('action').name)
-    const exts = getItems(wrapper).map((item) => item.props('action').ext)
-    expect(names).toEqual(['create-new-file', 'custom', 'create-new-file'])
-    expect(exts).toEqual(['ocnote', '', 'odt'])
+    expect(getItems(wrapper).map((item) => item.props('action').ext)).toEqual([
+      'ocnote',
+      'excalidraw',
+      'odt'
+    ])
   })
 
   it('shows all actions with labels if they fit', () => {
@@ -67,28 +65,25 @@ describe('QuickCreateBar', () => {
     expect(wrapper.find(selectors.moreBtn).exists()).toBe(false)
   })
 
-  it('moves exceeding actions into the more menu', () => {
+  it('moves exceeding actions into the more menu', async () => {
     const actions = ['a', 'b', 'c', 'd', 'e'].map((ext) => createAction('create-new-file', ext))
-    // 3 label items (3 * 224 + 2 * 8) + more button (8 + 36) fit into 750px
-    const { wrapper } = getWrapper({ width: 750, actions })
-    const visible = getItems(wrapper).filter((item) => item.props('appearance') !== 'raw')
+    // 3 items (3 * 200 + 2 * 8) + more button (8 + 36) fit into 700px
+    const { wrapper } = getWrapper({ width: 700, itemWidth: 200, actions })
+    await nextTick()
     const overflow = wrapper.findComponent(selectors.drop).findAllComponents(QuickCreateItem)
-    expect(visible.map((item) => item.props('action').ext)).toEqual(['a', 'b', 'c'])
+    expect(getItems(wrapper).map((item) => item.props('action').ext)).toEqual(['a', 'b', 'c'])
     expect(overflow.map((item) => item.props('action').ext)).toEqual(['d', 'e'])
     expect(wrapper.find(selectors.moreBtn).exists()).toBe(true)
   })
 
-  it('scales the item widths with the root font size', () => {
-    document.documentElement.style.fontSize = '20px'
-    try {
-      const actions = ['a', 'b', 'c', 'd', 'e'].map((ext) => createAction('create-new-file', ext))
-      // 2 label items (2 * 280 + 10) + more button (10 + 45) fit into 900px, 3 at 16px
-      const { wrapper } = getWrapper({ width: 900, actions })
-      const visible = getItems(wrapper).filter((item) => item.props('appearance') !== 'raw')
-      expect(visible.map((item) => item.props('action').ext)).toEqual(['a', 'b'])
-    } finally {
-      document.documentElement.style.fontSize = ''
-    }
+  it('measures all actions in the current mode', () => {
+    const actions = ['a', 'b', 'c'].map((ext) => createAction('create-new-file', ext))
+    const { wrapper } = getWrapper({ width: 400, itemWidth: 200, actions })
+    const placeholders = wrapper
+      .findAllComponents(QuickCreateItem)
+      .filter((item) => item.props('placeholder'))
+    expect(placeholders.length).toBe(3)
+    expect(placeholders.every((item) => item.props('iconOnly'))).toBe(true)
   })
 
   it('keeps the previous actions while the next folder is loading', async () => {
@@ -115,17 +110,25 @@ describe('QuickCreateBar', () => {
   })
 })
 
+// visible items of the bar, without the measuring placeholders and the more menu items
 function getItems(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
-  return wrapper.findAllComponents(QuickCreateItem)
+  return wrapper
+    .findAllComponents(QuickCreateItem)
+    .filter((item) => !item.props('placeholder') && item.props('appearance') !== 'raw')
 }
 
 function getWrapper({
   actions = [],
-  width = 0
+  width = 0,
+  itemWidth = 0
 }: {
   actions?: FileAction[] | Ref<FileAction[]>
   width?: number
+  itemWidth?: number
 }) {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+    mock<DOMRect>({ width: itemWidth })
+  )
   vi.mocked(useFileActions).mockReturnValue(
     mock<ReturnType<typeof useFileActions>>({ getExtensionActions: () => unref(actions) })
   )

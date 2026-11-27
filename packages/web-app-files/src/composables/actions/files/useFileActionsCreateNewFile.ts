@@ -157,8 +157,9 @@ export const useFileActionsCreateNewFile = () => {
     })
   }
 
-  const actionsWithExtension = computed(() => {
-    const actions: { action: FileAction; appFileExtension: ApplicationFileExtension }[] = []
+  const newFileActions = computed(() => {
+    const actions: FileAction[] = []
+    const quickCreateActions: FileAction[] = []
     // make sure there is only one action for a file extension/mime-type
     // if there are
     // - multiple ApplicationFileExtensions with priority
@@ -210,19 +211,17 @@ export const useFileActionsCreateNewFile = () => {
         ext: appFileExtension.extension,
         isExternal: appFileExtension.app?.startsWith('external-')
       }
-      actions.push({ action, appFileExtension })
+      actions.push(action)
+      if (appFileExtension.newFileMenu.quickCreate) {
+        quickCreateActions.push(action)
+      }
     }
 
-    return actions
+    return { actions, quickCreateActions }
   })
 
-  const actions = computed(() => unref(actionsWithExtension).map(({ action }) => action))
-
-  const quickCreateActions = computed(() =>
-    unref(actionsWithExtension)
-      .filter(({ appFileExtension }) => appFileExtension.newFileMenu.quickCreate)
-      .map(({ action }) => action)
-  )
+  const actions = computed(() => unref(newFileActions).actions)
+  const quickCreateActions = computed(() => unref(newFileActions).quickCreateActions)
 
   return {
     actions,

@@ -13,7 +13,7 @@
         :view-modes="viewModes"
         @item-dropped="fileDropped"
       >
-        <template v-if="displayFullAppBar" #actions>
+        <template v-if="displayFullAppBar && (!folderNotFound || areResourcesLoading)" #actions>
           <quick-create-bar :space="space" />
         </template>
       </app-bar>

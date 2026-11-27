@@ -15,6 +15,9 @@ import { useActionExtensionCreateFromTemplate } from './extensions'
 import { useCreateFileHandler } from './composables'
 import { getMimeTypeDescription } from './helpers'
 
+// file types shown in the quick-create bar of the files app
+const quickCreateExtensions = ['odt', 'odp']
+
 export default defineWebApplication({
   setup(options) {
     const { $gettext } = useGettext()
@@ -70,8 +73,8 @@ export default defineWebApplication({
           ...(mimeType.allow_creation && {
             newFileMenu: {
               menuTitle: () => mimeType.name,
-              quickCreate: true,
-              ...(description && { description })
+              ...(description && { description }),
+              quickCreate: quickCreateExtensions.includes(mimeType.ext)
             }
           }),
           createFileHandler
