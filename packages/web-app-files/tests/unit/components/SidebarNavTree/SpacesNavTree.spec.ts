@@ -1,5 +1,5 @@
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
-import { useSpacesStore } from '@opencloud-eu/web-pkg'
+import { getVaultClaim, useSpacesStore, VaultClaim } from '@opencloud-eu/web-pkg'
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { mock } from 'vitest-mock-extended'
@@ -7,6 +7,11 @@ import { RouteLocationNormalizedLoaded } from 'vue-router'
 import SpacesNavTree from '../../../../src/components/SidebarNavTree/SpacesNavTree.vue'
 import NavTreeNode from '../../../../src/components/SidebarNavTree/NavTreeNode.vue'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
+
+vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@opencloud-eu/web-pkg')>()),
+  getVaultClaim: vi.fn(() => null)
+}))
 
 function space(name: string, { driveType = 'project', disabled = false } = {}) {
   return {
@@ -22,6 +27,19 @@ function space(name: string, { driveType = 'project', disabled = false } = {}) {
 }
 
 describe('SpacesNavTree', () => {
+  beforeEach(() => {
+    vi.mocked(getVaultClaim).mockReturnValue(null)
+  })
+
+  it('leaves spaces that are vaults out', () => {
+    vi.mocked(getVaultClaim).mockImplementation((_registry, { name }) => {
+      return name === 'Secrets' ? ({ vaultRoot: '/' } as VaultClaim) : null
+    })
+    const { wrapper } = getWrapper({ spaces: [space('Secrets'), space('Marketing')] })
+
+    const nodes = wrapper.findAllComponents(NavTreeNode)
+    expect(nodes.map((node) => node.props('resource').name)).toEqual(['Marketing'])
+  })
   it('lists the enabled project spaces sorted by name', () => {
     const { wrapper } = getWrapper({
       spaces: [
@@ -64,6 +82,18 @@ describe('SpacesNavTree', () => {
     expect(marketingNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('true')
     expect(salesNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('false')
     expect(wrapper.find('[aria-current="location"]').text()).toBe('docs')
+  })
+  it('lists the root of a space once when it reveals the current location in it', async () => {
+    const marketing = space('Marketing')
+    const { mocks } = getWrapper({
+      spaces: [marketing, space('Sales')],
+      currentSpace: marketing,
+      driveAliasAndItem: 'project/Marketing/docs'
+    })
+    await flushPromises()
+
+    const listedPaths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
+    expect(listedPaths).toEqual(['/'])
   })
   it('does not reveal the location again when another space gets added', async () => {
     const marketing = space('Marketing')

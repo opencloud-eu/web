@@ -1,5 +1,5 @@
-import { computed, MaybeRefOrGetter, onBeforeUnmount, Ref, ref, toValue, unref, watch } from 'vue'
-import { useTimeoutFn } from '@vueuse/core'
+import { Ref, ref, unref, watch } from 'vue'
+import { useEventListener, useTimeoutFn } from '@vueuse/core'
 
 /** how long an allowed drag has to rest on a collapsed element before it expands */
 export const dragOverExpandDelay = 800
@@ -15,8 +15,8 @@ export function useDragOverExpand({
   isExpanded,
   expand
 }: {
-  /** whether the drag counts, no listeners without it */
-  isAllowed: MaybeRefOrGetter<((event: DragEvent) => boolean) | undefined>
+  /** whether the drag counts */
+  isAllowed: (event: DragEvent) => boolean
   isExpanded: Ref<boolean>
   expand: () => void
 }) {
@@ -31,27 +31,15 @@ export function useDragOverExpand({
     start()
   })
 
-  // a drag can end without leaving the element (e.g. cancelled via Escape or dropped elsewhere)
-  function stopListening() {
-    document.removeEventListener('dragend', reset)
-    document.removeEventListener('drop', reset)
-  }
-
   function reset() {
-    stopListening()
     isDragOver.value = false
   }
 
+  // a drag can end without leaving the element (e.g. cancelled via Escape or dropped elsewhere)
+  useEventListener(document, ['dragend', 'drop'], reset)
+
   function onDragOver(event: DragEvent) {
-    const allowed = toValue(isAllowed)?.(event) === true
-    if (allowed && !unref(isDragOver)) {
-      document.addEventListener('dragend', reset)
-      document.addEventListener('drop', reset)
-    }
-    if (!allowed) {
-      stopListening()
-    }
-    isDragOver.value = allowed
+    isDragOver.value = isAllowed(event)
   }
 
   function onDragLeave(event: DragEvent) {
@@ -61,14 +49,11 @@ export function useDragOverExpand({
     reset()
   }
 
-  const dragOverExpandListeners = computed(() => {
-    if (!toValue(isAllowed)) {
-      return {}
-    }
-    return { dragenter: onDragOver, dragover: onDragOver, dragleave: onDragLeave }
-  })
-
-  onBeforeUnmount(reset)
+  const dragOverExpandListeners = {
+    dragenter: onDragOver,
+    dragover: onDragOver,
+    dragleave: onDragLeave
+  }
 
   return { dragOverExpandListeners }
 }

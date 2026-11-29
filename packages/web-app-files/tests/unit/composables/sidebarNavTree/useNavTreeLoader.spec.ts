@@ -2,11 +2,10 @@ import { HttpError, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { DavProperty, ListFilesResult } from '@opencloud-eu/web-client/webdav'
 import {
   getVaultClaim,
-  resolveVaultEngine,
   useMessages,
   useResourcesStore,
-  VaultClaim,
-  VaultEngine
+  useSpacesStore,
+  VaultClaim
 } from '@opencloud-eu/web-pkg'
 import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { mock } from 'vitest-mock-extended'
@@ -18,8 +17,7 @@ import { getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@opencloud-eu/web-pkg')>()),
-  getVaultClaim: vi.fn(() => null),
-  resolveVaultEngine: vi.fn(() => Promise.resolve(null))
+  getVaultClaim: vi.fn(() => null)
 }))
 
 const space = { id: 'space-1' } as SpaceResource
@@ -32,7 +30,6 @@ function folder(path: string) {
 describe('useNavTreeLoader', () => {
   beforeEach(() => {
     vi.mocked(getVaultClaim).mockReturnValue(null)
-    vi.mocked(resolveVaultEngine).mockResolvedValue(null)
   })
 
   it('loads the subfolders with depth 1 and only the props the tree needs', async () => {
@@ -54,6 +51,7 @@ describe('useNavTreeLoader', () => {
         depth: 1,
         davProperties: [
           DavProperty.FileId,
+          DavProperty.FileParent,
           DavProperty.Name,
           DavProperty.ResourceType,
           DavProperty.Permissions
@@ -235,27 +233,47 @@ describe('useNavTreeLoader', () => {
     expect(paths).toEqual(['/a'])
     expect(store.getNode(getNavTreeNodeKey(space.id, '/b')).isOutdated).toBe(true)
   })
-  describe('vaults', () => {
-    beforeEach(() => {
-      vi.mocked(getVaultClaim).mockReturnValue(mock<VaultClaim>({ vaultRoot: '/a' }))
+  it('leaves vaults out of the subfolders', async () => {
+    vi.mocked(getVaultClaim).mockImplementation((_registry, _space, path) => {
+      return path === '/a/secret.vault' ? mock<VaultClaim>({ vaultRoot: path }) : null
+    })
+    const { loadFolders, mocks, store } = getWrapper()
+    mocks.$clientService.webdav.listFiles.mockResolvedValue({
+      resource: mock<Resource>(),
+      children: [folder('/a/docs'), folder('/a/secret.vault')]
     })
 
-    it('does not list a locked vault, its names are ciphertext', async () => {
-      const { loadFolders, mocks, store } = getWrapper()
+    await loadFolders(space, '/a')
 
-      await loadFolders(space, '/a')
+    expect(store.getNode(key).folders.map(({ path }) => path)).toEqual(['/a/docs'])
+  })
+  describe('permissions of a project space', () => {
+    const projectSpace = { id: 'project-1', driveType: 'project' } as SpaceResource
 
-      expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
-      expect(store.getNode(key)).toEqual({ folders: [], isLoading: false, isLocked: true })
-    })
-    it('lists an unlocked vault', async () => {
-      vi.mocked(resolveVaultEngine).mockResolvedValue(mock<VaultEngine>())
+    it('get loaded with its root, they tell whether resources can be dropped into the root', async () => {
       const { loadFolders, mocks } = getWrapper()
       mocks.$clientService.webdav.listFiles.mockResolvedValue({ resource: mock<Resource>() })
+      const loadGraphPermissions = vi
+        .spyOn(useSpacesStore(), 'loadGraphPermissions')
+        .mockResolvedValue(undefined)
 
-      await loadFolders(space, '/a')
+      await loadFolders(projectSpace, '/')
 
-      expect(mocks.$clientService.webdav.listFiles).toHaveBeenCalledOnce()
+      expect(loadGraphPermissions).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ ids: ['project-1'] })
+      )
+    })
+    it.each([
+      { name: 'a folder below the root', loadedSpace: projectSpace, path: '/a' },
+      { name: 'a personal space', loadedSpace: space, path: '/' }
+    ])('do not get loaded for $name', async ({ loadedSpace, path }) => {
+      const { loadFolders, mocks } = getWrapper()
+      mocks.$clientService.webdav.listFiles.mockResolvedValue({ resource: mock<Resource>() })
+      const loadGraphPermissions = vi.spyOn(useSpacesStore(), 'loadGraphPermissions')
+
+      await loadFolders(loadedSpace, path)
+
+      expect(loadGraphPermissions).not.toHaveBeenCalled()
     })
   })
   it('drops the result if the tree got forgotten in the meantime', async () => {

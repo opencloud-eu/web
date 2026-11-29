@@ -24,23 +24,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, unref, watch } from 'vue'
+import { computed, unref, watch } from 'vue'
 import { SpaceResource } from '@opencloud-eu/web-client'
 import { useSpacesStore } from '@opencloud-eu/web-pkg'
 import NavTreeNode from './NavTreeNode.vue'
 import NavTreeRoot from './NavTreeRoot.vue'
 import NavTreeStatus from './NavTreeStatus.vue'
 import { useSidebarNavTreeStore } from '../../composables/piniaStores'
-import {
-  useNavTreeLoader,
-  useNavTreeExpand,
-  useNavTreeReveal
-} from '../../composables/sidebarNavTree'
+import { useNavTreeExpand, useNavTreeReveal } from '../../composables/sidebarNavTree'
 import { getNavTreeNodeKey } from '../../helpers/sidebarNavTree'
 
 const spacesStore = useSpacesStore()
 const navTreeStore = useSidebarNavTreeStore()
-const { loadFolders } = useNavTreeLoader()
 
 const personalSpace = computed(() => spacesStore.personalSpace)
 const treeSpaces = computed<SpaceResource[]>(() => {
@@ -57,25 +52,18 @@ const areFoldersKnown = computed(() => {
   return !!unref(rootKey) && navTreeStore.areFoldersKnown(unref(rootKey))
 })
 
-// the tree got expanded, or the personal space got loaded meanwhile
+// the tree got expanded (again), or the personal space got loaded meanwhile: its folders get
+// loaded, the remembered expanded ones below as well
+const { expandFolder } = useNavTreeExpand()
 watch(
   rootKey,
   (key) => {
-    if (!key) {
-      return
+    if (key) {
+      expandFolder(unref(personalSpace), '/')
     }
-    loadFolders(unref(personalSpace), '/', { notifyOnFailure: true })
   },
   { immediate: true }
 )
 
 useNavTreeReveal({ spaces: treeSpaces })
-
-// the tree got expanded (again), its remembered expanded folders are visible again
-const { refreshExpandedBelow } = useNavTreeExpand()
-onMounted(() => {
-  if (unref(personalSpace)) {
-    refreshExpandedBelow(unref(personalSpace), '/')
-  }
-})
 </script>

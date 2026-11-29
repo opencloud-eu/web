@@ -5,7 +5,7 @@ import { AppNavigationItemDrop, useSpacesStore } from '@opencloud-eu/web-pkg'
 import { getNavTreeDropRefusalMessage } from '../../helpers/sidebarNavTreeDrop'
 import { useNavTreeDrop } from './useNavTreeDrop'
 
-export interface NavTreeRootDrag {
+export interface NavItemDrag {
   drop: AppNavigationItemDrop
   expandOnDragOver: (event: DragEvent) => boolean
 }
@@ -14,7 +14,7 @@ export interface NavTreeRootDrag {
  * The Personal nav item is a drop target for the root of the personal space, the same as its
  * node would be, and expands while a drag that could go into it rests on it.
  */
-export function usePersonalNavItemDrag(): NavTreeRootDrag {
+export function usePersonalNavItemDrag(): NavItemDrag {
   const spacesStore = useSpacesStore()
   const { getDropTarget, canExpandOnDragOver } = useNavTreeDrop()
 
@@ -40,7 +40,7 @@ export function usePersonalNavItemDrag(): NavTreeRootDrag {
  * The Spaces nav item is no drop target, but explains that items not all of one project space
  * can't go into it. It expands while a drag that could go into their space rests on it.
  */
-export function useSpacesNavItemDrag(): NavTreeRootDrag {
+export function useSpacesNavItemDrag(): NavItemDrag {
   const { $gettext } = useGettext()
   const spacesStore = useSpacesStore()
   const { canExpandOnDragOver, getDraggedResources } = useNavTreeDrop()

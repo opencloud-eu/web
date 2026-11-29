@@ -343,7 +343,9 @@ const dropItemStyling = (
   if (!isDropAllowed(item, index)) {
     return
   }
-  if (!isDropAccepted(event)) return
+  if (!isDropAccepted(event)) {
+    return
+  }
   if ((event.currentTarget as HTMLElement)?.contains(event.relatedTarget as HTMLElement)) {
     return
   }

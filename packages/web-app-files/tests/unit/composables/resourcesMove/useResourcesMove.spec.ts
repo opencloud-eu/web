@@ -284,6 +284,23 @@ describe('useResourcesMove', () => {
 
       expect(useResourcesStore().upsertResource).toHaveBeenCalledExactlyOnceWith(fetched)
     })
+    it('replaces the row of a folder that got replaced by one moved into the open folder', async () => {
+      const replaced = resource('old', 'space-a', '/target/a1')
+      const { moveResources, startWorker, mocks } = getWrapper({
+        currentFolder: targetFolder,
+        resources: [replaced, resource('other', 'space-a', '/target/other')]
+      })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+      const fetched = { ...moved, path: '/target/a1' } as Resource
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(fetched)
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [fetched], failed: [] })
+
+      const { removeResources, upsertResource } = useResourcesStore()
+      expect(removeResources).toHaveBeenCalledWith([replaced])
+      expect(upsertResource).toHaveBeenCalledExactlyOnceWith(fetched)
+    })
     it('does not list a folder that got moved elsewhere', async () => {
       const currentFolder = resource('other', 'space-a', '/other')
       const { moveResources, startWorker, mocks } = getWrapper({ currentFolder })
@@ -294,6 +311,20 @@ describe('useResourcesMove', () => {
 
       expect(mocks.$clientService.webdav.getFileInfo).not.toHaveBeenCalled()
       expect(useResourcesStore().upsertResource).not.toHaveBeenCalled()
+    })
+    it('leaves a view without an open folder alone, e.g. a shared folder in "Shared with others"', async () => {
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+      const { moveResources, startWorker } = getWrapper({
+        resources: [moved],
+        routeName: 'files-shares-with-others'
+      })
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [moved], failed: [] })
+
+      const { removeResources, upsertResource } = useResourcesStore()
+      expect(removeResources).not.toHaveBeenCalled()
+      expect(upsertResource).not.toHaveBeenCalled()
     })
   })
   it('starts a worker for each transfer', async () => {
@@ -312,8 +343,16 @@ describe('useResourcesMove', () => {
 function getWrapper({
   transferError,
   transferData,
-  currentFolder = null
-}: { transferError?: Error; transferData?: unknown[]; currentFolder?: Resource } = {}) {
+  currentFolder = null,
+  resources = [],
+  routeName = 'files-spaces-generic'
+}: {
+  transferError?: Error
+  transferData?: unknown[]
+  currentFolder?: Resource
+  resources?: Resource[]
+  routeName?: string
+} = {}) {
   const showResultMessage = vi.fn()
   const openFolders: Resource[] = []
   const transfers: {
@@ -334,9 +373,10 @@ function getWrapper({
         transfers.push({ sourceSpace, resources, targetSpace, targetFolder })
         openFolders.push(unref(openFolder))
         const data =
-          transferData ??
+          transferData ||
           resources.map((resource) => ({
             resource,
+            targetSpace,
             path: `${targetFolder.path}/${resource.id}`,
             transferType: TransferType.MOVE
           }))
@@ -357,7 +397,7 @@ function getWrapper({
   )
 
   const mocks = defaultComponentMocks({
-    currentRoute: mock<RouteLocation>({ name: 'files-spaces-generic' })
+    currentRoute: mock<RouteLocation>({ name: routeName })
   })
   let instance: ReturnType<typeof useResourcesMove>
   getComposableWrapper(
@@ -367,7 +407,7 @@ function getWrapper({
     {
       mocks,
       provide: mocks,
-      pluginOptions: { piniaOptions: { resourcesStore: { currentFolder } } }
+      pluginOptions: { piniaOptions: { resourcesStore: { currentFolder, resources } } }
     }
   )
   return {
@@ -376,7 +416,6 @@ function getWrapper({
     transfers,
     openFolders,
     startWorker,
-    showResultMessage,
-    mocks
+    showResultMessage
   }
 }

@@ -7,7 +7,7 @@ import {
 } from '@opencloud-eu/web-client'
 import type { Language } from 'vue3-gettext'
 import { isResourceDrag, locationSpacesGeneric } from '@opencloud-eu/web-pkg'
-import { isNavTreePathBelow, normalizeNavTreePath } from './sidebarNavTree'
+import { isPathAtOrBelow, normalizePath } from './path'
 
 // views that list resources of several folders and spaces
 const commonSourceRouteNames: (string | symbol)[] = [
@@ -61,7 +61,13 @@ export function getNavTreeDraggedResources({
 
 /** why resources can't be dropped onto a folder of the sidebar nav tree */
 export type NavTreeDropRefusal =
-  'notMovable' | 'otherSpace' | 'vault' | 'intoItself' | 'sameFolder' | 'noPermission'
+  | 'notMovable'
+  | 'otherSpace'
+  | 'intoItself'
+  | 'sameFolder'
+  | 'noPermission'
+  /** the permissions of the target aren't known yet, e.g. of a project space nobody opened */
+  | 'permissionsPending'
 
 /**
  * Decides whether dragged resources can be moved into a folder of the sidebar nav tree. Cheap and
@@ -72,7 +78,6 @@ export function getNavTreeDropRefusal({
   areMovable,
   targetSpace,
   targetFolder,
-  isVaultInvolved,
   canUploadIntoTarget
 }: {
   /** the dragged resources, possibly of different folders and spaces */
@@ -81,9 +86,8 @@ export function getNavTreeDropRefusal({
   areMovable: boolean
   targetSpace: SpaceResource
   targetFolder: Resource
-  /** whether the target or one of the resources is a vault or in one */
-  isVaultInvolved: boolean
-  canUploadIntoTarget: boolean
+  /** null while the permissions of the target aren't known */
+  canUploadIntoTarget: boolean | null
 }): NavTreeDropRefusal | null {
   if (!areMovable) {
     return 'notMovable'
@@ -93,20 +97,17 @@ export function getNavTreeDropRefusal({
   if (resources.some(({ storageId }) => storageId !== targetSpace.id)) {
     return 'otherSpace'
   }
-  // moves are vault-unaware, they would read and write the encrypted files at cleartext paths
-  if (isVaultInvolved) {
-    return 'vault'
-  }
 
-  const targetPath = normalizeNavTreePath(targetFolder.path)
-  const isIntoItself = resources.some(({ path }) => {
-    return targetPath === normalizeNavTreePath(path) || isNavTreePathBelow(targetPath, path)
-  })
+  const targetPath = normalizePath(targetFolder.path)
+  const isIntoItself = resources.some(({ path }) => isPathAtOrBelow(targetPath, path))
   if (isIntoItself) {
     return 'intoItself'
   }
-  if (resources.every(({ path }) => normalizeNavTreePath(dirname(path)) === targetPath)) {
+  if (resources.every(({ path }) => normalizePath(dirname(path)) === targetPath)) {
     return 'sameFolder'
+  }
+  if (canUploadIntoTarget === null) {
+    return 'permissionsPending'
   }
   if (!canUploadIntoTarget) {
     return 'noPermission'
@@ -121,19 +122,21 @@ export function getNavTreeDropRefusalMessage(
   const messages: Record<NavTreeDropRefusal, () => string> = {
     notMovable: () => $gettext("One or more items can't be moved"),
     otherSpace: () => $gettext("Items can't be moved to another space"),
-    vault: () => $gettext('Moving items into or out of a vault by drag and drop is not supported'),
     intoItself: () => $gettext("A folder can't be moved into itself"),
     sameFolder: () => $gettext('The items are already in this folder'),
-    noPermission: () => $gettext("You don't have permission to move items here")
+    noPermission: () => $gettext("You don't have permission to move items here"),
+    // no hint while they're loading
+    permissionsPending: () => ''
   }
   return messages[refusal]()
 }
 
 /**
  * Whether a folder expands while a drag rests on it: when the drop is allowed, or only refused
- * because the items already are in the folder, as they can still be dropped into a subfolder.
- * For every other reason nothing below could accept them either.
+ * because the items already are in the folder, as they can still be dropped into a subfolder, or
+ * because its permissions are still loading, the folders below know theirs. For every other reason
+ * nothing below could accept them either.
  */
 export function canAutoExpand(refusal: NavTreeDropRefusal | null) {
-  return refusal === null || refusal === 'sameFolder'
+  return refusal === null || refusal === 'sameFolder' || refusal === 'permissionsPending'
 }
