@@ -3,8 +3,10 @@ import { useWebWorkersStore } from '../../piniaStores/webWorkers'
 import { useAuthStore, useConfigStore, useVaultStore } from '../../piniaStores'
 import { useLoadingService } from '../../loadingService'
 import { useRequestHeaders } from '../../requestHeaders'
-import { createHttpError, type HttpError, type Resource, urlJoin } from '@opencloud-eu/web-client'
+import { createHttpError, type HttpError, type Resource } from '@opencloud-eu/web-client'
 import { TransferType, type TransferData } from '../../../helpers/resource/conflictHandling/types'
+import { getSucceededTransfers } from '../../../helpers/resource/conflictHandling/succeededTransfers'
+import { publishTransferFinished } from '../../../helpers/resource/resourceEvents'
 import PasteWorker from './worker?worker'
 
 export type PasteWorkerReturnData = {
@@ -51,6 +53,9 @@ export const usePasteWorker = () => {
 
       syncVaultEngines(transferData, successful)
       callback({ successful, failed: failedWithErrors })
+      if (successful.length) {
+        publishTransferFinished({ transferData, successful })
+      }
     }
 
     loadingService.addTask(
@@ -68,25 +73,9 @@ export const usePasteWorker = () => {
    * under the new path. Engines of an overwritten target are stale and dropped.
    */
   function syncVaultEngines(transferData: TransferData[], successful: Resource[]) {
-    // the worker drops ids of copies, so match those by their target path
-    const movedIds = new Set(successful.map(({ id }) => id).filter(Boolean))
-    const targetPaths = new Set(successful.map(({ path }) => path))
-    for (const {
-      resource,
-      sourceSpace,
-      targetSpace,
-      targetFolder,
-      path,
-      overwrite,
-      transferType
-    } of transferData) {
+    const succeeded = getSucceededTransfers(transferData, successful)
+    for (const { resource, sourceSpace, targetSpace, path, overwrite, transferType } of succeeded) {
       const isMove = transferType === TransferType.MOVE
-      const succeeded = isMove
-        ? movedIds.has(resource.id)
-        : targetPaths.has(urlJoin(targetFolder.path, resource.name))
-      if (!succeeded) {
-        continue
-      }
       if (overwrite || isMove) {
         vaultStore.clearEnginesUnder(targetSpace.id, path)
       }

@@ -1,12 +1,13 @@
 import { getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { mock } from 'vitest-mock-extended'
+import { shallowRef } from 'vue'
 import {
   type WebWorker,
   type WebWorkersStore,
   useRestoreWorker,
   useWebWorkersStore
 } from '../../../../../src/composables'
-import type { ClientService, LoadingService } from '../../../../../src/services'
+import { type ClientService, type LoadingService } from '../../../../../src/services'
 import type { Resource, SpaceResource } from '@opencloud-eu/web-client'
 
 describe('useRestoreWorker', () => {
@@ -60,7 +61,7 @@ function getWrapper({
         const instance = useRestoreWorker()
 
         const webWorkersStore = useWebWorkersStore()
-        const workerMock = mock<WebWorker>()
+        const workerMock = mock<WebWorker>({ worker: shallowRef({} as Worker) })
         vi.mocked(webWorkersStore.createWorker).mockReturnValue(workerMock)
 
         setup(instance, { webWorkersStore, workerMock, mocks })

@@ -4,6 +4,7 @@ import { useFileActionsLockVault } from '../../../../../src/composables/actions/
 const showMessage = vi.fn()
 const push = vi.fn()
 const clearEngine = vi.fn()
+const publish = vi.fn()
 
 // Module-level knobs the mocked web-pkg reads, reset per test.
 let unlocked = false
@@ -13,6 +14,7 @@ let routeParams: Record<string, unknown> = {}
 let currentFolder: any = { id: '1' }
 
 vi.mock('@opencloud-eu/web-pkg', () => ({
+  publishResourcesChanged: (event: unknown) => publish('runtime.resources.changed', event),
   createFileRouteOptions: vi.fn(() => ({ name: 'files-spaces-generic' })),
   getVaultClaim: vi.fn(() => claim),
   useExtensionRegistry: () => ({}),
@@ -65,6 +67,11 @@ describe('lock-vault action', () => {
     const { actions } = useFileActionsLockVault()
     unref(actions)[0].handler({ resources: [rootResource()] } as any)
     expect(clearEngine).toHaveBeenCalledWith('space-1', vaultRoot)
+    expect(publish).toHaveBeenCalledWith('runtime.resources.changed', {
+      kind: 'locked',
+      space: matchedSpace,
+      vaultRoot
+    })
     expect(showMessage).toHaveBeenCalledTimes(1)
     expect(push).not.toHaveBeenCalled()
   })

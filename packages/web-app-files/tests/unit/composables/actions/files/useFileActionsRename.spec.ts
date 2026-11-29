@@ -1,9 +1,17 @@
 import { useFileActionsRename } from '../../../../../src/composables/actions/files'
-import { useMessages, useModals, useResourcesStore, useVaultStore } from '@opencloud-eu/web-pkg'
+import {
+  eventBus,
+  resourcesChangedEventTopic,
+  useMessages,
+  useModals,
+  useResourcesStore,
+  useVaultStore
+} from '@opencloud-eu/web-pkg'
 import { mock, mockDeep } from 'vitest-mock-extended'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { unref } from 'vue'
+import type { Mock } from 'vitest'
 
 const currentFolder = {
   id: '1',
@@ -251,6 +259,75 @@ describe('rename', () => {
 
       const { moveEngine } = useVaultStore()
       expect(moveEngine).toHaveBeenCalledWith(space.id, '/folder', '/new name')
+    })
+
+    describe('reports own renames, e.g. for the sidebar folder trees', () => {
+      let listener: Mock<(event: unknown) => void>
+      let token: string
+      beforeEach(() => {
+        listener = vi.fn()
+        token = eventBus.subscribe(resourcesChangedEventTopic, listener)
+      })
+      afterEach(() => {
+        eventBus.unsubscribe(resourcesChangedEventTopic, token)
+      })
+
+      it('of a resource outside the current folder, e.g. out of search results', async () => {
+        const { instance, mocks } = getWrapper()
+        const resource = { id: '2', path: '/a/folder', isFolder: true } as Resource
+        await instance.renameResource(mocks.space, resource, 'renamed')
+
+        expect(listener).toHaveBeenCalledWith({
+          kind: 'renamed',
+          space: mocks.space,
+          resource: expect.objectContaining({ id: '2', name: 'renamed', path: '/a/renamed' }),
+          oldPath: '/a/folder'
+        })
+      })
+      it('with the old path, also when the list updates the resource object in place', async () => {
+        const { instance, mocks } = getWrapper()
+        const resource = { id: '2', path: '/a/folder', isFolder: true } as Resource
+        // like the resources store, which assigns the update to the resource it lists
+        vi.mocked(useResourcesStore().upsertResource).mockImplementation((updated) => {
+          Object.assign(resource, updated)
+        })
+        await instance.renameResource(mocks.space, resource, 'renamed')
+
+        expect(resource.path).toBe('/a/renamed')
+        expect(listener).toHaveBeenCalledWith(expect.objectContaining({ oldPath: '/a/folder' }))
+      })
+      it('of the current folder, e.g. via the breadcrumb', async () => {
+        const { instance, mocks } = getWrapper()
+        const folder = { ...currentFolder, isFolder: true } as Resource
+        useResourcesStore().currentFolder = folder
+        await instance.renameResource(mocks.space, folder, 'renamed')
+
+        expect(listener).toHaveBeenCalledWith({
+          kind: 'renamed',
+          space: mocks.space,
+          resource: expect.objectContaining({ id: '1', name: 'renamed', path: '/renamed' }),
+          oldPath: '/folder'
+        })
+      })
+      it('reports a rename once it is done, with the redirect started', async () => {
+        const { instance, mocks } = getWrapper()
+        const folder = { ...currentFolder, isFolder: true } as Resource
+        useResourcesStore().currentFolder = folder
+        listener.mockImplementation(() => expect(mocks.$router.push).toHaveBeenCalled())
+
+        await expect(instance.renameResource(mocks.space, folder, 'renamed')).resolves.not.toThrow()
+
+        const { showErrorMessage } = useMessages()
+        expect(showErrorMessage).not.toHaveBeenCalled()
+        expect(listener).toHaveBeenCalledOnce()
+      })
+      it('not of a failed rename', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const { instance, mocks } = getWrapper()
+        mocks.$clientService.webdav.moveFiles.mockRejectedValueOnce(new Error())
+        await instance.renameResource(mocks.space, currentFolder, 'renamed')
+        expect(listener).not.toHaveBeenCalled()
+      })
     })
 
     it('should handle errors properly', async () => {

@@ -7,9 +7,11 @@ import {
 } from '@opencloud-eu/web-test-helpers'
 import {
   ConflictDialog,
+  eventBus,
   getVaultClaim,
   getVaultNameMaxBytes,
   resolveVaultEngine,
+  resourcesChangedEventTopic,
   ResolveConflict,
   ResolveStrategy,
   useMessages,
@@ -104,6 +106,29 @@ describe('restore', () => {
       })
     })
 
+    it('reports the restore after the view got updated, before the quota reload', () => {
+      const resourcesToRestore = [{ id: '1', path: '/a/1' }] as TrashResource[]
+      const publish = vi.spyOn(eventBus, 'publish')
+
+      getWrapper({
+        setup: ({ restoreResources }, { space, clientService }) => {
+          restoreResources(space, resourcesToRestore, ['/a'])
+
+          expect(publish).toHaveBeenCalledWith(resourcesChangedEventTopic, {
+            kind: 'restored',
+            space,
+            resources: resourcesToRestore,
+            createdFolderPaths: ['/a']
+          })
+          const { removeResources } = useResourcesStore()
+          const publishOrder = publish.mock.invocationCallOrder.at(-1)
+          expect(vi.mocked(removeResources).mock.invocationCallOrder[0]).toBeLessThan(publishOrder)
+          const { getDrive } = clientService.graphAuthenticated.drives
+          expect(vi.mocked(getDrive).mock.invocationCallOrder[0]).toBeGreaterThan(publishOrder)
+        },
+        restoreResult: { successful: resourcesToRestore, failed: [] }
+      })
+    })
     it('should show message on error', () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined)
       const resourcesToRestore = [{ id: '1', path: '/1' }] as TrashResource[]

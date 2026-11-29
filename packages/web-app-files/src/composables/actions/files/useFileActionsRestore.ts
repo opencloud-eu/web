@@ -12,6 +12,7 @@ import { computed, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import type { FileAction, FileActionOptions } from '@opencloud-eu/web-pkg'
 import {
+  publishResourcesChanged,
   useMessages,
   useSpacesStore,
   useUserStore,
@@ -205,6 +206,14 @@ export const useFileActionsRestore = ({
           resourcesStore.removeResources(successful)
           resourcesStore.resetSelection()
         }
+
+        // after the view got updated and before the quota reload, which can fail
+        publishResourcesChanged({
+          kind: 'restored',
+          space,
+          resources: successful,
+          createdFolderPaths: missingFolderPaths
+        })
 
         // Reload quota
         const graphClient = clientService.graphAuthenticated

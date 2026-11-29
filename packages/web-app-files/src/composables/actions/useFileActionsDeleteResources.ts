@@ -18,10 +18,10 @@ import {
   useResourcesStore,
   encryptResourcePathsForServer,
   useDeleteWorker,
-  useEventBus,
   Key,
   Modifier,
-  useKeyboardActions
+  useKeyboardActions,
+  publishResourcesChanged
 } from '@opencloud-eu/web-pkg'
 import { Resource, SpaceResource, dirname } from '@opencloud-eu/web-client'
 import { computed, ref, unref } from 'vue'
@@ -56,7 +56,6 @@ export const useFileActionsDeleteResources = () => {
   const clientService = useClientService()
   const { dispatchModal } = useModals()
   const spacesStore = useSpacesStore()
-  const eventBus = useEventBus()
   const { bindKeyAction, removeKeyAction } = useKeyboardActions()
   const { startWorker } = useDeleteWorker({
     concurrentRequests: configStore.options.concurrentRequests.resourceBatchActions
@@ -290,7 +289,6 @@ export const useFileActionsDeleteResources = () => {
               deletedServerFiles: successful,
               deletionId
             })
-            eventBus.publish('runtime.resource.deleted', deletedResources)
 
             // A deleted (sub)tree may be, or contain, a vault root whose
             // passphrase is now cached for a path that no longer exists.
@@ -325,6 +323,15 @@ export const useFileActionsDeleteResources = () => {
               // reset pagination to avoid empty lists (happens when deleting all items on the last page)
               currentPageQuery.value = pageCount.toString()
             }
+          }
+
+          // after the critical steps above and before the quota reload, which can fail
+          if (deletedResources.length) {
+            publishResourcesChanged({
+              kind: 'deleted',
+              space: spaceForDeletion,
+              resources: deletedResources
+            })
           }
 
           // Load quota
