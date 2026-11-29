@@ -308,7 +308,17 @@ describe('rename', () => {
           resource: expect.objectContaining({ id: '1', name: 'renamed', path: '/renamed' }),
           oldPath: '/folder'
         })
-        expect(useMessages().showErrorMessage).not.toHaveBeenCalled()
+      })
+      it('reports the rename of the open folder once and starts the redirect', async () => {
+        const { instance, mocks } = getWrapper()
+        const folder = { ...currentFolder, isFolder: true } as Resource
+        useResourcesStore().currentFolder = folder
+
+        await instance.renameResource(mocks.space, folder, 'renamed')
+
+        const { showErrorMessage } = useMessages()
+        expect(showErrorMessage).not.toHaveBeenCalled()
+        expect(listener).toHaveBeenCalledOnce()
         expect(mocks.$router.push).toHaveBeenCalledOnce()
       })
       it('not of a failed rename', async () => {

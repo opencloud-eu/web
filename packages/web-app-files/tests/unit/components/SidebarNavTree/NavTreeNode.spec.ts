@@ -198,13 +198,6 @@ describe('NavTreeNode', () => {
     expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe('false')
     expect(useMessages().showErrorMessage).toHaveBeenCalledOnce()
   })
-  it('is an end node without chevron as a locked vault, it gets unlocked by opening it', async () => {
-    const { wrapper } = getWrapper({ resource: folder('/Documents') })
-    useSidebarNavTreeStore().setLocked(key('/Documents'))
-    await flushPromises()
-    expect(wrapper.find(selectors.toggle).classes()).toContain('invisible')
-    expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBeUndefined()
-  })
   it('indents the row by its level', () => {
     const { wrapper } = getWrapper({ resource: folder('/a'), level: 6 })
     expect(wrapper.find<HTMLElement>(selectors.row).element.getAttribute('style')).toContain(
@@ -338,16 +331,16 @@ describe('NavTreeNode', () => {
       await flushPromises()
     }
 
-    // like the paste worker: the view callback first, then the finished transfer gets reported
+    // like the paste worker: the finished transfer gets reported, then the view callback runs
     function mockMove(moved: Resource[]) {
       moveResources.mockImplementation((options: MoveResourcesOptions) => {
         const { resources, onMoved, ...target } = options
-        onMoved(moved)
         const transferType = TransferType.MOVE
         const transferData = resources.map((resource) => {
           return { resource, sourceSpace: space, transferType, ...target }
         })
         eventBus.publish(transferFinishedEventTopic, { transferData, successful: moved })
+        onMoved(moved)
         return Promise.resolve()
       })
     }

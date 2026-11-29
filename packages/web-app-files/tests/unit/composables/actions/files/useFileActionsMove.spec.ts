@@ -413,12 +413,20 @@ async function moveResources({
     class {
       getTransferData: () => Promise<unknown>
       showResultMessage = showResultMessage
-      constructor(_sourceSpace: SpaceResource, resourcesToMove: Resource[]) {
-        const transferData = resourcesToMove.map((resource) => ({
-          resource,
-          transferType,
-          overwrite
-        }))
+      constructor(
+        _sourceSpace: SpaceResource,
+        resourcesToMove: Resource[],
+        targetSpace: SpaceResource
+      ) {
+        const transferData = resourcesToMove.map((resource) => {
+          return {
+            resource,
+            targetSpace,
+            path: `/target/${resource.id}`,
+            transferType,
+            overwrite
+          }
+        })
         this.getTransferData = vi.fn().mockResolvedValue(transferData)
       }
     } as unknown as typeof ResourceTransfer

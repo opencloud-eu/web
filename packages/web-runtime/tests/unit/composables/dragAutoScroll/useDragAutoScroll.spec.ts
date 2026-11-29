@@ -1,5 +1,5 @@
 import { getComposableWrapper } from '@opencloud-eu/web-test-helpers'
-import { dragAutoScrollZone, useDragAutoScroll } from '../../../../src/composables/dropTarget'
+import { dragAutoScrollZone, useDragAutoScroll } from '../../../../src/composables/dragAutoScroll'
 
 const frameMs = 100
 
