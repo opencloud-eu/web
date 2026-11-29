@@ -106,13 +106,13 @@ export function useNavTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElemen
     })
   }
 
-  function focusItem(item: HTMLElement | null | undefined) {
+  function focusItem(item: HTMLElement | null | undefined, options?: FocusOptions) {
     if (!item) {
       return
     }
     focusedItem = item
     setTabStop()
-    item.focus()
+    item.focus(options)
   }
 
   function getItemOf(event: Event) {
@@ -199,10 +199,13 @@ export function useNavTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElemen
       if (item.contains(document.activeElement)) {
         const candidates = [...getAncestorItems(item), ...getNeighbourItems(item)]
         const treeControl = getTreeControl(item)
+        // the tree only scrolls to where the focus goes for the keyboard. an item focused by the
+        // mouse, e.g. a folder that got dragged away, leaves the tree where it is.
+        const preventScroll = !document.activeElement.matches(':focus-visible')
         nextTick(() => {
           const candidate = candidates.find((other) => other.isConnected)
           if (candidate) {
-            focusItem(candidate)
+            focusItem(candidate, { preventScroll })
             return
           }
           treeControl?.focus()
