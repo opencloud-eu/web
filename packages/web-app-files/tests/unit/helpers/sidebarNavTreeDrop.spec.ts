@@ -19,7 +19,6 @@ function getRefusal(options: Partial<Parameters<typeof getNavTreeDropRefusal>[0]
     areMovable: true,
     targetSpace: space,
     targetFolder: resource('/target'),
-    isVaultInvolved: false,
     canUploadIntoTarget: true,
     ...options
   })
@@ -82,11 +81,9 @@ describe('getNavTreeDropRefusal', () => {
       'sameFolder'
     )
   })
-  it('refuses folders in a vault', () => {
-    expect(getRefusal({ isVaultInvolved: true })).toBe('vault')
-  })
   it('refuses folders without upload permission', () => {
     expect(getRefusal({ canUploadIntoTarget: false })).toBe('noPermission')
+    expect(getRefusal({ canUploadIntoTarget: null })).toBe('permissionsPending')
   })
 })
 
@@ -96,9 +93,9 @@ describe('canAutoExpand', () => {
     { refusal: 'sameFolder', expected: true },
     { refusal: 'notMovable', expected: false },
     { refusal: 'otherSpace', expected: false },
-    { refusal: 'vault', expected: false },
     { refusal: 'intoItself', expected: false },
-    { refusal: 'noPermission', expected: false }
+    { refusal: 'noPermission', expected: false },
+    { refusal: 'permissionsPending', expected: true }
   ])('expands for $refusal: $expected', ({ refusal, expected }) => {
     expect(canAutoExpand(refusal)).toBe(expected)
   })
@@ -109,7 +106,6 @@ describe('getNavTreeDropRefusalMessage', () => {
     const refusals: NavTreeDropRefusal[] = [
       'notMovable',
       'otherSpace',
-      'vault',
       'intoItself',
       'sameFolder',
       'noPermission'

@@ -8,8 +8,10 @@ import {
   SpaceResource
 } from '@opencloud-eu/web-client'
 import {
+  isHiddenResource,
   locationSpacesGeneric,
   renameResource,
+  useExtensionRegistry,
   useResourcesStore,
   useRouteName,
   useSpacesStore
@@ -18,6 +20,7 @@ import {
   getNavTreeNodeKey,
   getNavTreeNodeSpaceId,
   isNavTreeKeyAtOrBelow,
+  isNavTreeVaultPath,
   sortNavTreeResources
 } from '../../helpers/sidebarNavTree'
 
@@ -29,8 +32,6 @@ export interface SidebarNavTreeNode {
   loadId?: number
   /** the folders changed while loading, the result of the load is outdated */
   isOutdated?: boolean
-  /** a locked vault, its subfolders stay unknown until it gets unlocked by opening it */
-  isLocked?: boolean
 }
 
 /**
@@ -49,14 +50,18 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
   const resourcesStore = useResourcesStore()
   const spacesStore = useSpacesStore()
   const routeName = useRouteName()
+  const extensionRegistry = useExtensionRegistry()
 
   const nodes = ref<Record<string, SidebarNavTreeNode>>({}) as Ref<
     Record<string, SidebarNavTreeNode>
   >
   const expandedKeys = ref(new Set<string>())
   let lastLoadId = 0
-  // targets of tree drops, they get expanded once the transfer sync forgot the moved folders
-  const expandAfterTransferKeys = new Set<string>()
+
+  // whether the folder open in the main view or one of the folders in it is a vault or in one
+  function isVaultPath(path: string) {
+    return isNavTreeVaultPath(extensionRegistry, spacesStore.currentSpace, path)
+  }
 
   const currentFolderKey = computed(() => {
     if (unref(routeName) !== locationSpacesGeneric.name) {
@@ -71,11 +76,15 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     if (currentFolder.remoteItemId) {
       return null
     }
+    // vaults stay out of the trees
+    if (isVaultPath(currentFolder.path)) {
+      return null
+    }
     return getNavTreeNodeKey(currentFolder.storageId, currentFolder.path)
   })
 
   const currentFolderFolders = computed(() => {
-    return resourcesStore.resources.filter(({ isFolder }) => isFolder)
+    return resourcesStore.resources.filter(({ isFolder, path }) => isFolder && !isVaultPath(path))
   })
 
   // a loaded node of the folder open in the main view follows its changes, so it keeps the latest
@@ -122,7 +131,7 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     if (resourcesStore.areHiddenFilesShown) {
       return sortNavTreeResources(folders)
     }
-    return sortNavTreeResources(folders.filter(({ name }) => !name.startsWith('.')))
+    return sortNavTreeResources(folders.filter((folder) => !isHiddenResource(folder)))
   }
 
   function isLoading(key: string) {
@@ -163,11 +172,6 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     }
   }
 
-  /** a locked vault has no subfolders to show, it's an end node */
-  function setLocked(key: string) {
-    nodes.value[key] = { folders: [], isLoading: false, isLocked: true }
-  }
-
   function isExpanded(key: string) {
     return unref(expandedKeys).has(key)
   }
@@ -178,15 +182,6 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
       return
     }
     expandedKeys.value.add(key)
-  }
-
-  function requestExpandAfterTransfer(key: string) {
-    expandAfterTransferKeys.add(key)
-  }
-
-  /** whether the node should get expanded after the transfer into it, only answers yes once */
-  function takeExpandAfterTransfer(key: string) {
-    return expandAfterTransferKeys.delete(key)
   }
 
   // in place, so only what shows the removed nodes renders again
@@ -261,9 +256,9 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     removeNodes(isMoved)
     // a first load in flight belongs to the old path and gets dropped. such a node gets forgotten
     // and collapsed, like after a failed load, so the next expand loads it.
-    for (const [key, { folders, isLocked }] of movedNodes) {
+    for (const [key, { folders }] of movedNodes) {
       if (folders) {
-        nodes.value[moveKey(key)] = { folders: folders.map(moveFolder), isLoading: false, isLocked }
+        nodes.value[moveKey(key)] = { folders: folders.map(moveFolder), isLoading: false }
       }
     }
     for (const key of movedExpandedKeys.map(moveKey)) {
@@ -307,11 +302,8 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     setFolders,
     setFailed,
     setOutdated,
-    setLocked,
     isExpanded,
     setExpanded,
-    requestExpandAfterTransfer,
-    takeExpandAfterTransfer,
     removeFolder,
     forgetFolder,
     renameFolder

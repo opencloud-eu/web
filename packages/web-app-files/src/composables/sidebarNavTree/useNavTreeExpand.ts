@@ -1,11 +1,11 @@
 import { SpaceResource } from '@opencloud-eu/web-client'
 import { useSidebarNavTreeStore } from '../piniaStores'
+import { isPathBelow } from '../../helpers/path'
 import {
   getNavTreeAncestorPaths,
   getNavTreeNodeKey,
   getNavTreeNodePath,
-  getNavTreeNodeSpaceId,
-  isNavTreePathBelow
+  getNavTreeNodeSpaceId
 } from '../../helpers/sidebarNavTree'
 import { useNavTreeLoader } from './useNavTreeLoader'
 
@@ -25,11 +25,11 @@ export function useNavTreeExpand() {
   function refreshExpandedBelow(space: SpaceResource, basePath: string) {
     for (const key of navTreeStore.expandedKeys) {
       const path = getNavTreeNodePath(key)
-      if (getNavTreeNodeSpaceId(key) !== space.id || !isNavTreePathBelow(path, basePath)) {
+      if (getNavTreeNodeSpaceId(key) !== space.id || !isPathBelow(path, basePath)) {
         continue
       }
       const isVisible = getNavTreeAncestorPaths(path)
-        .filter((ancestorPath) => isNavTreePathBelow(ancestorPath, basePath))
+        .filter((ancestorPath) => isPathBelow(ancestorPath, basePath))
         .every((ancestorPath) => isExpanded(space, ancestorPath))
       // a running load is fresh already
       if (isVisible && !navTreeStore.isLoading(key)) {
@@ -43,10 +43,14 @@ export function useNavTreeExpand() {
    * keyboard, a drag resting on it, a drop into it)
    */
   function expandFolder(space: SpaceResource, path: string) {
-    navTreeStore.setExpanded(getNavTreeNodeKey(space.id, path), true)
-    loadFolders(space, path, { notifyOnFailure: true })
+    const key = getNavTreeNodeKey(space.id, path)
+    navTreeStore.setExpanded(key, true)
+    // a running load is fresh already, e.g. the one after a transfer into the folder
+    if (!navTreeStore.isLoading(key)) {
+      loadFolders(space, path, { notifyOnFailure: true })
+    }
     refreshExpandedBelow(space, path)
   }
 
-  return { expandFolder, refreshExpandedBelow }
+  return { expandFolder }
 }

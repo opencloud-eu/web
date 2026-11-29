@@ -17,7 +17,6 @@
           tabindex="-1"
           aria-hidden="true"
           class="oc-nav-tree-node-toggle size-6 shrink-0 rounded-md text-role-on-surface-variant"
-          :class="{ invisible: isLocked }"
           @mousedown.prevent
           @click="toggle"
         >
@@ -119,7 +118,6 @@ const { expandFolder } = useNavTreeExpand()
 const key = computed(() => getNavTreeNodeKey(space.id, resource.path))
 const folders = computed(() => navTreeStore.getFolders(unref(key)) || [])
 const isExpanded = computed(() => navTreeStore.isExpanded(unref(key)))
-const isLocked = computed(() => !!navTreeStore.getNode(unref(key))?.isLocked)
 const isActive = computed(() => isCurrentLocation(space, resource.path))
 // the chevron stays for these as well, they just aren't parents in the tree
 const hasNoSubfolders = computed(() => {
@@ -177,10 +175,15 @@ const dropTarget = computed(() => ({ space, resource }))
 const drop = computed(() => {
   return unref(dragItem) ? undefined : navTreeDrop.getDropTarget(unref(dropTarget))
 })
-const { isDropTargetActive, dropHint, dropListeners } = useDragDropTarget({ drop, element: row })
+// a drop can expand the collapsed node, to show a folder that got moved into it
+const { isDropTargetActive, dropHint, dropListeners } = useDragDropTarget({
+  drop,
+  element: row,
+  context: () => ({ expand: unref(isExpanded) ? undefined : expand })
+})
 watch(dropHint, (hint) => navTreeDrop.announce(hint))
 const { dragOverExpandListeners } = useDragOverExpand({
-  isAllowed: () => (event: DragEvent) => navTreeDrop.canExpandOnDragOver(event, unref(dropTarget)),
+  isAllowed: (event) => navTreeDrop.canExpandOnDragOver(event, unref(dropTarget)),
   isExpanded,
   expand
 })
