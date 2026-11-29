@@ -11,8 +11,10 @@ import { buildSpace, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { ListFilesResult } from '@opencloud-eu/web-client/webdav'
 import { Drive } from '@opencloud-eu/web-client/graph/generated'
 import { createTestingPinia } from '@opencloud-eu/web-test-helpers'
+import { useMessages } from '../../../../../src/composables'
 import { ClientService } from '../../../../../src/services'
 import { computed } from 'vue'
+import type { Language } from 'vue3-gettext'
 
 const clientServiceMock = mockDeep<ClientService>()
 let resourcesToMove: Resource[]
@@ -64,6 +66,73 @@ describe('resourcesTransfer', () => {
     expect(result).toEqual(dataSet.expectName)
   })
 
+  describe('result message', () => {
+    function interpolate(msg: string, params: Record<string, string> = {}) {
+      return msg.replace(/%\{\s*(\w+)\s*\}/g, (_, key: string) => params[key])
+    }
+
+    function showSuccess({
+      folder,
+      space = targetSpace,
+      transferType = TransferType.MOVE,
+      count = 2
+    }: {
+      folder: Resource
+      space?: SpaceResource
+      transferType?: TransferType
+      count?: number
+    }) {
+      const resourceTransfer = new ResourceTransfer(
+        sourceSpace,
+        resourcesToMove,
+        space,
+        folder,
+        computed(() => folder),
+        clientServiceMock,
+        ((msg: string, params?: Record<string, string>) =>
+          interpolate(msg, params)) as unknown as Language['$gettext'],
+        ((singular: string, plural: string, n: number, params?: Record<string, string>) =>
+          interpolate(n === 1 ? singular : plural, params)) as unknown as Language['$ngettext']
+      )
+      resourceTransfer.showResultMessage([], resourcesToMove.slice(0, count), transferType)
+      return vi.mocked(useMessages().showMessage).mock.calls[0][0].title
+    }
+
+    it('names the target folder of a move, not its path', () => {
+      expect(
+        showSuccess({ folder: { id: 'x', name: 'Photos', path: '/a/Photos' } as Resource })
+      ).toBe('2 items were moved to »Photos«')
+    })
+    it('names the target folder of a copy', () => {
+      expect(
+        showSuccess({
+          folder: { id: 'x', name: 'Photos', path: '/a/Photos' } as Resource,
+          transferType: TransferType.COPY,
+          count: 1
+        })
+      ).toBe('1 item was copied to »Photos«')
+    })
+    it('calls the root of the personal space "Personal"', () => {
+      const personalSpace = buildSpace({
+        id: 'personal-1',
+        driveType: 'personal',
+        name: 'Albert Einstein'
+      } as unknown as Drive)
+      expect(
+        showSuccess({ folder: { id: 'root', path: '/' } as Resource, space: personalSpace })
+      ).toBe('2 items were moved to »Personal«')
+    })
+    it('names the space for the root of a project space', () => {
+      const projectSpace = buildSpace({
+        id: 'project-1',
+        driveType: 'project',
+        name: 'Marketing'
+      } as unknown as Drive)
+      expect(showSuccess({ folder: projectSpace, space: projectSpace })).toBe(
+        '2 items were moved to »Marketing«'
+      )
+    })
+  })
   it('should prevent recursive paste', async () => {
     const resourcesTransfer = new ResourceTransfer(
       sourceSpace,
