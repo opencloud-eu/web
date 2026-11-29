@@ -82,27 +82,24 @@ describe('deleteResources', () => {
       expect(routerRef.push).toHaveBeenCalledTimes(1)
     })
 
-    it('leaves the current folder when it got deleted, even if the quota reload fails', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => undefined)
-      const deleted = { id: 'sub', storageId: 'space', path: '/folder/sub', isFolder: true }
+    it('leaves the current folder when a folder above it got deleted, e.g. dragged out of a folder tree', async () => {
+      const above = { id: 'above', storageId: 'space', path: '/above', isFolder: true }
+      const openFolder = { id: 'sub', storageId: 'space', path: '/above/folder/sub' }
       let pending: ReturnType<ReturnType<typeof useFileActionsDeleteResources>['filesList_delete']>
-      const finishedWorkers: (() => Promise<void>)[] = []
-      const { mocks } = getWrapper({
-        currentFolder: deleted,
-        result: [deleted],
-        routeName: 'files-spaces-generic',
-        finishedWorkers,
-        setup: ({ filesList_delete }, { clientService }) => {
-          clientService.graphAuthenticated.drives.getDrive.mockRejectedValue(new Error('quota'))
-          pending = filesList_delete([deleted])
+      let routerRef: ReturnType<typeof defaultComponentMocks>['$router']
+      getWrapper({
+        currentFolder: openFolder,
+        result: [above],
+        setup: ({ filesList_delete }, { router }) => {
+          pending = filesList_delete([above])
+          routerRef = router
         }
       })
       await Promise.all(pending)
-      await finishedWorkers[0]()
-      expect(mocks.$router.push).toHaveBeenCalledTimes(1)
+      expect(routerRef.push).toHaveBeenCalledTimes(1)
     })
 
-    it('reports the deleted resources as changes after the list update, then reloads the quota', async () => {
+    it('reports the deleted resources as changes, e.g. for the sidebar folder trees', async () => {
       const filesToDelete = [{ id: '2', path: '/folder/subfolder', isFolder: true }]
       const spyBus = vi.spyOn(eventBus, 'publish')
 

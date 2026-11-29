@@ -19,7 +19,7 @@ function getRefusal(options: Partial<Parameters<typeof getNavTreeDropRefusal>[0]
     areMovable: true,
     targetSpace: space,
     targetFolder: resource('/target'),
-    isTargetInVault: false,
+    isVaultInvolved: false,
     canUploadIntoTarget: true,
     ...options
   })
@@ -83,7 +83,7 @@ describe('getNavTreeDropRefusal', () => {
     )
   })
   it('refuses folders in a vault', () => {
-    expect(getRefusal({ isTargetInVault: true })).toBe('vault')
+    expect(getRefusal({ isVaultInvolved: true })).toBe('vault')
   })
   it('refuses folders without upload permission', () => {
     expect(getRefusal({ canUploadIntoTarget: false })).toBe('noPermission')

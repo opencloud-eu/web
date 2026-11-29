@@ -200,6 +200,10 @@ export interface Props {
    * @default default
    */
   variation?: 'default' | 'lead'
+  /**
+   * @docs Decides whether a drag can be dropped onto the breadcrumb items. By default, every drag except for files from the operating system.
+   */
+  isDropAccepted?: (event: DragEvent) => boolean
 }
 
 export interface Emits {
@@ -225,7 +229,8 @@ const {
   showContextActions = false,
   routerLinkComponent = 'router-link',
   truncationOffset = 2,
-  variation = 'default'
+  variation = 'default',
+  isDropAccepted = (event: DragEvent) => !(event.dataTransfer?.types || []).includes('Files')
 } = defineProps<Props>()
 
 const emit = defineEmits<Emits>()
@@ -253,11 +258,8 @@ const isDropAllowed = (item: BreadcrumbItem, index: number): boolean => {
     item.isStaticNav
   )
 }
-const hasFilePayload = (event: DragEvent) => {
-  return (event.dataTransfer?.types || []).some((e) => e === 'Files')
-}
 const dropItemEvent = (item: BreadcrumbItem, index: number, event: DragEvent) => {
-  if (!isDropAllowed(item, index) || hasFilePayload(event)) {
+  if (!isDropAllowed(item, index) || !isDropAccepted(event)) {
     return
   }
 
@@ -341,7 +343,7 @@ const dropItemStyling = (
   if (!isDropAllowed(item, index)) {
     return
   }
-  if (hasFilePayload(event)) return
+  if (!isDropAccepted(event)) return
   if ((event.currentTarget as HTMLElement)?.contains(event.relatedTarget as HTMLElement)) {
     return
   }

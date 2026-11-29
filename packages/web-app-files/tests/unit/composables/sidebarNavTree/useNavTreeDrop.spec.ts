@@ -19,6 +19,7 @@ import { useNavTreeLoader } from '../../../../src/composables/sidebarNavTree/use
 import { useResourcesMove } from '../../../../src/composables/resourcesMove'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { moveFileActionExtensionId } from '../../../../src/composables/extensions/useFileActions'
+import { navTreeDragDataType } from '../../../../src/helpers/sidebarNavTreeDrop'
 
 vi.mock('../../../../src/composables/resourcesMove')
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
@@ -61,6 +62,13 @@ describe('useNavTreeDrop', () => {
       (routeName) => {
         const { drop } = getWrapper({ routeName, currentSpace: null })
         expect(drop.isAllowed(getDragEvent())).toBe(true)
+      }
+    )
+    it.each(['files-spaces-generic', 'files-trash-generic', 'files-shares-with-me'])(
+      'accepts folders dragged out of a folder tree, whatever view is open (%s)',
+      (routeName) => {
+        const { drop } = getWrapper({ routeName, currentSpace: null })
+        expect(drop.isAllowed(getDragEvent([navTreeDragDataType]))).toBe(true)
       }
     )
     it('accepts search results of different folders', () => {
@@ -127,6 +135,16 @@ describe('useNavTreeDrop', () => {
       )
       expect(canExpandOnDragOver(getDragEvent())).toBe(false)
       expect(getVaultClaim).toHaveBeenCalledWith(expect.anything(), personalSpace, '/target')
+    })
+    it('refuses a dragged vault folder, which the move action only knows in a resource view', () => {
+      vi.mocked(getVaultClaim).mockImplementation((_registry, _space, path) => {
+        return path === '/source/a' ? ({ vaultRoot: '/source/a' } as VaultClaim) : null
+      })
+      const { drop } = getWrapper({ draggedResources: [folder('/source/a')] })
+      expect(drop.isAllowed(getDragEvent([navTreeDragDataType]))).toBe(false)
+      expect(drop.notAllowedMessage(getDragEvent([navTreeDragDataType]))).toBe(
+        'Moving items into or out of a vault by drag and drop is not supported'
+      )
     })
     it('asks the move action with the source space and the dragged resources', () => {
       const draggedResources = [folder('/source/a')]

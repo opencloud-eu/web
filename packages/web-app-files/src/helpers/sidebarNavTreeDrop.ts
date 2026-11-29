@@ -15,11 +15,19 @@ const commonSourceRouteNames: (string | symbol)[] = [
   'files-common-search'
 ]
 
+/** marks drags of folders out of the sidebar nav trees */
+export const navTreeDragDataType = 'application/x-opencloud-nav-tree-folders'
+
+export function isNavTreeDrag(event: DragEvent) {
+  return (event.dataTransfer?.types || []).includes(navTreeDragDataType)
+}
+
 /**
- * The resources of a drag the sidebar nav trees accept: resources dragged out of the folder view of a
- * personal or project space, out of the favorites or out of search results. The drag happens on
- * the current page, so the open view is its source. Other views with draggable resources, like
- * shares, the trash or public links, are no sources.
+ * The resources of a drag the sidebar nav trees accept: folders dragged out of the trees, and
+ * resources dragged out of the folder view of a personal or project space, out of the favorites or
+ * out of search results. A drag out of a view happens on the current page, so the open view is its
+ * source. Other views with draggable resources, like shares, the trash or public links, are no
+ * sources.
  */
 export function getNavTreeDraggedResources({
   event,
@@ -32,7 +40,14 @@ export function getNavTreeDraggedResources({
   currentSpace: SpaceResource | undefined
   routeName: string | symbol | undefined
 }): Resource[] | null {
-  if (!isResourceDrag(event) || !draggedResources.length) {
+  if (!draggedResources.length) {
+    return null
+  }
+  // the trees only list folders of personal and project spaces
+  if (isNavTreeDrag(event)) {
+    return draggedResources
+  }
+  if (!isResourceDrag(event)) {
     return null
   }
   const isFolderViewOfSpace =
@@ -57,7 +72,7 @@ export function getNavTreeDropRefusal({
   areMovable,
   targetSpace,
   targetFolder,
-  isTargetInVault,
+  isVaultInvolved,
   canUploadIntoTarget
 }: {
   /** the dragged resources, possibly of different folders and spaces */
@@ -66,7 +81,8 @@ export function getNavTreeDropRefusal({
   areMovable: boolean
   targetSpace: SpaceResource
   targetFolder: Resource
-  isTargetInVault: boolean
+  /** whether the target or one of the resources is a vault or in one */
+  isVaultInvolved: boolean
   canUploadIntoTarget: boolean
 }): NavTreeDropRefusal | null {
   if (!areMovable) {
@@ -78,7 +94,7 @@ export function getNavTreeDropRefusal({
     return 'otherSpace'
   }
   // moves are vault-unaware, they would read and write the encrypted files at cleartext paths
-  if (isTargetInVault) {
+  if (isVaultInvolved) {
     return 'vault'
   }
 

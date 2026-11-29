@@ -111,6 +111,21 @@ describe('OcBreadcrumb', () => {
       await wrapper.find('.oc-breadcrumb-list-item').trigger('drop', { dataTransfer: { types } })
       expect(!!wrapper.emitted('itemDroppedBreadcrumb')).toBe(emits)
     })
+    it.each([
+      { types: ['application/x-accepted'], emits: true },
+      { types: ['text/plain'], emits: false }
+    ])(
+      'emits the drop target only for drags its owner accepts ($types)',
+      async ({ types, emits }) => {
+        const { wrapper } = getWrapper({
+          items: dropItems,
+          isDropAccepted: (event: DragEvent) =>
+            event.dataTransfer.types.includes('application/x-accepted')
+        })
+        await wrapper.find('.oc-breadcrumb-list-item').trigger('drop', { dataTransfer: { types } })
+        expect(!!wrapper.emitted('itemDroppedBreadcrumb')).toBe(emits)
+      }
+    )
   })
   describe('mobile breakpoint', () => {
     it.each<{ breakpoint: 'sm' | 'md' | 'lg'; listClass: string }>([
