@@ -19,5 +19,3 @@ export const useSidebarNavStore = defineStore('sidebarNav', () => {
 
   return { expandedItemIds, setItemExpanded }
 })
-
-export type SidebarNavStore = ReturnType<typeof useSidebarNavStore>

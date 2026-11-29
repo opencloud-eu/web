@@ -2,15 +2,6 @@ import type { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import type { TransferData } from './conflictHandling/types'
 import { eventBus } from '../../services/eventBus'
 
-// what got reported is done, a failing subscriber must not make it look failed
-function publishSafely(topic: string, event: unknown) {
-  try {
-    eventBus.publish(topic, event)
-  } catch (error) {
-    console.error(error)
-  }
-}
-
 /**
  * Published on the event bus when a transfer (move or copy) finished, wherever it got started
  * (clipboard, location picker, drag and drop), so others can update to it, e.g. the sidebar folder
@@ -25,13 +16,13 @@ export interface TransferFinishedEvent {
 }
 
 export function publishTransferFinished(event: TransferFinishedEvent) {
-  publishSafely(transferFinishedEventTopic, event)
+  eventBus.publish(transferFinishedEventTopic, event)
 }
 
 /**
  * Published on the event bus when the user's own actions changed resources: renamed, deleted
- * (moved to the trash), restored from the trash or a vault got locked, once the action and the
- * update of its view are done. Changes of others, e.g. via server sent events, don't get published.
+ * (moved to the trash) or restored from the trash, once the action and the update of its view are
+ * done. Changes of others, e.g. via server sent events, don't get published.
  */
 export const resourcesChangedEventTopic = 'runtime.resources.changed'
 
@@ -47,18 +38,12 @@ export type ResourcesChangedEvent =
   | {
       kind: 'restored'
       space: SpaceResource
-      /** the restored resources at their original paths */
+      /** the restored resources at their original paths, encrypted ones inside an unlocked vault */
       resources: Resource[]
-      /** missing parent folders that got created for the restored resources */
+      /** missing parent folders that got created for the restored resources, same paths */
       createdFolderPaths: string[]
-    }
-  | {
-      kind: 'locked'
-      space: SpaceResource
-      /** the root of the vault, `/` for a space that is a vault */
-      vaultRoot: string
     }
 
 export function publishResourcesChanged(event: ResourcesChangedEvent) {
-  publishSafely(resourcesChangedEventTopic, event)
+  eventBus.publish(resourcesChangedEventTopic, event)
 }

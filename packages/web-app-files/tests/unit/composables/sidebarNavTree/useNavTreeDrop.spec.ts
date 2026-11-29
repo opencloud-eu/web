@@ -3,9 +3,7 @@ import { HttpError, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
   ActionExtension,
   FileAction,
-  getVaultClaim,
   resourceDragDataType,
-  VaultClaim,
   useExtensionRegistry,
   useResourcesStore
 } from '@opencloud-eu/web-pkg'
@@ -22,10 +20,6 @@ import { moveFileActionExtensionId } from '../../../../src/composables/extension
 import { navTreeDragDataType } from '../../../../src/helpers/sidebarNavTreeDrop'
 
 vi.mock('../../../../src/composables/resourcesMove')
-vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@opencloud-eu/web-pkg')>()),
-  getVaultClaim: vi.fn(() => null)
-}))
 vi.mock('../../../../src/composables/sidebarNavTree/useNavTreeLoader')
 
 const personalSpace = { id: 'space-1', driveType: 'personal' } as SpaceResource
@@ -43,15 +37,22 @@ function folder(path: string, { canUpload = true } = {}) {
   } as unknown as Resource
 }
 
+function projectSpaceRoot(graphPermissions: string[] | undefined) {
+  return {
+    id: 'space-1',
+    driveType: 'project',
+    type: 'space',
+    path: '/',
+    graphPermissions,
+    canUpload: () => !!graphPermissions?.length
+  } as unknown as SpaceResource
+}
+
 function getDragEvent(types: string[] = [resourceDragDataType]) {
   return { dataTransfer: { types } } as unknown as DragEvent
 }
 
 describe('useNavTreeDrop', () => {
-  beforeEach(() => {
-    vi.mocked(getVaultClaim).mockReturnValue(null)
-  })
-
   describe('drag sources', () => {
     it('accepts resources dragged out of the folder view of a personal or project space', () => {
       const { drop } = getWrapper()
@@ -125,26 +126,6 @@ describe('useNavTreeDrop', () => {
       const { drop } = getWrapper(options)
       expect(drop.isAllowed(getDragEvent())).toBe(false)
       expect(drop.notAllowedMessage(getDragEvent())).toBe(message)
-    })
-    it('refuses folders in a vault with a hint, without expanding', () => {
-      vi.mocked(getVaultClaim).mockReturnValue({ vaultRoot: '/target' } as VaultClaim)
-      const { drop, canExpandOnDragOver } = getWrapper()
-      expect(drop.isAllowed(getDragEvent())).toBe(false)
-      expect(drop.notAllowedMessage(getDragEvent())).toBe(
-        'Moving items into or out of a vault by drag and drop is not supported'
-      )
-      expect(canExpandOnDragOver(getDragEvent())).toBe(false)
-      expect(getVaultClaim).toHaveBeenCalledWith(expect.anything(), personalSpace, '/target')
-    })
-    it('refuses a dragged vault folder, which the move action only knows in a resource view', () => {
-      vi.mocked(getVaultClaim).mockImplementation((_registry, _space, path) => {
-        return path === '/source/a' ? ({ vaultRoot: '/source/a' } as VaultClaim) : null
-      })
-      const { drop } = getWrapper({ draggedResources: [folder('/source/a')] })
-      expect(drop.isAllowed(getDragEvent([navTreeDragDataType]))).toBe(false)
-      expect(drop.notAllowedMessage(getDragEvent([navTreeDragDataType]))).toBe(
-        'Moving items into or out of a vault by drag and drop is not supported'
-      )
     })
     it('asks the move action with the source space and the dragged resources', () => {
       const draggedResources = [folder('/source/a')]
@@ -233,24 +214,16 @@ describe('useNavTreeDrop', () => {
         return wrapper
       }
 
-      it('asks to expand the target after the transfer when a folder got moved into it', async () => {
-        const { navTreeStore, loadFolders } = await dropAndMove([folder('/source/a')])
-        expect(navTreeStore.requestExpandAfterTransfer).toHaveBeenCalledWith('space-1:/target')
-        // the transfer sync expands it after forgetting the old paths of moved folders
-        expect(navTreeStore.setExpanded).not.toHaveBeenCalled()
-        expect(loadFolders).not.toHaveBeenCalled()
-      })
-      it('does not expand the target when only files got moved', async () => {
-        const file = { ...folder('/source/a.txt'), isFolder: false, type: 'file' } as Resource
-        const { navTreeStore, loadFolders } = await dropAndMove([file])
-        expect(navTreeStore.requestExpandAfterTransfer).not.toHaveBeenCalled()
-        expect(loadFolders).not.toHaveBeenCalled()
-      })
-      it('expands the target via the element it got dropped onto, e.g. a nav item', async () => {
+      it('expands what it got dropped onto when a folder got moved into it', async () => {
         const expand = vi.fn()
-        const { navTreeStore } = await dropAndMove([folder('/source/a')], { expand })
+        await dropAndMove([folder('/source/a')], { expand })
         expect(expand).toHaveBeenCalledOnce()
-        expect(navTreeStore.requestExpandAfterTransfer).not.toHaveBeenCalled()
+      })
+      it('does not expand it when only files got moved', async () => {
+        const expand = vi.fn()
+        const file = { ...folder('/source/a.txt'), isFolder: false, type: 'file' } as Resource
+        await dropAndMove([file], { expand })
+        expect(expand).not.toHaveBeenCalled()
       })
     })
   })
@@ -281,6 +254,47 @@ describe('useNavTreeDrop', () => {
       const { canExpandOnDragOver } = getWrapper({ routeName: 'files-trash-generic' })
       expect(canExpandOnDragOver(getDragEvent())).toBe(false)
     })
+    describe('the root of a project space', () => {
+      it('expands while its permissions are unknown, and loads them', () => {
+        const root = projectSpaceRoot(undefined)
+        const { drop, canExpandOnDragOver, loadSpacePermissions } = getWrapper({
+          target: root,
+          targetSpace: root
+        })
+        const event = getDragEvent()
+
+        expect(canExpandOnDragOver(event)).toBe(true)
+        expect(drop.isAllowed(event)).toBe(false)
+        expect(drop.notAllowedMessage(event)).toBe('')
+        canExpandOnDragOver(getDragEvent())
+        expect(loadSpacePermissions).toHaveBeenCalledExactlyOnceWith(root)
+      })
+      it('asks for them again with the next drag, e.g. after the request failed', () => {
+        const root = projectSpaceRoot(undefined)
+        const { canExpandOnDragOver, loadSpacePermissions } = getWrapper({
+          target: root,
+          targetSpace: root
+        })
+
+        canExpandOnDragOver(getDragEvent())
+        document.dispatchEvent(new Event('dragstart'))
+        canExpandOnDragOver(getDragEvent())
+
+        expect(loadSpacePermissions).toHaveBeenCalledTimes(2)
+      })
+      it('does not expand when the user must not move items into the space', () => {
+        const root = projectSpaceRoot([])
+        const { drop, canExpandOnDragOver, loadSpacePermissions } = getWrapper({
+          target: root,
+          targetSpace: root
+        })
+        const event = getDragEvent()
+
+        expect(canExpandOnDragOver(event)).toBe(false)
+        expect(drop.notAllowedMessage(event)).toBe("You don't have permission to move items here")
+        expect(loadSpacePermissions).not.toHaveBeenCalled()
+      })
+    })
   })
 })
 
@@ -291,8 +305,7 @@ function getWrapper({
   currentSpace = personalSpace,
   routeName = 'files-spaces-generic',
   isMoveVisible = true,
-  isMoveRegistered = true,
-  targetLoaded = false
+  isMoveRegistered = true
 }: {
   draggedResources?: Resource[]
   target?: Resource
@@ -301,13 +314,13 @@ function getWrapper({
   routeName?: string
   isMoveVisible?: boolean
   isMoveRegistered?: boolean
-  targetLoaded?: boolean
 } = {}) {
   const moveResources = vi.fn().mockResolvedValue(undefined)
   vi.mocked(useResourcesMove).mockReturnValue({ moveResources })
   const loadFolders = vi.fn()
   const refreshFolder = vi.fn()
-  vi.mocked(useNavTreeLoader).mockReturnValue({ loadFolders, refreshFolder })
+  const loadSpacePermissions = vi.fn()
+  vi.mocked(useNavTreeLoader).mockReturnValue({ loadFolders, refreshFolder, loadSpacePermissions })
   const moveAction = mock<FileAction>({ isVisible: vi.fn(() => isMoveVisible) })
   moveAction.isDisabled = undefined
 
@@ -330,9 +343,6 @@ function getWrapper({
       ])
       useResourcesStore().draggedResources = draggedResources
       navTreeStore = useSidebarNavTreeStore()
-      vi.mocked(navTreeStore.getNode).mockReturnValue(
-        targetLoaded ? { folders: [], isLoading: false } : undefined
-      )
       result = useNavTreeDrop()
     },
     {
@@ -349,6 +359,7 @@ function getWrapper({
     moveResources,
     loadFolders,
     refreshFolder,
+    loadSpacePermissions,
     navTreeStore
   }
 }

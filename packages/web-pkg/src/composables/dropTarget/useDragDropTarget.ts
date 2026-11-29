@@ -8,6 +8,7 @@ import {
   toValue,
   unref
 } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { hideElementTooltip, showElementTooltip } from '@opencloud-eu/design-system/helpers'
 
 /** what the element offers to the handler of a drop */
@@ -35,14 +36,11 @@ export interface DragDropTarget {
 export function useDragDropTarget({
   drop,
   element,
-  exclude = undefined,
   context = undefined
 }: {
   drop: MaybeRefOrGetter<DragDropTarget | undefined>
   /** the element that shows the tooltip */
   element: Ref<HTMLElement>
-  /** a part of the element that is no part of the drop target, e.g. with drop targets of its own */
-  exclude?: MaybeRefOrGetter<HTMLElement | null | undefined>
   /** what the element offers to the handler of a drop */
   context?: MaybeRefOrGetter<DragDropContext | undefined>
 }) {
@@ -68,36 +66,22 @@ export function useDragDropTarget({
     dropHint.value = ''
   }
 
-  // a drag can end without leaving the element (e.g. cancelled via Escape), dragend fires at the
-  // drag source and bubbles up to the document. a new drag can also start without leaving it.
-  function listenForDragEnd() {
-    document.addEventListener('dragend', resetDropState)
-    document.addEventListener('dragstart', resetDropState)
-  }
-
   function resetDropState() {
-    document.removeEventListener('dragend', resetDropState)
-    document.removeEventListener('dragstart', resetDropState)
     isDropTargetActive.value = false
     hideDropHint()
   }
 
-  function isExcluded(event: DragEvent) {
-    return !!toValue(exclude)?.contains(event.target as Node)
-  }
+  // a drag can end without leaving the element (e.g. cancelled via Escape), dragend fires at the
+  // drag source and bubbles up to the document. a new drag can also start without leaving it.
+  useEventListener(document, ['dragend', 'dragstart'], resetDropState)
 
   function onDragOver(event: DragEvent) {
-    if (isExcluded(event)) {
-      resetDropState()
-      return
-    }
     const dropHook = toValue(drop)
     if (!dropHook.isAllowed(event)) {
       // the hook can refuse a drag it allowed before (e.g. depending on modifier keys)
       isDropTargetActive.value = false
       const message = dropHook.notAllowedMessage?.(event)
       if (message) {
-        listenForDragEnd()
         showDropHint(message)
       }
       return
@@ -105,7 +89,6 @@ export function useDragDropTarget({
     hideDropHint()
     // allows the drop, otherwise the browser shows the "not allowed" cursor
     event.preventDefault()
-    listenForDragEnd()
     isDropTargetActive.value = true
   }
 
@@ -118,9 +101,6 @@ export function useDragDropTarget({
 
   function onDrop(event: DragEvent) {
     resetDropState()
-    if (isExcluded(event)) {
-      return
-    }
     const dropHook = toValue(drop)
     if (!dropHook.isAllowed(event)) {
       return

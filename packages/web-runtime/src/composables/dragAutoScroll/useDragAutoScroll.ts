@@ -1,4 +1,5 @@
-import { MaybeRefOrGetter, onBeforeUnmount, toValue } from 'vue'
+import { MaybeRefOrGetter, toValue } from 'vue'
+import { useEventListener, useRafFn } from '@vueuse/core'
 
 /** how close to the top or bottom edge a drag starts to scroll the element */
 export const dragAutoScrollZone = 56
@@ -19,33 +20,23 @@ export function useDragAutoScroll({
 }) {
   // pixels per second, negative scrolls up
   let speed = 0
-  let frame: number | null = null
-  let lastTime: number | null = null
   let lastDragTime = 0
 
-  function scroll(time: number) {
-    const el = toValue(element)
-    // the end of a drag can get missed, e.g. when its source got removed meanwhile
-    if (!el || !speed || time - lastDragTime > DRAG_TIMEOUT) {
-      stop()
-      return
-    }
-    el.scrollTop += (speed * (time - (lastTime ?? time))) / 1000
-    lastTime = time
-    frame = requestAnimationFrame(scroll)
-  }
+  const { pause, resume } = useRafFn(
+    ({ delta, timestamp }) => {
+      const el = toValue(element)
+      // the end of a drag can get missed, e.g. when its source got removed meanwhile
+      if (!el || timestamp - lastDragTime > DRAG_TIMEOUT) {
+        pause()
+        return
+      }
+      el.scrollTop += (speed * delta) / 1000
+    },
+    { immediate: false }
+  )
 
   // a drag can end without leaving the element (e.g. cancelled via Escape or dropped)
-  function stop() {
-    document.removeEventListener('dragend', stop)
-    document.removeEventListener('drop', stop)
-    if (frame !== null) {
-      cancelAnimationFrame(frame)
-    }
-    speed = 0
-    frame = null
-    lastTime = null
-  }
+  useEventListener(document, ['dragend', 'drop'], pause)
 
   function getSpeed(distanceToEdge: number) {
     const depth = 1 - Math.max(distanceToEdge, 0) / dragAutoScrollZone
@@ -57,16 +48,12 @@ export function useDragAutoScroll({
     const toTop = event.clientY - top
     const toBottom = bottom - event.clientY
     if (toTop >= dragAutoScrollZone && toBottom >= dragAutoScrollZone) {
-      stop()
+      pause()
       return
     }
     speed = toTop < toBottom ? -getSpeed(toTop) : getSpeed(toBottom)
     lastDragTime = performance.now()
-    if (frame === null) {
-      document.addEventListener('dragend', stop)
-      document.addEventListener('drop', stop)
-      frame = requestAnimationFrame(scroll)
-    }
+    resume()
   }
 
   // dragleave also fires when the drag moves on between the children of the element, and not
@@ -81,11 +68,9 @@ export function useDragAutoScroll({
       event.clientY >= top &&
       event.clientY <= bottom
     if (!isInside) {
-      stop()
+      pause()
     }
   }
-
-  onBeforeUnmount(stop)
 
   return {
     dragAutoScrollListeners: { dragenter: onDragOver, dragover: onDragOver, dragleave: onDragLeave }

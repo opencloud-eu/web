@@ -4,7 +4,6 @@ import { useSpaceActionsLockVault } from '../../../../../src/composables/actions
 const showMessage = vi.fn()
 const push = vi.fn()
 const clearEngine = vi.fn()
-const publish = vi.fn()
 
 // Module-level knobs the mocked web-pkg reads, reset per test.
 let unlocked = false
@@ -12,7 +11,6 @@ let claim: any = null
 let routeName = 'files-spaces-projects'
 
 vi.mock('@opencloud-eu/web-pkg', () => ({
-  publishResourcesChanged: (event: unknown) => publish('runtime.resources.changed', event),
   getSpaceVaultClaim: vi.fn((_registry: unknown, space: unknown) => (space ? claim : null)),
   SPACE_VAULT_ROOT: '/',
   useExtensionRegistry: () => ({}),
@@ -73,15 +71,9 @@ describe('lock-vault space action', () => {
 
   it('clears the engine and notifies, without redirecting from the spaces overview', () => {
     const { actions } = useSpaceActionsLockVault()
-    const space = vaultSpace()
-    unref(actions)[0].handler({ resources: [space] })
+    unref(actions)[0].handler({ resources: [vaultSpace()] })
 
     expect(clearEngine).toHaveBeenCalledWith('space-1', '/')
-    expect(publish).toHaveBeenCalledWith('runtime.resources.changed', {
-      kind: 'locked',
-      space,
-      vaultRoot: '/'
-    })
     // the $gettext mock does not interpolate
     expect(showMessage).toHaveBeenCalledWith({ title: '»%{space}« was locked' })
     expect(push).not.toHaveBeenCalled()

@@ -105,7 +105,7 @@ const navItems = computed(() => {
   })
 })
 
-extensionRegistry.registerExtensions(navItems)
+const unregisterNavItems = extensionRegistry.registerExtensions(navItems)
 
 onMounted(() => {
   preferencesPanelExtensions.value = extensionRegistry.requestExtensions(
@@ -113,7 +113,5 @@ onMounted(() => {
   )
 })
 
-onUnmounted(() => {
-  extensionRegistry.unregisterExtensions(unref(navItems).map(({ id }) => id))
-})
+onUnmounted(unregisterNavItems)
 </script>

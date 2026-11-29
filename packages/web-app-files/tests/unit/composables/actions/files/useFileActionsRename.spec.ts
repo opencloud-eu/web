@@ -309,17 +309,17 @@ describe('rename', () => {
           oldPath: '/folder'
         })
       })
-      it('reports a rename once it is done, with the redirect started', async () => {
+      it('reports the rename of the open folder once and starts the redirect', async () => {
         const { instance, mocks } = getWrapper()
         const folder = { ...currentFolder, isFolder: true } as Resource
         useResourcesStore().currentFolder = folder
-        listener.mockImplementation(() => expect(mocks.$router.push).toHaveBeenCalled())
 
-        await expect(instance.renameResource(mocks.space, folder, 'renamed')).resolves.not.toThrow()
+        await instance.renameResource(mocks.space, folder, 'renamed')
 
         const { showErrorMessage } = useMessages()
         expect(showErrorMessage).not.toHaveBeenCalled()
         expect(listener).toHaveBeenCalledOnce()
+        expect(mocks.$router.push).toHaveBeenCalledOnce()
       })
       it('not of a failed rename', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined)

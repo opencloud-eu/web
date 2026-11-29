@@ -78,10 +78,10 @@ import {
   useExtensionRegistry,
   FloatingActionButtonExtension,
   useConfigStore,
-  useDragAutoScroll,
   useEmbedMode
 } from '@opencloud-eu/web-pkg'
 import { useIsMobile } from '@opencloud-eu/design-system/composables'
+import { useDragAutoScroll } from '../../composables/dragAutoScroll'
 
 const { navItems } = defineProps<{ navItems: NavItem[] }>()
 

@@ -7,7 +7,6 @@ import {
   FileAction,
   FileActionOptions,
   VaultClaim,
-  publishResourcesChanged,
   getVaultClaim,
   useExtensionRegistry,
   useVaultStore,
@@ -60,7 +59,6 @@ export const useFileActionsLockVault = (): { actions: Ref<FileAction[]> } => {
         }
         const vaultRoot = resource.path
         vaultStore.clearEngine(space.id, vaultRoot)
-        publishResourcesChanged({ kind: 'locked', space, vaultRoot })
         showMessage({
           title: $gettext('»%{vault}« was locked', { vault: resource.name })
         })

@@ -15,8 +15,8 @@ vi.mock('vue-router', async (importOriginal) => ({
 }))
 
 describe('AccountLayout', () => {
-  it('registers each nav item with its own id and unregisters them by those', async () => {
-    const { wrapper, registerExtensions, unregisterExtensions } = getWrapper([
+  it('registers each nav item with its own id and unregisters them when it gets left', async () => {
+    const { wrapper, registerExtensions, unregisterNavItems } = getWrapper([
       mock<AccountExtension>({ id: 'app-tokens', label: () => 'App Tokens' })
     ])
     await wrapper.vm.$nextTick()
@@ -26,19 +26,22 @@ describe('AccountLayout', () => {
     expect(ids).toContain('com.github.opencloud-eu.web.account.navItems.extension.app-tokens')
     expect(new Set(ids).size).toBe(ids.length)
 
+    expect(unregisterNavItems).not.toHaveBeenCalled()
     wrapper.unmount()
-    expect(unregisterExtensions).toHaveBeenCalledWith(ids)
+    expect(unregisterNavItems).toHaveBeenCalledOnce()
   })
 })
 
 function getWrapper(extensions: AccountExtension[]) {
   const plugins = defaultPlugins()
-  const { requestExtensions, registerExtensions, unregisterExtensions } = useExtensionRegistry()
+  const { requestExtensions, registerExtensions } = useExtensionRegistry()
   vi.mocked(requestExtensions).mockReturnValue(extensions)
+  const unregisterNavItems = vi.fn()
+  vi.mocked(registerExtensions).mockReturnValue(unregisterNavItems)
   const mocks = defaultComponentMocks()
 
   const wrapper = mount(AccountLayout, {
     global: { plugins, mocks, provide: mocks, stubs: { 'router-view': true } }
   })
-  return { wrapper, registerExtensions, unregisterExtensions }
+  return { wrapper, registerExtensions, unregisterNavItems }
 }

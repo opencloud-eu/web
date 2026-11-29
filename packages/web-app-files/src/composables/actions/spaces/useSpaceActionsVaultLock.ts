@@ -2,7 +2,6 @@ import { computed, Ref, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import {
   getSpaceVaultClaim,
-  publishResourcesChanged,
   SPACE_VAULT_ROOT,
   SpaceAction,
   SpaceActionOptions,
@@ -33,7 +32,6 @@ export const useSpaceActionsLockVault = (): { actions: Ref<SpaceAction[]> } => {
           return
         }
         vaultStore.clearEngine(space.id, SPACE_VAULT_ROOT)
-        publishResourcesChanged({ kind: 'locked', space, vaultRoot: SPACE_VAULT_ROOT })
         showMessage({
           title: $gettext('»%{space}« was locked', { space: space.name })
         })

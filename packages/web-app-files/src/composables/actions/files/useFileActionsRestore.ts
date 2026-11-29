@@ -14,7 +14,6 @@ import type { FileAction, FileActionOptions } from '@opencloud-eu/web-pkg'
 import {
   publishResourcesChanged,
   useMessages,
-  useSpacesStore,
   useUserStore,
   useResourcesStore,
   useExtensionRegistry,
@@ -33,20 +32,21 @@ import {
   getDuplicateExtension,
   ConflictDialog
 } from '@opencloud-eu/web-pkg'
+import { useSpaceQuotaReload } from '../../spaces/useSpaceQuotaReload'
 
 export const useFileActionsRestore = ({
   showSuccessMessage = true,
   onRestoreComplete
 }: {
   showSuccessMessage?: boolean
-  onRestoreComplete?: (result: FileActionOptions) => void
+  onRestoreComplete?: (result: FileActionOptions) => void | Promise<void>
 } = {}) => {
   const { showMessage, showErrorMessage } = useMessages()
   const userStore = useUserStore()
   const router = useRouter()
   const { $gettext, $ngettext } = useGettext()
   const clientService = useClientService()
-  const spacesStore = useSpacesStore()
+  const { reloadSpaceQuota } = useSpaceQuotaReload()
   const resourcesStore = useResourcesStore()
   const extensionRegistry = useExtensionRegistry()
   const { startWorker } = useRestoreWorker()
@@ -207,7 +207,15 @@ export const useFileActionsRestore = ({
           resourcesStore.resetSelection()
         }
 
-        // after the view got updated and before the quota reload, which can fail
+        // e.g. the undo of a delete lists the restored resources again, the folder trees follow
+        // that list
+        try {
+          await onRestoreComplete?.({ space, resources: successful })
+        } catch (error) {
+          console.error(error)
+        }
+
+        // after the view got updated
         publishResourcesChanged({
           kind: 'restored',
           space,
@@ -215,15 +223,7 @@ export const useFileActionsRestore = ({
           createdFolderPaths: missingFolderPaths
         })
 
-        // Reload quota
-        const graphClient = clientService.graphAuthenticated
-        const updatedSpace = await graphClient.drives.getDrive(space.id)
-        spacesStore.updateSpaceField({
-          id: updatedSpace.id,
-          field: 'spaceQuota',
-          value: updatedSpace.spaceQuota
-        })
-        onRestoreComplete?.({ space, resources: successful })
+        await reloadSpaceQuota(space.id)
       }
 
       if (failed.length) {

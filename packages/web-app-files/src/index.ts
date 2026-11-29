@@ -32,7 +32,7 @@ import { useGettext } from 'vue3-gettext'
 import { APPID } from './appid'
 import { createTrashNavItemDrop } from './helpers/trashNavItemDrop'
 import {
-  NavTreeRootDrag,
+  NavItemDrag,
   useNavTreeSync,
   usePersonalNavItemDrag,
   useSpacesNavItemDrag
@@ -56,8 +56,8 @@ export const navItems = (
     spacesDrag
   }: {
     trashDrop?: AppNavigationItemDrop
-    personalDrag?: NavTreeRootDrag
-    spacesDrag?: NavTreeRootDrag
+    personalDrag?: NavItemDrag
+    spacesDrag?: NavItemDrag
   } = {}
 ): AppNavigationItem[] => {
   const spacesStores = useSpacesStore()
