@@ -1,0 +1,52 @@
+import { SpaceResource } from '@opencloud-eu/web-client'
+import { useSidebarNavTreeStore } from '../piniaStores'
+import {
+  getNavTreeAncestorPaths,
+  getNavTreeNodeKey,
+  getNavTreeNodePath,
+  getNavTreeNodeSpaceId,
+  isNavTreePathBelow
+} from '../../helpers/sidebarNavTree'
+import { useNavTreeLoader } from './useNavTreeLoader'
+
+/**
+ * Expanding folders of the sidebar nav trees. The trees remember their expanded folders while
+ * collapsed, shown again these get reloaded, so nothing stale shows up.
+ */
+export function useNavTreeExpand() {
+  const navTreeStore = useSidebarNavTreeStore()
+  const { loadFolders, refreshFolder } = useNavTreeLoader()
+
+  function isExpanded(space: SpaceResource, path: string) {
+    return navTreeStore.isExpanded(getNavTreeNodeKey(space.id, path))
+  }
+
+  /** reloads the loaded, expanded folders below a folder that are visible once it's expanded */
+  function refreshExpandedBelow(space: SpaceResource, basePath: string) {
+    for (const key of navTreeStore.expandedKeys) {
+      const path = getNavTreeNodePath(key)
+      if (getNavTreeNodeSpaceId(key) !== space.id || !isNavTreePathBelow(path, basePath)) {
+        continue
+      }
+      const isVisible = getNavTreeAncestorPaths(path)
+        .filter((ancestorPath) => isNavTreePathBelow(ancestorPath, basePath))
+        .every((ancestorPath) => isExpanded(space, ancestorPath))
+      // a running load is fresh already
+      if (isVisible && !navTreeStore.isLoading(key)) {
+        refreshFolder(space, path)
+      }
+    }
+  }
+
+  /**
+   * expands a folder, or the root of a space, however that got triggered (the chevron, the
+   * keyboard, a drag resting on it, a drop into it)
+   */
+  function expandFolder(space: SpaceResource, path: string) {
+    navTreeStore.setExpanded(getNavTreeNodeKey(space.id, path), true)
+    loadFolders(space, path, { notifyOnFailure: true })
+    refreshExpandedBelow(space, path)
+  }
+
+  return { expandFolder, refreshExpandedBelow }
+}

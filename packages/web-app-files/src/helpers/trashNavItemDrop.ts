@@ -1,14 +1,12 @@
 import type { Language } from 'vue3-gettext'
 import {
-  ActionExtension,
   AppNavigationItemDrop,
-  FileAction,
   FileActionOptions,
   isResourceDrag,
   useExtensionRegistry,
   useResourcesStore
 } from '@opencloud-eu/web-pkg'
-import { contextActionsExtensionPoint } from '../extensionPoints'
+import { getRegisteredFileAction } from './fileActionExtensions'
 import { deleteFileActionExtensionId } from '../composables/extensions/useFileActions'
 
 /**
@@ -23,13 +21,9 @@ export function createTrashNavItemDrop({
   const resourcesStore = useResourcesStore()
   const extensionRegistry = useExtensionRegistry()
 
-  // the delete action can't be created here: navItems() doesn't run in a setup context, which the
-  // action's composables need. the registered action gets looked up at drop time instead, which
-  // also respects extensions disabled by the admin.
+  // the registered action gets looked up at drop time, which respects actions disabled by the admin
   function getDeleteAction() {
-    return extensionRegistry
-      .requestExtensions<ActionExtension>(contextActionsExtensionPoint)
-      .find(({ id }) => id === deleteFileActionExtensionId)?.action as FileAction
+    return getRegisteredFileAction(extensionRegistry, deleteFileActionExtensionId)
   }
 
   function getActionOptions(event: DragEvent): FileActionOptions {
