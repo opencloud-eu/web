@@ -26,7 +26,9 @@
       </template>
     </div>
     <div
+      ref="scrollArea"
       class="oc-sidebar-nav-scroll-area flex flex-col grow min-h-0 overflow-x-hidden overflow-y-auto"
+      v-on="dragAutoScrollListeners"
     >
       <div class="flex flex-col grow">
         <nav class="oc-sidebar-nav mt-3 px-1" :aria-label="$gettext('Sidebar navigation menu')">
@@ -62,7 +64,7 @@
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, ref, unref } from 'vue'
+import { computed, ref, unref, useTemplateRef } from 'vue'
 import { watchDebounced } from '@vueuse/core'
 import SidebarNavItem from './SidebarNavItem.vue'
 import SupportCard from './SupportCard.vue'
@@ -78,6 +80,7 @@ import {
   useExtensionRegistry,
   FloatingActionButtonExtension,
   useConfigStore,
+  useDragAutoScroll,
   useEmbedMode
 } from '@opencloud-eu/web-pkg'
 import { useSidebarNavStore } from '../../composables/sidebarNav'
@@ -115,6 +118,10 @@ const draggedWidth = computed(() => {
   }
   return { minWidth: `${sidebarNavStore.width}px`, maxWidth: `${sidebarNavStore.width}px` }
 })
+
+// long content, e.g. expanded folder trees, scrolls while a drag rests near the top or bottom edge
+const scrollArea = useTemplateRef<HTMLElement>('scrollArea')
+const { dragAutoScrollListeners } = useDragAutoScroll({ element: scrollArea })
 
 const isFloatingActionButtonDisabled = ref(true)
 
