@@ -12,6 +12,7 @@ import { createTrashNavItemDrop } from '../../../src/helpers/trashNavItemDrop'
 import { useFileActionsDelete } from '../../../src/composables/actions'
 import { useFileActionsDeleteResources } from '../../../src/composables/actions/useFileActionsDeleteResources'
 import { deleteFileActionExtensionId } from '../../../src/composables/extensions/useFileActions'
+import { navTreeDragDataType } from '../../../src/helpers/sidebarNavTreeDrop'
 
 vi.mock('../../../src/composables/actions/useFileActionsDeleteResources')
 
@@ -36,6 +37,14 @@ describe('createTrashNavItemDrop', () => {
       resources: [getResource(), getResource({ id: 'folder', type: 'folder' })],
       setup: (drop) => {
         expect(drop.isAllowed(getDragEvent())).toBe(true)
+      }
+    })
+  })
+  it('allows dropping a folder dragged out of a sidebar folder tree', () => {
+    getWrapper({
+      resources: [getResource({ id: 'folder', type: 'folder' })],
+      setup: (drop) => {
+        expect(drop.isAllowed(getDragEvent([navTreeDragDataType]))).toBe(true)
       }
     })
   })

@@ -23,6 +23,7 @@ import type { MoveResourcesOptions } from '../../../../src/composables/resources
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { useNavTreeSync } from '../../../../src/composables/sidebarNavTree'
 import { getNavTreeIndent, getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
+import { navTreeDragDataType } from '../../../../src/helpers/sidebarNavTreeDrop'
 
 const { moveResources } = vi.hoisted(() => ({ moveResources: vi.fn() }))
 vi.mock('../../../../src/composables/resourcesMove', () => ({
@@ -240,6 +241,69 @@ describe('NavTreeNode', () => {
       const group = wrapper.find(selectors.children)
       expect(group.attributes('role')).toBe('group')
       expect(wrapper.find(selectors.item).attributes('aria-owns')).toBe(group.attributes('id'))
+    })
+  })
+
+  describe('drag source', () => {
+    function startDrag(element: Element) {
+      const dataTransfer = { setData: vi.fn(), setDragImage: vi.fn(), types: [] as string[] }
+      const event = new Event('dragstart', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+      element.dispatchEvent(event)
+      return { event, dataTransfer }
+    }
+
+    it('lets a folder be dragged with the ghost element, as a drag out of a folder tree', async () => {
+      const resource = folder('/Documents')
+      const { wrapper } = getWrapper({ resource, attachTo: document.body })
+      const row = wrapper.find(selectors.row)
+      expect(row.attributes('draggable')).toBe('true')
+
+      const { dataTransfer } = startDrag(row.element)
+
+      expect(dataTransfer.setData).toHaveBeenCalledWith(navTreeDragDataType, resource.id)
+      expect(useResourcesStore().draggedResources).toEqual([resource])
+      await flushPromises()
+      const ghost = document.querySelector('#ghost-element .resource-ghost-element-name')
+      expect(ghost.textContent).toBe('Documents')
+      expect(dataTransfer.setDragImage).toHaveBeenCalled()
+
+      row.element.dispatchEvent(new Event('dragend'))
+      await flushPromises()
+      expect(useResourcesStore().draggedResources).toEqual([])
+      expect(document.querySelector('#ghost-element')).toBeNull()
+      wrapper.unmount()
+    })
+    it('does not start a drag on its link or chevron, only the row is the drag source', () => {
+      const { wrapper } = getWrapper({ resource: folder('/Documents') })
+
+      const { event, dataTransfer } = startDrag(wrapper.find(selectors.item).element)
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(dataTransfer.setData).not.toHaveBeenCalled()
+      expect(useResourcesStore().draggedResources).toEqual([])
+    })
+    it('does not let the root of a space be dragged', () => {
+      const root = { ...space, type: 'space', path: '/', name: 'Marketing' } as SpaceResource
+      const { wrapper } = getWrapper({ resource: root })
+      expect(wrapper.find(selectors.row).attributes('draggable')).toBe('false')
+    })
+    it('is no drop target for its own drag, which starts on it', async () => {
+      const resource = folder('/Documents')
+      const { wrapper } = getWrapper({ resource })
+      prepareDrag([resource])
+      const row = wrapper.find(selectors.row).element
+      startDrag(row)
+      await flushPromises()
+
+      const event = new Event('dragover', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', { value: { types: [navTreeDragDataType] } })
+      row.dispatchEvent(event)
+      await flushPromises()
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(wrapper.find('.oc-nav-tree-announcer').text()).toBe('')
+      wrapper.unmount()
     })
   })
 

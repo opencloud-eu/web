@@ -166,7 +166,8 @@ import {
   useEmbedMode,
   FileActionOptions,
   useResourceEtagChange,
-  useResourceViewHelpers
+  useResourceViewHelpers,
+  isResourceDrag
 } from '../../composables'
 import { acceptAppDrag, SortDir } from '@opencloud-eu/design-system/helpers'
 import ResourceStatusIndicators from './ResourceStatusIndicators.vue'
@@ -285,7 +286,7 @@ function selectionZoneClicked(resource: Resource, event: MouseEvent | KeyboardEv
 }
 
 function acceptDrag(event: DragEvent) {
-  if (!dragDrop) {
+  if (!dragDrop || !isResourceDrag(event)) {
     return
   }
   acceptAppDrag(event)
