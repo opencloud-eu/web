@@ -39,6 +39,7 @@ const isAccountGdprActive = useActiveLocation(isLocationAccountActive, 'account-
 const navItems = computed(() => {
   const baseItems = [
     {
+      key: 'information',
       name: $gettext('Profile'),
       route: { name: 'account-information' },
       icon: 'id-card',
@@ -46,6 +47,7 @@ const navItems = computed(() => {
       priority: 10
     },
     {
+      key: 'preferences',
       name: $gettext('Preferences'),
       route: { name: 'account-preferences' },
       icon: 'settings-4',
@@ -53,6 +55,7 @@ const navItems = computed(() => {
       priority: 20
     },
     {
+      key: 'extensions',
       name: $gettext('Apps'),
       route: { name: 'account-extensions' },
       icon: 'store',
@@ -62,6 +65,7 @@ const navItems = computed(() => {
     ...(unref(supportRadicale)
       ? [
           {
+            key: 'calendar',
             name: $gettext('Calendar'),
             route: { name: 'account-calendar' },
             icon: 'calendar',
@@ -71,6 +75,7 @@ const navItems = computed(() => {
         ]
       : []),
     {
+      key: 'gdpr',
       name: $gettext('GDPR'),
       route: { name: 'account-gdpr' },
       icon: 'shield-user',
@@ -80,6 +85,7 @@ const navItems = computed(() => {
   ]
 
   const extensionItems = unref(preferencesPanelExtensions).map((ext) => ({
+    key: `extension.${ext.id}`,
     name: ext.label(),
     route: {
       name: 'account-extension',
@@ -89,9 +95,9 @@ const navItems = computed(() => {
     active: route.path === '/account/extension' && route.query?.['extension-id'] === ext.id
   }))
 
-  return [...baseItems, ...extensionItems].map((navItem) => {
+  return [...baseItems, ...extensionItems].map(({ key, ...navItem }) => {
     return {
-      id: 'com.github.opencloud-eu.web.account.navItems',
+      id: `com.github.opencloud-eu.web.account.navItems.${key}`,
       type: 'sidebarNav',
       extensionPointIds: ['app.account.navItems'],
       navItem
@@ -108,6 +114,6 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  extensionRegistry.unregisterExtensions(['com.github.opencloud-eu.web.account.navItems'])
+  extensionRegistry.unregisterExtensions(unref(navItems).map(({ id }) => id))
 })
 </script>

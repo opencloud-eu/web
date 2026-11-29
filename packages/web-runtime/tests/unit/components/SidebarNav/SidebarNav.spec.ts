@@ -1,9 +1,22 @@
-import { useExtensionRegistry, CustomComponentExtension, Extension } from '@opencloud-eu/web-pkg'
+import {
+  useExtensionRegistry,
+  CustomComponentExtension,
+  Extension,
+  FloatingActionButtonExtension,
+  NavItem
+} from '@opencloud-eu/web-pkg'
 import SidebarNav from '../../../../src/components/SidebarNav/SidebarNav.vue'
 import sidebarNavItemFixtures from '../../../__fixtures__/sidebarNavItems'
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { mock } from 'vitest-mock-extended'
-import { h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
+import SidebarNavItem from '../../../../src/components/SidebarNav/SidebarNavItem.vue'
+
+const mockIsTablet = ref(false)
+vi.mock('@opencloud-eu/design-system/composables', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@opencloud-eu/design-system/composables')>()
+  return { ...original, useIsMobile: () => ({ isTablet: mockIsTablet }) }
+})
 
 describe('OcSidebarNav', () => {
   afterEach(() => {
@@ -39,6 +52,79 @@ describe('OcSidebarNav', () => {
       })
       expect(wrapper.find('[data-testid="extension-main"]').exists()).toBeFalsy()
       expect(wrapper.find('[data-testid="extension-bottom"]').exists()).toBeFalsy()
+    })
+  })
+
+  describe('expandable content', () => {
+    const ExpandableContent = defineComponent({ render: () => h('div') })
+    const navItems = [{ ...sidebarNavItemFixtures[0], expandableContent: ExpandableContent }]
+
+    afterEach(() => {
+      mockIsTablet.value = false
+    })
+
+    it('passes the expandable content of an item on desktop', () => {
+      const { wrapper } = getWrapper({ navItems })
+      expect(wrapper.findComponent(SidebarNavItem).props('expandableContent')).toBe(
+        ExpandableContent
+      )
+    })
+    it('keeps the expanded state with its item when an item appears before it', async () => {
+      const { wrapper } = getWrapper({ navItems, stubItems: false })
+      await wrapper.find('.oc-sidebar-nav-item-toggle').trigger('click')
+
+      const added = { ...sidebarNavItemFixtures[1], id: 'added' } as NavItem
+      await wrapper.setProps({ navItems: [added, ...navItems] })
+
+      const [addedItem, expandedItem] = wrapper.findAllComponents(SidebarNavItem)
+      expect(addedItem.find('.oc-sidebar-nav-item-toggle').exists()).toBe(false)
+      expect(expandedItem.find('.oc-sidebar-nav-item-content').exists()).toBe(true)
+    })
+    it('keeps an item expanded when the nav gets rendered again, e.g. after the account page', async () => {
+      const { wrapper, remount } = getWrapper({ navItems, stubItems: false })
+      await wrapper.find('.oc-sidebar-nav-item-toggle').trigger('click')
+      wrapper.unmount()
+
+      const renderedAgain = remount()
+
+      expect(renderedAgain.find('.oc-sidebar-nav-item-content').exists()).toBe(true)
+      await renderedAgain.find('.oc-sidebar-nav-item-toggle').trigger('click')
+      expect(renderedAgain.find('.oc-sidebar-nav-item-content').exists()).toBe(false)
+    })
+    it('does not pass the expandable content of an item on tablets', () => {
+      mockIsTablet.value = true
+      const { wrapper } = getWrapper({ navItems })
+      expect(wrapper.findComponent(SidebarNavItem).props('expandableContent')).toBeUndefined()
+    })
+  })
+
+  describe('floating action button', () => {
+    const floatingActionButton = mock<FloatingActionButtonExtension>({
+      id: 'com.github.opencloud-eu.web.files.floating-action-button',
+      type: 'floatingActionButton',
+      label: () => 'New',
+      mode: () => 'handler',
+      isVisible: () => true,
+      isDisabled: () => false,
+      dropComponent: undefined
+    })
+
+    it('stays above the scrolling nav content', () => {
+      const { wrapper } = getWrapper({ floatingActionButton })
+      const button = wrapper.find('.oc-app-floating-action-button')
+      expect(button.exists()).toBe(true)
+      expect(
+        wrapper.find('.oc-sidebar-nav-scroll-area').find('.oc-app-floating-action-button').exists()
+      ).toBe(false)
+      expect(wrapper.find('.oc-sidebar-nav-scroll-area').find('.oc-sidebar-nav').exists()).toBe(
+        true
+      )
+    })
+    it('is not rendered on tablets', () => {
+      mockIsTablet.value = true
+      const { wrapper } = getWrapper({ floatingActionButton })
+      expect(wrapper.find('.oc-app-floating-action-button').exists()).toBe(false)
+      mockIsTablet.value = false
     })
   })
 
@@ -92,12 +178,16 @@ function getWrapper({
   route = '/files/spaces',
   extensions = [] as Extension[],
   configOptions = {},
-  backendStatus = { productversion: '3.5.0' }
+  backendStatus = { productversion: '3.5.0' },
+  navItems = sidebarNavItemFixtures as NavItem[],
+  floatingActionButton = undefined as FloatingActionButtonExtension,
+  stubItems = true
 } = {}) {
   const mocks = defaultComponentMocks({ currentRoute: mock({ path: route }) })
 
   const plugins = defaultPlugins({
     piniaOptions: {
+      stubActions: false,
       capabilityState: {
         capabilities: {
           core: {
@@ -112,22 +202,30 @@ function getWrapper({
   })
 
   const { requestExtensions } = useExtensionRegistry()
-  vi.mocked(requestExtensions).mockReturnValue(extensions)
+  vi.mocked(requestExtensions).mockImplementation(({ id }) => {
+    if (id.endsWith('.floating-action-button')) {
+      return floatingActionButton ? [floatingActionButton] : []
+    }
+    return extensions
+  })
 
+  const options = {
+    props: {
+      navItems,
+      closed
+    },
+    global: {
+      renderStubDefaultSlot: true,
+      plugins,
+      mocks,
+      provide: mocks,
+      stubs: { SidebarNavItem: stubItems, SupportCard: true }
+    }
+  }
   return {
-    wrapper: mount(SidebarNav, {
-      props: {
-        navItems: sidebarNavItemFixtures,
-        closed
-      },
-      global: {
-        renderStubDefaultSlot: true,
-        plugins,
-        mocks,
-        provide: mocks,
-        stubs: { SidebarNavItem: true, SupportCard: true }
-      }
-    })
+    wrapper: mount(SidebarNav, options),
+    // like rendering the nav again, e.g. after visiting another page, with the same stores
+    remount: () => mount(SidebarNav, options)
   }
 }
 
