@@ -7,6 +7,8 @@
         class="oc-nav-tree-node-row flex min-h-[32px] items-center gap-0.5 rounded-sm mb-0.5 pe-2"
         :class="rowClass"
         :style="{ paddingInlineStart: indent }"
+        :draggable="isDraggable"
+        @dragstart="onDragStart"
         v-on="dropListeners"
       >
         <oc-button
@@ -58,6 +60,9 @@
         :setsize="folders.length"
       />
     </oc-list>
+    <Teleport v-if="dragItem" to="body">
+      <resource-ghost-element ref="ghostElement" :preview-items="[dragItem]" />
+    </Teleport>
   </li>
 </template>
 
@@ -72,13 +77,15 @@ import {
   useTemplateRef,
   watch
 } from 'vue'
-import { Resource, SpaceResource } from '@opencloud-eu/web-client'
+import { isSpaceResource, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
   createFileRouteOptions,
   createLocationSpaces,
+  ResourceGhostElement,
   ResourceIcon,
   useDragOverExpand,
-  useDragDropTarget
+  useDragDropTarget,
+  useResourceDragSource
 } from '@opencloud-eu/web-pkg'
 import { useSidebarNavTreeStore } from '../../composables/piniaStores'
 import {
@@ -88,6 +95,7 @@ import {
   useNavTreeLocation
 } from '../../composables/sidebarNavTree'
 import { getNavTreeIndent, getNavTreeNodeKey } from '../../helpers/sidebarNavTree'
+import { navTreeDragDataType } from '../../helpers/sidebarNavTreeDrop'
 
 const {
   space,
@@ -149,11 +157,26 @@ function toggle() {
 const groupId = useId()
 const hasVisibleChildren = computed(() => unref(isExpanded) && unref(folders).length > 0)
 
+// folders can be dragged onto the folders and roots of the trees, the roots of spaces stay
+const isDraggable = computed(() => !isSpaceResource(resource))
+const { dragItem, startDrag } = useResourceDragSource()
+
+function onDragStart(event: DragEvent) {
+  // only the row itself is a drag source, like the rows of a resource view
+  if (event.target !== event.currentTarget) {
+    event.preventDefault()
+    return
+  }
+  startDrag(event, { item: resource, resources: [resource], dataType: navTreeDragDataType })
+}
+
 const row = useTemplateRef<HTMLElement>('row')
-// the drops of the whole tree, the node is the target
+// the drops of the whole tree, the node is the target. not for its own drag, which starts on it.
 const navTreeDrop = useNavTreeDropContext()
 const dropTarget = computed(() => ({ space, resource }))
-const drop = computed(() => navTreeDrop.getDropTarget(unref(dropTarget)))
+const drop = computed(() => {
+  return unref(dragItem) ? undefined : navTreeDrop.getDropTarget(unref(dropTarget))
+})
 const { isDropTargetActive, dropHint, dropListeners } = useDragDropTarget({ drop, element: row })
 watch(dropHint, (hint) => navTreeDrop.announce(hint))
 const { dragOverExpandListeners } = useDragOverExpand({
