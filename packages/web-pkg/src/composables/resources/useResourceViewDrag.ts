@@ -1,7 +1,7 @@
-import { ComponentPublicInstance, computed, nextTick, Ref, ref, unref, useTemplateRef } from 'vue'
+import { computed, Ref, ref, unref } from 'vue'
 import { useResourcesStore } from '../piniaStores'
 import { Resource } from '@opencloud-eu/web-client'
-import ResourceGhostElement from '../../components/FilesList/ResourceGhostElement.vue'
+import { useResourceDragSource } from './useResourceDragSource'
 
 /**
  * Data type that marks drags of resources out of a resource view, so drop targets can tell them
@@ -28,49 +28,21 @@ export const useResourceViewDrag = ({
    */
   isDragEnabled?: Ref<boolean>
   /**
-   * Whether resources are drop targets for dragged resources. Dragging itself is not affected.
+   * Whether resources are drop targets for resources dragged out of a resource view. Dragging
+   * itself is not affected.
    */
   isDropEnabled?: Ref<boolean>
 }) => {
   const resourcesStore = useResourcesStore()
 
-  const dragItem = ref<Resource>()
-  const ghostElement =
-    useTemplateRef<ComponentPublicInstance<typeof ResourceGhostElement>>('ghostElement')
-
-  const setDragItem = async (item: Resource, event: DragEvent) => {
-    dragItem.value = item
-    await nextTick()
-    // the drag can end or the view can unmount before the ghost got rendered
-    const el = unref(ghostElement)?.$el
-    if (!el || unref(dragItem)?.id !== item.id) {
-      return
-    }
-    el.ariaHidden = 'true'
-    el.style.left = '-99999px'
-    el.style.top = '-99999px'
-    event.dataTransfer.setDragImage(el, 0, 0)
-    event.dataTransfer.dropEffect = 'move'
-    event.dataTransfer.effectAllowed = 'move'
-  }
+  const { ghostElement, dragItem, startDrag } = useResourceDragSource()
 
   // the dragged resource and the selection it belongs to, for drop targets outside of the view
-  function setResourceDrag(resource: Resource, event: DragEvent) {
+  function getDraggedResources(resource: Resource) {
     const selectedIdsSet = new Set(unref(selectedIds))
-    const draggedResources = selectedIdsSet.has(resource.id)
+    return selectedIdsSet.has(resource.id)
       ? unref(resources).filter(({ id }) => selectedIdsSet.has(id))
       : [resource]
-
-    event.dataTransfer.setData(resourceDragDataType, draggedResources.map(({ id }) => id).join())
-    resourcesStore.setDraggedResources(draggedResources)
-    // dragend fires on the drag source, also after a drop or when the drag gets cancelled
-    event.target?.addEventListener('dragend', dragEnd, { once: true })
-  }
-
-  function dragEnd() {
-    // removes the ghost element, it's only needed while dragging
-    dragItem.value = null
-    resourcesStore.setDraggedResources([])
   }
 
   const dragStart = async (resource: Resource, event: DragEvent) => {
@@ -81,13 +53,16 @@ export const useResourceViewDrag = ({
       event.preventDefault()
       return
     }
-    // must happen synchronously, the drag data can't be changed after the dragstart event
-    setResourceDrag(resource, event)
+    const dragStarted = startDrag(event, {
+      item: resource,
+      resources: getDraggedResources(resource),
+      dataType: resourceDragDataType
+    })
     if (!unref(selectedIds).includes(resource.id)) {
       resourcesStore.setSelection([resource.id])
       emit('update:selectedIds', [resource.id])
     }
-    await setDragItem(resource, event)
+    await dragStarted
   }
 
   const dragSelection = computed(() => {
@@ -96,12 +71,8 @@ export const useResourceViewDrag = ({
     return unref(resources).filter(({ id }) => selectedIdsSet.has(id) && id !== draggedId)
   })
 
-  const getFileDropPayload = (event: DragEvent) => {
-    return (event.dataTransfer.types || []).some((e) => e === 'Files')
-  }
-
   const fileDropped = (resource: Resource, event: DragEvent) => {
-    if (!unref(isDropEnabled) || getFileDropPayload(event)) {
+    if (!unref(isDropEnabled) || !isResourceDrag(event)) {
       return
     }
     dragItem.value = null
@@ -110,7 +81,7 @@ export const useResourceViewDrag = ({
   }
 
   const setDropStyling = (resource: Resource, leaving: boolean, event: DragEvent) => {
-    if (!unref(isDropEnabled) || getFileDropPayload(event)) {
+    if (!unref(isDropEnabled) || !isResourceDrag(event)) {
       return
     }
     if ((event.currentTarget as HTMLElement)?.contains(event.relatedTarget as HTMLElement)) {

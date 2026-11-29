@@ -7,10 +7,12 @@ import {
   useResourcesStore
 } from '@opencloud-eu/web-pkg'
 import { getRegisteredFileAction } from './fileActionExtensions'
+import { isNavTreeDrag } from './sidebarNavTreeDrop'
 import { deleteFileActionExtensionId } from '../composables/extensions/useFileActions'
 
 /**
- * Lets resources dragged out of a resource view be dropped onto the trash navigation item.
+ * Lets resources dragged out of a resource view or a sidebar folder tree be dropped onto the trash
+ * navigation item.
  * The drop deletes them via the delete file action, which also decides whether a drop is allowed.
  */
 export function createTrashNavItemDrop({
@@ -28,7 +30,8 @@ export function createTrashNavItemDrop({
 
   function getActionOptions(event: DragEvent): FileActionOptions {
     // external drags (like files from the operating system) are no resource drags
-    if (!isResourceDrag(event) || !resourcesStore.draggedResources.length) {
+    const isAcceptedDrag = isResourceDrag(event) || isNavTreeDrag(event)
+    if (!isAcceptedDrag || !resourcesStore.draggedResources.length) {
       return null
     }
     // the delete action resolves the space of each resource itself

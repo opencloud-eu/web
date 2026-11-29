@@ -3,13 +3,15 @@ import {
   Resource,
   SpaceResource,
   dirname,
-  isShareSpaceResource
+  isShareSpaceResource,
+  urlJoin
 } from '@opencloud-eu/web-client'
 import { storeToRefs } from 'pinia'
 import { ref, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import {
   createFileRouteOptions,
+  getSucceededTransfers,
   ResourceTransfer,
   TransferData,
   TransferType,
@@ -22,6 +24,7 @@ import {
   useResourcesStore,
   useRouter
 } from '@opencloud-eu/web-pkg'
+import { isFolderAbove } from '../../helpers/isFolderAbove'
 
 export interface MoveResourcesOptions {
   resources: Resource[]
@@ -53,6 +56,18 @@ export function useResourcesMove() {
   const { startWorker } = usePasteWorker()
   const resourcesStore = useResourcesStore()
   const { currentFolder } = storeToRefs(resourcesStore)
+
+  // the root of a space can be given as the space itself, which has another id than its root folder
+  function isOpenFolder(space: SpaceResource, folder: Resource) {
+    const openFolder = unref(currentFolder)
+    if (!openFolder) {
+      return false
+    }
+    const isSamePath =
+      urlJoin(openFolder.path, { leadingSlash: true }) ===
+      urlJoin(folder.path, { leadingSlash: true })
+    return openFolder.id === folder.id || (openFolder.storageId === space.id && isSamePath)
+  }
 
   async function moveSelectedFiles({
     targetSpace,
@@ -133,9 +148,21 @@ export function useResourcesMove() {
             })
           )
         }
+        // the open folder moved along with a folder above it, e.g. one dragged in a folder tree
+        const movedAbove = getSucceededTransfers(transferData, successful).find(({ resource }) =>
+          isFolderAbove(resource, unref(currentFolder))
+        )
+        if (movedAbove) {
+          const { path, fileId } = unref(currentFolder)
+          const newPath = `${movedAbove.path}${path.slice(movedAbove.resource.path.length)}`
+          return router.push(createFileRouteOptions(sourceSpace, { path: newPath, fileId }))
+        }
 
         resourcesStore.removeResources(successful)
-        return
+        // moved into the open folder, e.g. by dragging a folder of a folder tree onto another one
+        if (!isOpenFolder(targetSpace, targetFolder)) {
+          return
+        }
       }
 
       const loadingResources: Promise<void>[] = []
@@ -158,7 +185,7 @@ export function useResourcesMove() {
         })
       }
 
-      const isDestinationActiveFolder = unref(currentFolder)?.id === targetFolder.id
+      const isDestinationActiveFolder = isOpenFolder(targetSpace, targetFolder)
       fetchedResources.forEach((resource) => {
         const isResourceInCurrentList = resourcesStore.resources.some(
           (existingResource) => existingResource.id === resource.id

@@ -40,9 +40,9 @@ interface DropEvaluation {
 }
 
 /**
- * Drops of resources dragged out of the folder view of a personal or project space onto folders of
- * the sidebar nav tree, or the roots of spaces: dropping moves them there. Created once per tree,
- * the nodes get their drop targets from it.
+ * Drops of resources onto folders of the sidebar nav tree, or the roots of spaces: dropping moves
+ * them there. See getNavTreeDraggedResources for the drags that count. Created once per tree, the
+ * nodes get their drop targets from it.
  */
 export function useNavTreeDrop() {
   const { $gettext } = useGettext()
@@ -89,12 +89,18 @@ export function useNavTreeDrop() {
     const areMovable =
       !!moveAction && moveAction.isVisible(options) && !moveAction.isDisabled?.(options)
 
+    // the move action only knows the vaults of resources out of a resource view, the folders of
+    // the trees don't tell. resources of another space get refused before.
+    const isVaultInvolved = [targetFolder, ...resources].some(({ path }) => {
+      return !!getVaultClaim(extensionRegistry, targetSpace, path)
+    })
+
     return getNavTreeDropRefusal({
       resources,
       areMovable,
       targetSpace,
       targetFolder,
-      isTargetInVault: !!getVaultClaim(extensionRegistry, targetSpace, targetFolder.path),
+      isVaultInvolved,
       canUploadIntoTarget: targetFolder.canUpload?.({ user: userStore.user }) === true
     })
   }

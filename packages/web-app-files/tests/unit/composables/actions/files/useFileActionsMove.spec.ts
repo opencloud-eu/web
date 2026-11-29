@@ -293,8 +293,12 @@ async function moveResources({
   })
   vi.mocked(ResourceTransfer).mockImplementation(
     class {
-      getTransferData = vi.fn().mockResolvedValue([{ transferType }])
+      getTransferData: () => Promise<unknown>
       showResultMessage = vi.fn()
+      constructor(_sourceSpace: SpaceResource, resourcesToMove: Resource[]) {
+        const transferData = resourcesToMove.map((resource) => ({ resource, transferType }))
+        this.getTransferData = vi.fn().mockResolvedValue(transferData)
+      }
     } as unknown as typeof ResourceTransfer
   )
 

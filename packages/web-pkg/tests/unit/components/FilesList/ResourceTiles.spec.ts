@@ -389,8 +389,8 @@ describe('ResourceTiles component', () => {
       const resourceTile = wrapper.findComponent<any>('resource-tile-stub')
       expect(resourceTile.attributes('draggable')).toBe('true')
       resourceTile.vm.$emit('drop', {
-        dataTransfer: {}
-      } as DragEvent)
+        dataTransfer: { types: [resourceDragDataType] }
+      } as unknown as DragEvent)
 
       expect(wrapper.emitted('fileDropped')).toBeDefined()
     })
@@ -405,8 +405,8 @@ describe('ResourceTiles component', () => {
       resourceTile.vm.$emit('dragstart', getDragStartEvent())
       await flushPromises()
       resourceTile.vm.$emit('drop', {
-        dataTransfer: {}
-      } as DragEvent)
+        dataTransfer: { types: [resourceDragDataType] }
+      } as unknown as DragEvent)
 
       expect(wrapper.emitted('update:selectedIds')).toBeDefined()
       expect(wrapper.emitted('fileDropped')).toBeUndefined()
