@@ -18,5 +18,16 @@ export const useSidebarNavStore = defineStore('sidebarNav', () => {
     width.value = Math.round(clamp(value, sidebarNavMinWidth, sidebarNavMaxWidth))
   }
 
-  return { width, setWidth }
+  /** the nav items showing their expandable content, by their ids, see NavItem */
+  const expandedItemIds = ref(new Set<string>())
+
+  function setItemExpanded(id: string, expanded: boolean) {
+    if (expanded) {
+      expandedItemIds.value.add(id)
+      return
+    }
+    expandedItemIds.value.delete(id)
+  }
+
+  return { width, setWidth, expandedItemIds, setItemExpanded }
 })
