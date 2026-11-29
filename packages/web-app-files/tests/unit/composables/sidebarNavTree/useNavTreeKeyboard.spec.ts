@@ -248,6 +248,26 @@ describe('useNavTreeKeyboard', () => {
 
     expect(focused()).toBe('c')
   })
+  it.each([
+    { name: 'scrolls to where the focus moves for the keyboard', isKeyboardFocus: true },
+    {
+      name: 'leaves the tree where it is for the mouse, e.g. when a folder got dragged away',
+      isKeyboardFocus: false
+    }
+  ])('$name', async ({ isKeyboardFocus }) => {
+    wrapper = await getWrapper()
+    const removed = item(wrapper, 'b').element as HTMLElement
+    removed.focus()
+    vi.spyOn(removed, 'matches').mockImplementation((selector) => {
+      return selector === ':focus-visible' ? isKeyboardFocus : false
+    })
+    const focus = vi.spyOn(item(wrapper, 'c').element as HTMLElement, 'focus')
+
+    useSidebarNavTreeStore().removeFolder('space-1', '/b')
+    await flushPromises()
+
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: !isKeyboardFocus })
+  })
   it('moves the focus to the control of the tree when no item is left', async () => {
     wrapper = await getWrapper({ withControl: true })
     item(wrapper, 'b').element.focus()
