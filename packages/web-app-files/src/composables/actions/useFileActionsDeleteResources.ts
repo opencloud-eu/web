@@ -19,6 +19,7 @@ import {
   publishResourcesChanged
 } from '@opencloud-eu/web-pkg'
 import { Resource, SpaceResource, dirname } from '@opencloud-eu/web-client'
+import { isFolderAbove } from '../../helpers/isFolderAbove'
 import { computed, ref, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { storeToRefs } from 'pinia'
@@ -272,12 +273,17 @@ export const useFileActionsDeleteResources = () => {
               })
             )
           }
-
-          if (
-            isLocationSpacesActive(router, 'files-spaces-generic') &&
-            !['public', 'share'].includes(spaceForDeletion?.driveType)
-          ) {
-            await reloadSpaceQuota(unref(resources)[0].storageId)
+          // the open folder is gone with a folder above it, e.g. one dragged out of a folder tree
+          const deletedAbove = deletedResources.find((resource) =>
+            isFolderAbove(resource, unref(currentFolder))
+          )
+          if (deletedAbove) {
+            return router.push(
+              createFileRouteOptions(spaceForDeletion, {
+                path: dirname(deletedAbove.path),
+                fileId: deletedAbove.parentFolderId
+              })
+            )
           }
         }
       )

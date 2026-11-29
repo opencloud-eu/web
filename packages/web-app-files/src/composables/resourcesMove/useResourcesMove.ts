@@ -1,9 +1,16 @@
-import { Resource, SpaceResource, dirname, isShareSpaceResource } from '@opencloud-eu/web-client'
+import {
+  Resource,
+  SpaceResource,
+  dirname,
+  isShareSpaceResource,
+  urlJoin
+} from '@opencloud-eu/web-client'
 import { storeToRefs } from 'pinia'
 import { unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import {
   createFileRouteOptions,
+  getSucceededTransfers,
   ResourceTransfer,
   TransferData,
   TransferType,
@@ -18,6 +25,7 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { groupResourcesBySpace } from '../../helpers/resource'
 import { useMoveResultMessage } from '../actions/useMoveResultMessage'
+import { isFolderAbove } from '../../helpers/isFolderAbove'
 
 export interface MoveResourcesOptions {
   resources: Resource[]
@@ -57,6 +65,18 @@ export function useResourcesMove() {
   const { currentFolder } = storeToRefs(resourcesStore)
   const { createUndoOperationId, showMoveResultMessage } = useMoveResultMessage()
 
+  // the root of a space can be given as the space itself, which has another id than its root folder
+  function isOpenFolder(space: SpaceResource, folder: Resource) {
+    const openFolder = unref(currentFolder)
+    if (!openFolder) {
+      return false
+    }
+    const isSamePath =
+      urlJoin(openFolder.path, { leadingSlash: true }) ===
+      urlJoin(folder.path, { leadingSlash: true })
+    return openFolder.id === folder.id || (openFolder.storageId === space.id && isSamePath)
+  }
+
   // favorites and search results list resources of several folders
   function isCommonView() {
     return (
@@ -80,7 +100,7 @@ export function useResourcesMove() {
     const loaded = await Promise.allSettled(
       successful.map((resource) => clientService.webdav.getFileInfo(targetSpace, resource))
     )
-    const isDestinationActiveFolder = unref(currentFolder)?.id === targetFolder.id
+    const isDestinationActiveFolder = isOpenFolder(targetSpace, targetFolder)
     for (const result of loaded) {
       if (result.status !== 'fulfilled') {
         continue
@@ -127,9 +147,21 @@ export function useResourcesMove() {
           })
         )
       }
+      // the open folder moved along with a folder above it, e.g. one dragged in a folder tree
+      const movedAbove = getSucceededTransfers(transferData, successful).find(({ resource }) =>
+        isFolderAbove(resource, unref(currentFolder))
+      )
+      if (movedAbove) {
+        const { path, fileId } = unref(currentFolder)
+        const newPath = `${movedAbove.path}${path.slice(movedAbove.resource.path.length)}`
+        return router.push(createFileRouteOptions(sourceSpace, { path: newPath, fileId }))
+      }
 
       resourcesStore.removeResources(successful)
-      return
+      // moved into the open folder, e.g. by dragging a folder of a folder tree onto another one
+      if (!isOpenFolder(targetSpace, targetFolder)) {
+        return
+      }
     }
     return upsertTransferredResources(targetSpace, targetFolder, successful)
   }
