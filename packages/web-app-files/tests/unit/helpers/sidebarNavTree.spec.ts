@@ -5,22 +5,10 @@ import {
   getNavTreeIndentPx,
   getNavTreeNodeKey,
   isNavTreeKeyAtOrBelow,
-  normalizeNavTreePath,
   sortNavTreeResources
 } from '../../../src/helpers/sidebarNavTree'
 
 describe('sidebarNavTree helpers', () => {
-  describe('normalizeNavTreePath', () => {
-    it.each([
-      { path: '', expected: '/' },
-      { path: '/', expected: '/' },
-      { path: 'a/b', expected: '/a/b' },
-      { path: '/a/b/', expected: '/a/b' }
-    ])('normalizes "$path" to "$expected"', ({ path, expected }) => {
-      expect(normalizeNavTreePath(path)).toBe(expected)
-    })
-  })
-
   describe('getNavTreeNodeKey', () => {
     it('identifies a folder by space and normalized path', () => {
       expect(getNavTreeNodeKey('space-1', 'a/b/')).toBe(getNavTreeNodeKey('space-1', '/a/b'))

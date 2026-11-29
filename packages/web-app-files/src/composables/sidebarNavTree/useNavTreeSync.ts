@@ -1,4 +1,5 @@
-import { dirname, SpaceResource } from '@opencloud-eu/web-client'
+import uniqBy from 'lodash-es/uniqBy'
+import { dirname, SpaceResource, urlJoin } from '@opencloud-eu/web-client'
 import {
   eventBus,
   getSucceededTransfers,
@@ -6,12 +7,16 @@ import {
   resourcesChangedEventTopic,
   TransferFinishedEvent,
   transferFinishedEventTopic,
-  TransferType
+  TransferType,
+  UploadResult,
+  UppyService,
+  useService,
+  useSpacesStore
 } from '@opencloud-eu/web-pkg'
 import { useSidebarNavTreeStore } from '../piniaStores'
+import { isPathAtOrBelow, normalizePath } from '../../helpers/path'
 import { getNavTreeAncestorPaths, getNavTreeNodeKey } from '../../helpers/sidebarNavTree'
 import { useNavTreeLoader } from './useNavTreeLoader'
-import { useNavTreeExpand } from './useNavTreeExpand'
 
 /**
  * Keeps the sidebar folder trees up to date with what the user does outside of the folder open in
@@ -20,38 +25,34 @@ import { useNavTreeExpand } from './useNavTreeExpand'
  *   search results
  * - moved or copied resources, wherever that happened (tree drop, files view drop, location
  *   picker, clipboard): every transfer reports when it finished
+ * - uploaded folders
  */
 export function useNavTreeSync() {
   const navTreeStore = useSidebarNavTreeStore()
+  const spacesStore = useSpacesStore()
+  const uppyService = useService<UppyService>('$uppyService')
   const { refreshFolder } = useNavTreeLoader()
-  const { expandFolder } = useNavTreeExpand()
 
   function syncChange(event: ResourcesChangedEvent) {
     const { space } = event
     switch (event.kind) {
       case 'renamed':
-        if (event.resource.isFolder) {
-          navTreeStore.renameFolder(space, event.oldPath, event.resource)
+        if (!event.resource.isFolder) {
+          break
         }
+        navTreeStore.renameFolder(space, event.oldPath, event.resource)
         break
       case 'deleted':
         event.resources
           .filter(({ isFolder }) => isFolder)
           .forEach(({ path }) => navTreeStore.removeFolder(space.id, path))
         break
-      case 'locked':
-        // its clear-text names must not stay, it gets unlocked by opening it
-        navTreeStore.forgetFolder(space.id, event.vaultRoot)
-        navTreeStore.setLocked(getNavTreeNodeKey(space.id, event.vaultRoot))
-        break
       case 'restored': {
-        const folderPaths = event.resources
-          .filter(({ isFolder }) => isFolder)
-          .map(({ path }) => path)
-        // a restored folder might have replaced an existing one
-        folderPaths.forEach((path) => navTreeStore.forgetFolder(space.id, path))
+        // a restored resource might have replaced a folder at its path, also a restored file
+        const paths = event.resources.map(({ path }) => path)
+        paths.forEach((path) => navTreeStore.forgetFolder(space.id, path))
         const parentPaths = new Set([
-          ...folderPaths.map(dirname),
+          ...paths.map(dirname),
           // the folders above a created one might have been missing and created as well
           ...event.createdFolderPaths.flatMap(getNavTreeAncestorPaths)
         ])
@@ -65,54 +66,84 @@ export function useNavTreeSync() {
   function forgetGoneFolders({ transferData, successful }: TransferFinishedEvent) {
     for (const transfer of getSucceededTransfers(transferData, successful)) {
       const { resource, sourceSpace, targetSpace, path, overwrite, transferType } = transfer
-      if (!resource.isFolder) {
-        continue
-      }
-      // the replaced folder stays in the list of the target, which gets reloaded
+      // a folder might have been replaced, also by a file. it stays in the list of the target, which
+      // gets reloaded
       if (overwrite) {
         navTreeStore.forgetFolder(targetSpace.id, path)
       }
-      if (transferType === TransferType.MOVE) {
+      if (resource.isFolder && transferType === TransferType.MOVE) {
         navTreeStore.removeFolder(sourceSpace.id, resource.path)
       }
     }
   }
 
-  function syncTransfer(event: TransferFinishedEvent) {
-    // the expand requests of tree drops get taken first, a failing update must not leave them for
-    // the next transfer
-    const targets = new Map<string, { space: SpaceResource; path: string; expand: boolean }>()
-    for (const { targetSpace, targetFolder } of event.transferData) {
-      const key = getNavTreeNodeKey(targetSpace.id, targetFolder.path)
-      if (!targets.has(key)) {
-        const expand = navTreeStore.takeExpandAfterTransfer(key)
-        targets.set(key, { space: targetSpace, path: targetFolder.path, expand })
-      }
-    }
-
-    forgetGoneFolders(event)
-
-    // the targets got new subfolders, loaded ones get reloaded. a collapsed target of a tree drop
-    // gets expanded like by a click, with nothing left of the moved folders' old paths to load.
-    // the folder open in the main view syncs via the resources store.
-    for (const [key, { space, path, expand }] of targets) {
-      if (expand && !navTreeStore.isExpanded(key)) {
-        expandFolder(space, path)
+  // a target the tree doesn't list got created on the way, e.g. in the location picker. the
+  // closest loaded folder above it lists what's new.
+  function refreshAboveNewFolder(space: SpaceResource, path: string) {
+    let childPath = normalizePath(path)
+    for (const ancestorPath of getNavTreeAncestorPaths(path).reverse()) {
+      const folders = navTreeStore.getNode(getNavTreeNodeKey(space.id, ancestorPath))?.folders
+      if (!folders) {
+        childPath = ancestorPath
         continue
       }
-      refreshFolder(space, path)
+      if (!folders.some((folder) => normalizePath(folder.path) === childPath)) {
+        refreshFolder(space, ancestorPath)
+      }
+      return
     }
   }
 
-  /** follows the changes and transfers, for the lifetime of the app. returns how to stop that */
+  function syncTransfer(event: TransferFinishedEvent) {
+    forgetGoneFolders(event)
+
+    // the targets got new subfolders, loaded ones get reloaded. the folder open in the main view
+    // syncs via the resources store.
+    const targets = uniqBy(event.transferData, ({ targetSpace, targetFolder }) => {
+      return getNavTreeNodeKey(targetSpace.id, targetFolder.path)
+    })
+    for (const { targetSpace, targetFolder } of targets) {
+      refreshFolder(targetSpace, targetFolder.path)
+      refreshAboveNewFolder(targetSpace, targetFolder.path)
+    }
+  }
+
+  // an uploaded folder got created in the folder that was open, with everything below it. loaded
+  // folders on the way get reloaded, also when files failed, their folders exist. the folder open
+  // in the main view syncs via the resources store.
+  function syncUpload({ successful = [], failed = [] }: UploadResult) {
+    const refreshed = new Set<string>()
+    for (const { meta } of [...successful, ...failed]) {
+      const space = spacesStore.spaces.find(({ id }) => id === meta.spaceId)
+      if (!space || !meta.relativeFolder) {
+        continue
+      }
+      const folderPath = urlJoin(meta.currentFolder, meta.relativeFolder)
+      for (const path of getNavTreeAncestorPaths(folderPath)) {
+        const key = getNavTreeNodeKey(space.id, path)
+        if (refreshed.has(key) || !isPathAtOrBelow(path, meta.currentFolder)) {
+          continue
+        }
+        refreshed.add(key)
+        refreshFolder(space, path)
+      }
+    }
+  }
+
+  /**
+   * follows the changes, transfers and uploads, for the lifetime of the app. returns how to stop
+   * that
+   */
   function subscribe() {
     const changesToken = eventBus.subscribe(resourcesChangedEventTopic, syncChange)
     const transfersToken = eventBus.subscribe(transferFinishedEventTopic, syncTransfer)
+    const uploadsToken = uppyService.subscribe('uploadCompleted', syncUpload)
     return () => {
       eventBus.unsubscribe(resourcesChangedEventTopic, changesToken)
       eventBus.unsubscribe(transferFinishedEventTopic, transfersToken)
+      uppyService.unsubscribe('uploadCompleted', uploadsToken)
     }
   }
 
-  return { syncChange, syncTransfer, subscribe }
+  return { syncChange, syncTransfer, syncUpload, subscribe }
 }

@@ -1,20 +1,28 @@
-import { dirname, HttpError, Resource, SpaceResource } from '@opencloud-eu/web-client'
+import {
+  dirname,
+  HttpError,
+  isProjectSpaceResource,
+  Resource,
+  SpaceResource
+} from '@opencloud-eu/web-client'
 import { DavProperty } from '@opencloud-eu/web-client/webdav'
 import {
-  getVaultClaim,
-  resolveVaultEngine,
   useClientService,
   useExtensionRegistry,
-  useMessages
+  useMessages,
+  useSpacesStore
 } from '@opencloud-eu/web-pkg'
 import { useGettext } from 'vue3-gettext'
 import { useSidebarNavTreeStore } from '../piniaStores'
-import { getNavTreeNodeKey } from '../../helpers/sidebarNavTree'
+import { normalizePath } from '../../helpers/path'
+import { getNavTreeNodeKey, isNavTreeVaultPath } from '../../helpers/sidebarNavTree'
 
 // the tree only needs to know which entries are folders, how to link them and whether resources
-// can be dropped into them
+// can be dropped into them. dragged folders also need their parent: actions find out by it whether
+// a resource is in the folder open in the main view, e.g. the undo of a delete.
 const davProperties = [
   DavProperty.FileId,
+  DavProperty.FileParent,
   DavProperty.Name,
   DavProperty.ResourceType,
   DavProperty.Permissions
@@ -26,6 +34,7 @@ export function useNavTreeLoader() {
   const { showErrorMessage } = useMessages()
   const { $gettext } = useGettext()
   const navTreeStore = useSidebarNavTreeStore()
+  const spacesStore = useSpacesStore()
 
   // loading without a reload, known already without a reload or filled from the resources store
   function shouldSkipLoading(key: string, reload: boolean) {
@@ -36,20 +45,28 @@ export function useNavTreeLoader() {
     return navTreeStore.syncFromResources(key)
   }
 
-  // the subfolders, null for a locked vault: its names are ciphertext, opening it unlocks it
-  async function listSubfolders(space: SpaceResource, path: string): Promise<Resource[] | null> {
-    if (
-      getVaultClaim(extensionRegistry, space, path) &&
-      !(await resolveVaultEngine(extensionRegistry, space, path))
-    ) {
-      return null
-    }
+  // the subfolders the tree lists, vaults stay out
+  async function listSubfolders(space: SpaceResource, path: string): Promise<Resource[]> {
     const { children = [] } = await clientService.webdav.listFiles(
       space,
       { path },
       { depth: 1, davProperties }
     )
-    return children.filter(({ isFolder }) => isFolder)
+    return children.filter((child) => {
+      return child.isFolder && !isNavTreeVaultPath(extensionRegistry, space, child.path)
+    })
+  }
+
+  // the root of a project space tells via the permissions of its space whether resources can be
+  // dropped into it. those only come with opening the space, with listing its root here, or with
+  // a drag onto it.
+  function loadSpacePermissions(space: SpaceResource) {
+    if (!isProjectSpaceResource(space)) {
+      return
+    }
+    spacesStore
+      .loadGraphPermissions({ ids: [space.id], graphClient: clientService.graphAuthenticated })
+      .catch(console.error)
   }
 
   /**
@@ -72,6 +89,9 @@ export function useNavTreeLoader() {
     }
 
     const loadId = navTreeStore.setLoading(key)
+    if (normalizePath(path) === '/') {
+      loadSpacePermissions(space)
+    }
     try {
       const folders = await listSubfolders(space, path)
       // a newer load replaced this one, or the tree got collapsed and forgotten in the meantime
@@ -81,10 +101,6 @@ export function useNavTreeLoader() {
       // the folders changed while loading, e.g. one got renamed, the result is outdated
       if (navTreeStore.getNode(key).isOutdated) {
         return loadFolders(space, path, { notifyOnFailure })
-      }
-      if (!folders) {
-        navTreeStore.setLocked(key)
-        return
       }
       navTreeStore.setFolders(key, folders)
     } catch (error) {
@@ -125,5 +141,5 @@ export function useNavTreeLoader() {
     }
   }
 
-  return { loadFolders, refreshFolder }
+  return { loadFolders, refreshFolder, loadSpacePermissions }
 }

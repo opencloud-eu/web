@@ -45,11 +45,8 @@ describe('useDragOverExpand', () => {
 
     expect(expand).not.toHaveBeenCalled()
   })
-  it.each([
-    { title: 'for drags that are not allowed', isAllowed: () => false },
-    { title: 'without a check, there are no listeners then', isAllowed: null }
-  ])('does not expand $title', async ({ isAllowed }) => {
-    const { dragOver, expand } = getWrapper({ isAllowed })
+  it('does not expand for drags that are not allowed', async () => {
+    const { dragOver, expand } = getWrapper({ isAllowed: () => false })
     await dragOver()
     vi.advanceTimersByTime(dragOverExpandDelay)
     expect(expand).not.toHaveBeenCalled()
@@ -65,15 +62,10 @@ describe('useDragOverExpand', () => {
 function getWrapper({
   isAllowed = () => true,
   isExpanded = false
-}: { isAllowed?: ((event: DragEvent) => boolean) | null; isExpanded?: boolean } = {}) {
+}: { isAllowed?: (event: DragEvent) => boolean; isExpanded?: boolean } = {}) {
   const expand = vi.fn()
   const wrapper = getComposableWrapper(
-    () =>
-      useDragOverExpand({
-        isAllowed: () => isAllowed ?? undefined,
-        isExpanded: ref(isExpanded),
-        expand
-      }),
+    () => useDragOverExpand({ isAllowed, isExpanded: ref(isExpanded), expand }),
     { template: '<div v-on="dragOverExpandListeners" />' }
   )
   const element = () => wrapper.element as HTMLElement

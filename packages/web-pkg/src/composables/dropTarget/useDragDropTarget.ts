@@ -36,14 +36,11 @@ export interface DragDropTarget {
 export function useDragDropTarget({
   drop,
   element,
-  exclude = undefined,
-  context = undefined
+  context
 }: {
   drop: MaybeRefOrGetter<DragDropTarget | undefined>
   /** the element that shows the tooltip */
   element: Ref<HTMLElement>
-  /** a part of the element that is no part of the drop target, e.g. with drop targets of its own */
-  exclude?: MaybeRefOrGetter<HTMLElement | null | undefined>
   /** what the element offers to the handler of a drop */
   context?: MaybeRefOrGetter<DragDropContext | undefined>
 }) {
@@ -74,19 +71,11 @@ export function useDragDropTarget({
     hideDropHint()
   }
 
-  // a drag can end without leaving the element (e.g. cancelled via Escape), dragend fires at the drag
-  // source and bubbles up to the document. a new drag can also start without leaving the element.
+  // a drag can end without leaving the element (e.g. cancelled via Escape), dragend fires at the
+  // drag source and bubbles up to the document. a new drag can also start without leaving it.
   useEventListener(document, ['dragend', 'dragstart'], resetDropState)
 
-  function isExcluded(event: DragEvent) {
-    return !!toValue(exclude)?.contains(event.target as Node)
-  }
-
   function onDragOver(event: DragEvent) {
-    if (isExcluded(event)) {
-      resetDropState()
-      return
-    }
     const dropHook = toValue(drop)
     if (!dropHook.isAllowed(event)) {
       // the hook can refuse a drag it allowed before (e.g. depending on modifier keys)
@@ -112,9 +101,6 @@ export function useDragDropTarget({
 
   function onDrop(event: DragEvent) {
     resetDropState()
-    if (isExcluded(event)) {
-      return
-    }
     const dropHook = toValue(drop)
     if (!dropHook.isAllowed(event)) {
       return

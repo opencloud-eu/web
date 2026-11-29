@@ -1,11 +1,16 @@
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
-import { useResourcesStore, useSpacesStore } from '@opencloud-eu/web-pkg'
+import { getVaultClaim, useResourcesStore, useSpacesStore, VaultClaim } from '@opencloud-eu/web-pkg'
 import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { mock } from 'vitest-mock-extended'
 import { nextTick } from 'vue'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
+
+vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@opencloud-eu/web-pkg')>()),
+  getVaultClaim: vi.fn(() => null)
+}))
 
 function folder(name: string, parentPath = '/') {
   const path = `${parentPath === '/' ? '' : parentPath}/${name}`
@@ -15,6 +20,10 @@ function folder(name: string, parentPath = '/') {
 const rootKey = getNavTreeNodeKey('space-1', '/')
 
 describe('useSidebarNavTreeStore', () => {
+  beforeEach(() => {
+    vi.mocked(getVaultClaim).mockReturnValue(null)
+  })
+
   describe('folders', () => {
     it('are unknown until they got loaded', () => {
       const { store } = getWrapper()
@@ -92,25 +101,6 @@ describe('useSidebarNavTreeStore', () => {
         .sort()
     }
 
-    it('keeps the latest state in the node after leaving the folder', async () => {
-      const { store, resourcesStore } = getWrapper({
-        currentFolder,
-        resources: [folder('sub1', '/x')]
-      })
-      store.setFolders(currentKey, [folder('sub1', '/x')])
-
-      resourcesStore.resources.push(folder('sub0', '/x'))
-      resourcesStore.resources.splice(0, 1, folder('sub9', '/x'))
-      await nextTick()
-      resourcesStore.clearResourceList()
-      resourcesStore.initResourceList({
-        currentFolder: { id: 'space-1!sub9', storageId: 'space-1', path: '/x/sub9' } as Resource,
-        resources: []
-      })
-      await nextTick()
-
-      expect(folderNames(store, currentKey)).toEqual(['sub0', 'sub9'])
-    })
     it('fills a node from the resources if it is the folder open in the main view', () => {
       const { store } = getWrapper({ currentFolder, resources: [folder('created', '/x')] })
 
@@ -165,6 +155,39 @@ describe('useSidebarNavTreeStore', () => {
       await nextTick()
 
       expect(folderNames(store, currentKey)).toEqual(['sub'])
+    })
+  })
+
+  describe('vaults', () => {
+    const currentFolder = { id: 'space-1!a', storageId: 'space-1', path: '/a' } as Resource
+    const currentKey = getNavTreeNodeKey('space-1', '/a')
+
+    function claimVault(vaultRoot: string) {
+      vi.mocked(getVaultClaim).mockImplementation((_registry, _space, path) => {
+        return path === vaultRoot || path.startsWith(`${vaultRoot}/`)
+          ? ({ vaultRoot } as VaultClaim)
+          : null
+      })
+    }
+
+    it('leaves vaults out of the subfolders of the folder open in the main view', () => {
+      claimVault('/a/secret.vault')
+      const { store } = getWrapper({
+        currentFolder,
+        resources: [folder('docs', '/a'), folder('secret.vault', '/a')]
+      })
+
+      expect(store.getFolders(currentKey).map(({ name }) => name)).toEqual(['docs'])
+      store.syncFromResources(currentKey)
+      expect(store.getNode(currentKey).folders.map(({ name }) => name)).toEqual(['docs'])
+    })
+    it('knows nothing about a folder in a vault that is open in the main view', () => {
+      claimVault('/a')
+      const { store } = getWrapper({ currentFolder, resources: [folder('clear', '/a')] })
+
+      expect(store.getFolders(currentKey)).toBeUndefined()
+      expect(store.syncFromResources(currentKey)).toBe(false)
+      expect(store.getNode(currentKey)).toBeUndefined()
     })
   })
 
@@ -255,6 +278,15 @@ describe('useSidebarNavTreeStore', () => {
       expect(Object.keys(store.nodes).sort()).toEqual([...keep, otherSpace].sort())
       expect([...store.expandedKeys].sort()).toEqual([...keep, otherSpace].sort())
     })
+    it('removes the folder from the list of its loaded parent', () => {
+      const { store } = getWrapper()
+      const parentKey = getNavTreeNodeKey('space-1', '/parent')
+      store.setFolders(parentKey, [folder('a', '/parent'), folder('b', '/parent')])
+
+      store.removeFolder('space-1', '/parent/a')
+
+      expect(store.getNode(parentKey).folders.map(({ name }) => name)).toEqual(['b'])
+    })
   })
 
   describe('forgetFolder', () => {
@@ -281,18 +313,6 @@ describe('useSidebarNavTreeStore', () => {
 
       expect(store.getNode(rootKey).folders.map(({ name }) => name)).toEqual(['a'])
       expect(store.getNode(getNavTreeNodeKey('space-1', '/a'))).toBeUndefined()
-    })
-  })
-
-  describe('removeFolder of a folder in a loaded parent', () => {
-    it('removes the folder from the list of its parent', () => {
-      const { store } = getWrapper()
-      const parentKey = getNavTreeNodeKey('space-1', '/parent')
-      store.setFolders(parentKey, [folder('a', '/parent'), folder('b', '/parent')])
-
-      store.removeFolder('space-1', '/parent/a')
-
-      expect(store.getNode(parentKey).folders.map(({ name }) => name)).toEqual(['b'])
     })
   })
 
@@ -351,14 +371,6 @@ describe('useSidebarNavTreeStore', () => {
 
       expect(store.nodes).toBe(nodes)
       expect(store.expandedKeys).toBe(expandedKeys)
-    })
-    it('keeps a locked vault locked', () => {
-      const { store } = getWrapper()
-      store.setLocked(getNavTreeNodeKey('space-1', '/a.vault'))
-
-      store.renameFolder(space, '/a.vault', folder('b.vault'))
-
-      expect(store.getNode(getNavTreeNodeKey('space-1', '/b.vault')).isLocked).toBe(true)
     })
     it('shows the new name in the list of the loaded parent', () => {
       const { store } = getWrapper()

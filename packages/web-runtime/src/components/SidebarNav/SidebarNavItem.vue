@@ -1,74 +1,74 @@
 <template>
-  <li
-    ref="navItem"
-    v-oc-tooltip="dropHint"
-    class="oc-sidebar-nav-item pb-1 px-2"
-    :aria-current="active ? 'page' : null"
-    v-on="dropListeners"
-  >
-    <div class="relative" v-on="dragOverExpandListeners">
-      <oc-button
-        :type="handler ? 'button' : 'router-link'"
-        :appearance="active ? 'filled' : 'raw-inverse'"
-        color-role="surface"
-        :justify-content="'space-between'"
-        :class="[
-          'oc-sidebar-nav-item-link',
-          'relative',
-          'w-full',
-          'whitespace-nowrap',
-          'px-2',
-          'py-3',
-          'opacity-100',
-          'select-none',
-          'rounded-xl',
-          { 'pe-11': isExpandable },
-          { 'active overflow-hidden outline': active },
-          { '!bg-role-secondary-container': isDropTargetActive },
-          {
-            'hover:bg-role-surface-container-highest focus:bg-role-surface-container-highest':
-              !active
-          }
-        ]"
-        :data-nav-name="navName"
-        :aria-label="
-          collapsed ? $gettext('Navigate to %{ pageName } page', { pageName: name }) : undefined
-        "
-        v-bind="attrs"
+  <li class="oc-sidebar-nav-item pb-1 px-2" :aria-current="active ? 'page' : null">
+    <div v-on="dragOverExpandListeners">
+      <div
+        ref="navItem"
+        v-oc-tooltip="dropHint"
+        class="oc-sidebar-nav-item-row relative"
+        v-on="dropListeners"
       >
-        <span class="flex min-w-0">
-          <oc-icon :icon="iconInFillType" class="shrink-0" />
-          <span
-            class="ms-4 font-bold truncate"
-            :class="{ 'text-invisible opacity-0': collapsed }"
-            :title="collapsed ? undefined : name"
-            v-text="name"
+        <oc-button
+          :type="handler ? 'button' : 'router-link'"
+          :appearance="active ? 'filled' : 'raw-inverse'"
+          color-role="surface"
+          :justify-content="'space-between'"
+          :class="[
+            'oc-sidebar-nav-item-link',
+            'relative',
+            'w-full',
+            'whitespace-nowrap',
+            'px-2',
+            'py-3',
+            'opacity-100',
+            'select-none',
+            'rounded-xl',
+            { 'pe-11': isExpandable },
+            { 'active overflow-hidden outline': active },
+            { '!bg-role-secondary-container': isDropTargetActive },
+            {
+              'hover:bg-role-surface-container-highest focus:bg-role-surface-container-highest':
+                !active
+            }
+          ]"
+          :data-nav-name="navName"
+          :aria-label="
+            collapsed ? $gettext('Navigate to %{ pageName } page', { pageName: name }) : undefined
+          "
+          v-bind="attrs"
+        >
+          <span class="flex min-w-0">
+            <oc-icon :icon="iconInFillType" class="shrink-0" />
+            <span
+              class="ms-4 font-bold truncate"
+              :class="{ 'text-invisible opacity-0': collapsed }"
+              :title="collapsed ? undefined : name"
+              v-text="name"
+            />
+          </span>
+        </oc-button>
+        <oc-button
+          v-if="isExpandable"
+          appearance="raw"
+          no-hover
+          class="oc-sidebar-nav-item-toggle absolute end-2 top-1/2 -translate-y-1/2 size-8 rounded-lg text-role-on-surface-variant"
+          :aria-expanded="expanded"
+          :aria-controls="expanded ? contentId : undefined"
+          :aria-label="$gettext('Show contents of %{ name }', { name })"
+          @click="expanded = !expanded"
+        >
+          <oc-icon
+            name="arrow-right-s"
+            fill-type="line"
+            size-class="size-5"
+            class="motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-in-out"
+            :class="expanded ? 'rotate-90' : 'rtl:-scale-x-100'"
           />
-        </span>
-      </oc-button>
-      <oc-button
-        v-if="isExpandable"
-        appearance="raw"
-        no-hover
-        class="oc-sidebar-nav-item-toggle absolute end-2 top-1/2 -translate-y-1/2 size-8 rounded-lg text-role-on-surface-variant"
-        :aria-expanded="expanded"
-        :aria-controls="expanded ? contentId : undefined"
-        :aria-label="$gettext('Show contents of %{ name }', { name })"
-        @click="expanded = !expanded"
-      >
-        <oc-icon
-          name="arrow-right-s"
-          fill-type="line"
-          size-class="size-5"
-          class="motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-in-out"
-          :class="expanded ? 'rotate-90' : 'rtl:-scale-x-100'"
-        />
-      </oc-button>
+        </oc-button>
+      </div>
     </div>
     <div
       v-if="isExpandable && expanded"
       :id="contentId"
-      ref="content"
       class="oc-sidebar-nav-item-content pt-1 pb-2.5"
     >
       <component :is="expandableContent" />
@@ -84,9 +84,9 @@ import {
   useDragDropTarget,
   useRouter
 } from '@opencloud-eu/web-pkg'
+import { useSidebarNavStore } from '../../composables/sidebarNav'
 import { type Component, computed, unref, useId, useTemplateRef } from 'vue'
 import { RouteLocationRaw } from 'vue-router'
-import { useSidebarNavStore } from '../../composables/sidebarNav'
 
 const {
   navItemId,
@@ -145,19 +145,17 @@ function expand() {
   expanded.value = true
 }
 
+// the row is the drop target, the expandable content below it has drop targets of its own. a drop
+// can expand the content, e.g. to show a folder that got moved into it.
 const navItem = useTemplateRef<HTMLElement>('navItem')
-const content = useTemplateRef<HTMLElement>('content')
-// a drop can expand the content, e.g. to show a folder that got moved into it. the content can
-// have drop targets of its own, it's no part of the item's drop target.
 const { isDropTargetActive, dropHint, dropListeners } = useDragDropTarget({
   drop: () => drop,
   element: navItem,
-  exclude: content,
   context: () => ({ expand: unref(isExpandable) ? expand : undefined })
 })
 
 const { dragOverExpandListeners } = useDragOverExpand({
-  isAllowed: () => (unref(isExpandable) ? expandOnDragOver : undefined),
+  isAllowed: (event) => unref(isExpandable) && !!expandOnDragOver?.(event),
   isExpanded: expanded,
   expand
 })
