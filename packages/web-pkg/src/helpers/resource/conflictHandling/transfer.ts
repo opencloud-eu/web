@@ -191,13 +191,14 @@ export class ResourceTransfer extends ConflictDialog {
     return result
   }
 
-  // This is for an edge case if a user moves a subfolder with the same name as the parent folder into the parent of the parent folder (which is not possible because of the backend)
+  // Replacing the current folder or one of its ancestors would delete the moved folder itself,
+  // which the backend refuses. This can only happen when moving a folder upwards in its space.
   public isOverwritingParentFolder(
     resource: Resource,
     targetFolder: Resource,
     targetFolderResources: Resource[]
   ) {
-    if (resource.type !== 'folder') {
+    if (resource.type !== 'folder' || this.sourceSpace.id !== this.targetSpace.id) {
       return false
     }
 
@@ -209,8 +210,12 @@ export class ResourceTransfer extends ConflictDialog {
     const folderName = basename(resource.path)
     const newPath = urlJoin(targetFolder.path, folderName)
 
-    if (currentFolderPath.split('/').length < newPath.split('/').length) {
-      // this edge case is only possible when moving folders upwards in the hierarchy
+    // compare with a trailing slash, so that "/a" is no ancestor of "/ab"
+    const withTrailingSlash = (path: string) => (path.endsWith('/') ? path : `${path}/`)
+    const isCurrentFolderOrAncestor = withTrailingSlash(currentFolderPath).startsWith(
+      withTrailingSlash(newPath)
+    )
+    if (!isCurrentFolderOrAncestor) {
       return false
     }
 
