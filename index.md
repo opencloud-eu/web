@@ -9,7 +9,7 @@ id: running-tests
 
 ## Prerequisites
 
-- A running OpenCloud backend (root [docker-compose.yml](https://github.com/opencloud-eu/web/blob/main/docker-compose.yml), `docker-compose up -d`)
+- A running OpenCloud backend (root [docker-compose.yml](https://github.com/opencloud-eu/web/blob/main/docker-compose.yml), `docker compose up -d`)
 - `pnpm build` run once (repo root)
 - Install playwright browsers: `npx playwright install` (in `tests/e2e`)
 
