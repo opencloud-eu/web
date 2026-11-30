@@ -54,6 +54,18 @@ describe('admin settings index', () => {
     })
   })
   describe('routes', () => {
+    describe('sidebar', () => {
+      it.each([
+        { path: '/general', hasSideBar: false },
+        { path: '/apps', hasSideBar: false },
+        { path: '/users', hasSideBar: true },
+        { path: '/groups', hasSideBar: true },
+        { path: '/spaces', hasSideBar: true }
+      ])('declares whether $path has a sidebar', ({ path, hasSideBar }) => {
+        const route = callableRoutes(getPropMock(getAbilityMock(true))).find((r) => r.path === path)
+        expect(route.meta.hasSideBar !== false).toBe(hasSideBar)
+      })
+    })
     describe('default-route "/"', () => {
       it('should redirect to general if permission given', () => {
         const ability = mock<Ability>()
