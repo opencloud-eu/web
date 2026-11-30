@@ -85,6 +85,7 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update shumc/imagor docker tag to v1.10.6 [[#4660](https://github.com/opencloud-eu/web/pull/4660)]
 - chore(deps): update devdependencies (non-major) [[#4659](https://github.com/opencloud-eu/web/pull/4659)]
 - chore(deps): update dependency vite to v8.4.0 [[#4648](https://github.com/opencloud-eu/web/pull/4648)]
 - fix(deps): update dependency vue-router to v5.5.3 [[#4647](https://github.com/opencloud-eu/web/pull/4647)]
