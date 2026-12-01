@@ -75,6 +75,6 @@
   },
   "packageManager": "pnpm@12.23.0",
   "volta": {
-    "node": "26.13.1"
+    "node": "26.14.0"
   }
 }
