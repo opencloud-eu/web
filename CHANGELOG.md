@@ -1,6 +1,6 @@
 # Changelog
 
-## [9.0.0](https://github.com/opencloud-eu/web/releases/tag/v9.0.0) - 2026-11-30
+## [9.0.0](https://github.com/opencloud-eu/web/releases/tag/v9.0.0) - 2026-12-01
 
 ### ❤️ Thanks to all contributors! ❤️
 
@@ -85,6 +85,7 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update dependency eslint-config-prettier to v10.1.9 [[#4658](https://github.com/opencloud-eu/web/pull/4658)]
 - chore(deps): update shumc/imagor docker tag to v1.10.6 [[#4660](https://github.com/opencloud-eu/web/pull/4660)]
 - chore(deps): update devdependencies (non-major) [[#4659](https://github.com/opencloud-eu/web/pull/4659)]
 - chore(deps): update dependency vite to v8.4.0 [[#4648](https://github.com/opencloud-eu/web/pull/4648)]
