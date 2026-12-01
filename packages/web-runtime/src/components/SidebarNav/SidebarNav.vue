@@ -2,7 +2,8 @@
   <aside
     id="web-nav-sidebar"
     :aria-label="$gettext('Sidebar')"
-    class="bg-role-surface-container z-40 flex flex-col rounded-s-xl overflow-hidden transition-all duration-350 ease-[cubic-bezier(0.34,0.11,0,1.12)] max-w-[230px] min-w-[230px]"
+    class="bg-role-surface-container z-40 flex flex-col rounded-s-xl overflow-hidden max-w-[230px] min-w-[230px]"
+    :style="draggedWidth"
   >
     <div v-if="floatingActionButton && !isTablet" class="oc-sidebar-nav-fab shrink-0 px-3 pt-3">
       <oc-button
@@ -80,6 +81,7 @@ import {
   useConfigStore,
   useEmbedMode
 } from '@opencloud-eu/web-pkg'
+import { useSidebarNavStore } from '../../composables/sidebarNav'
 import { useIsMobile } from '@opencloud-eu/design-system/composables'
 import { useDragAutoScroll } from '../../composables/dragAutoScroll'
 
@@ -105,6 +107,16 @@ const dynamicExtensionPointBottom = computed<ExtensionPoint<CustomComponentExten
   id: `app.${unref(activeApp)}.sidebar-nav.bottom`,
   extensionType: 'customComponent'
 }))
+
+// the user can drag the edge of the nav to make it wider, see SidebarNavResizeHandle. the mobile
+// nav renders this component as well and keeps its own width.
+const sidebarNavStore = useSidebarNavStore()
+const draggedWidth = computed(() => {
+  if (unref(isTablet)) {
+    return undefined
+  }
+  return { minWidth: `${sidebarNavStore.width}px`, maxWidth: `${sidebarNavStore.width}px` }
+})
 
 // long content, e.g. expanded folder trees, scrolls while a drag rests near the top or bottom edge
 const scrollArea = useTemplateRef<HTMLElement>('scrollArea')

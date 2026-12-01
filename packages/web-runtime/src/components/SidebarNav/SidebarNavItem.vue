@@ -82,9 +82,9 @@ import {
   AppNavigationItemDrop,
   useDragOverExpand,
   useDragDropTarget,
-  useRouter,
-  useSidebarNavStore
+  useRouter
 } from '@opencloud-eu/web-pkg'
+import { useSidebarNavStore } from '../../composables/sidebarNav'
 import { type Component, computed, unref, useId, useTemplateRef } from 'vue'
 import { RouteLocationRaw } from 'vue-router'
 
