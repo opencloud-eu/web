@@ -963,4 +963,94 @@ describe('resourcesTransfer', () => {
     expect(namingClash).toBeTruthy()
     expect(noNamingClash).toBeFalsy()
   })
+
+  describe('isOverwritingParentFolder', () => {
+    function check({
+      currentFolder,
+      resource,
+      target,
+      targetItems,
+      space = targetSpace
+    }: {
+      currentFolder: string
+      resource: string
+      target: string
+      targetItems: string[]
+      space?: SpaceResource
+    }) {
+      const folder = {
+        id: resource,
+        name: resource.split('/').pop(),
+        path: resource,
+        type: 'folder'
+      }
+      const transfer = new ResourceTransfer(
+        sourceSpace,
+        [folder],
+        space,
+        { id: target, path: target, webDavPath: target },
+        computed(() => mock<Resource>({ path: currentFolder })),
+        clientServiceMock,
+        vi.fn(),
+        vi.fn()
+      )
+      return transfer.isOverwritingParentFolder(
+        folder,
+        { id: target, path: target, webDavPath: target },
+        targetItems.map((path) => ({ id: path, path, webDavPath: path }) as Resource)
+      )
+    }
+
+    it('is false when the replaced folder is no ancestor of the current folder (#4663)', () => {
+      expect(
+        check({
+          currentFolder: '/B/src/box',
+          resource: '/B/src/box/X',
+          target: '/B/src',
+          targetItems: ['/B/src/X', '/B/src/box']
+        })
+      ).toBe(false)
+    })
+    it('is true when the replaced folder is the current folder', () => {
+      expect(
+        check({
+          currentFolder: '/B/src/X',
+          resource: '/B/src/X/X',
+          target: '/B/src',
+          targetItems: ['/B/src/X']
+        })
+      ).toBe(true)
+    })
+    it('is true when the replaced folder is an ancestor of the current folder', () => {
+      expect(
+        check({
+          currentFolder: '/B/a/b/c',
+          resource: '/B/a/b/c/a',
+          target: '/B',
+          targetItems: ['/B/a']
+        })
+      ).toBe(true)
+    })
+    it('is false for a folder that only starts with the same name as an ancestor', () => {
+      expect(
+        check({
+          currentFolder: '/B/ab/c',
+          resource: '/B/ab/c/a',
+          target: '/B',
+          targetItems: ['/B/a', '/B/ab']
+        })
+      ).toBe(false)
+    })
+    it('is false when moving into another space', () => {
+      expect(
+        check({
+          currentFolder: '/B/X',
+          resource: '/B/X/X',
+          target: '/B',
+          targetItems: ['/B/X'],
+          space: buildSpace({ id: 'other-space' } as unknown as Drive)
+        })
+      ).toBe(false)
+    })
+  })
 })
