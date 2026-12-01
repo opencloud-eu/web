@@ -85,6 +85,8 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update dependency eslint-plugin-vue to v10.13.0 [[#4669](https://github.com/opencloud-eu/web/pull/4669)]
+- chore(deps): update node.js to v26.14.0 [[#4670](https://github.com/opencloud-eu/web/pull/4670)]
 - chore(deps): update dependency eslint-config-prettier to v10.1.9 [[#4658](https://github.com/opencloud-eu/web/pull/4658)]
 - chore(deps): update shumc/imagor docker tag to v1.10.6 [[#4660](https://github.com/opencloud-eu/web/pull/4660)]
 - chore(deps): update devdependencies (non-major) [[#4659](https://github.com/opencloud-eu/web/pull/4659)]
