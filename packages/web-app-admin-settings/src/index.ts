@@ -55,7 +55,8 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
     },
     meta: {
       authContext: 'user',
-      title: $gettext('General')
+      title: $gettext('General'),
+      hasSideBar: false
     }
   },
   {
@@ -111,7 +112,8 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
     },
     meta: {
       authContext: 'user',
-      title: $gettext('Apps')
+      title: $gettext('Apps'),
+      hasSideBar: false
     }
   }
 ]

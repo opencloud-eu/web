@@ -58,7 +58,9 @@ export default defineWebApplication({
           }
         },
         meta: {
-          authContext: 'user'
+          authContext: 'user',
+          // neither the list nor the details page has a right sidebar
+          hasSideBar: false
         },
         children: [
           {
