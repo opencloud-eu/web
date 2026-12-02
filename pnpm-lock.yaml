@@ -991,7 +991,7 @@ importers:
         version: 7.1.4
       '@casl/vue':
         specifier: ^3.0.0
-        version: 3.1.0(@casl/ability@7.1.4)(vue@3.5.46(typescript@6.0.3))
+        version: 3.1.1(@casl/ability@7.1.4)(vue@3.5.46(typescript@6.0.3))
       '@hocuspocus/provider':
         specifier: ^4.0.0
         version: 4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
@@ -1187,7 +1187,7 @@ importers:
         version: 7.1.4
       '@casl/vue':
         specifier: ^3.0.0
-        version: 3.1.0(@casl/ability@7.1.4)(vue@3.5.46(typescript@6.0.3))
+        version: 3.1.1(@casl/ability@7.1.4)(vue@3.5.46(typescript@6.0.3))
       '@module-federation/runtime':
         specifier: 2.3.1
         version: 2.3.1(node-fetch@3.3.2)
@@ -1260,7 +1260,7 @@ importers:
         version: 7.1.4
       '@casl/vue':
         specifier: ^3.0.0
-        version: 3.1.0(@casl/ability@7.1.4)(vue@3.5.46(typescript@6.0.3))
+        version: 3.1.1(@casl/ability@7.1.4)(vue@3.5.46(typescript@6.0.3))
       '@opencloud-eu/design-system':
         specifier: workspace:^
         version: link:../design-system
@@ -1385,8 +1385,8 @@ packages:
   '@casl/ability@7.1.4':
     resolution: {integrity: sha512-dvhWAqYkwsFoTS9bvIUvuDGi6DymI6Q40c48POXHP+PELGY6YM7zcHn+iG5jxLb3Cp5DJRTneqC168PZkOIr/Q==}
 
-  '@casl/vue@3.1.0':
-    resolution: {integrity: sha512-vX7VHeanuQfH9hLHnOzFVETFILGbkQaVHh5xAg41EyDItSTGssREpsbdVQ4SVZ1V+0CpL/YPLTMbJj9nW6fGjw==}
+  '@casl/vue@3.1.1':
+    resolution: {integrity: sha512-uWjAh1sfwU4/zuEr/kNew7N/+tQXyS25p+RiZl9/qkjI62WTyZZ1Dl0z9IaWq1wpyadie1SS4b1C1cK6eOyeBA==}
     peerDependencies:
       '@casl/ability': ^2.0.0 || ^3.0.0 || ^4.0.0 || ^5.1.0 || ^6.0.0 || ^7.0.0
       vue: ^3.0.0
@@ -5425,7 +5425,7 @@ snapshots:
     dependencies:
       '@ucast/mongo2js': 2.0.0
 
-  '@casl/vue@3.1.0(@casl/ability@7.1.4)(vue@3.5.46(typescript@6.0.3))':
+  '@casl/vue@3.1.1(@casl/ability@7.1.4)(vue@3.5.46(typescript@6.0.3))':
     dependencies:
       '@casl/ability': 7.1.4
       vue: 3.5.46(typescript@6.0.3)
