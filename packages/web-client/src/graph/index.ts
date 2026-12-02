@@ -10,6 +10,7 @@ import { ActivitiesFactory, GraphActivities } from './activities'
 import { PermissionsFactory, GraphPermissions } from './permissions'
 import { PhotoFactory, GraphPhotos } from './photos'
 import { GuestLinksFactory, GraphGuestLinks } from './guestLinks'
+import { SearchFactory, GraphSearch } from './search'
 
 export type { GuestLinkSession } from './guestLinks'
 
@@ -24,6 +25,7 @@ export interface Graph {
   permissions: GraphPermissions
   photos: GraphPhotos
   guestLinks: GraphGuestLinks
+  search: GraphSearch
 }
 
 export const graph = (baseURI: string, axiosClient: AxiosInstance): Graph => {
@@ -43,6 +45,7 @@ export const graph = (baseURI: string, axiosClient: AxiosInstance): Graph => {
     groups: GroupsFactory({ axiosClient, config }),
     permissions: PermissionsFactory({ axiosClient, config }),
     photos: PhotoFactory({ axiosClient, config }),
-    guestLinks: GuestLinksFactory({ axiosClient, config })
+    guestLinks: GuestLinksFactory({ axiosClient, config }),
+    search: SearchFactory({ axiosClient, config })
   }
 }
