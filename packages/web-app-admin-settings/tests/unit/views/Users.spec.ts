@@ -325,6 +325,10 @@ describe('Users view', () => {
           .find(({ name }) => name === 'EditPanel')
           .isVisible({ items: [user] })
       ).toBeFalsy()
+      const detailsPanel = getSideBarPanels(wrapper).find(({ name }) => name === 'DetailsPanel')
+      expect(detailsPanel.componentAttrs({ items: [user] })).toMatchObject({
+        userDetailsLoaded: false
+      })
 
       userSettingsStore.selectedUsers = []
       await flushPromises()
@@ -339,6 +343,9 @@ describe('Users view', () => {
         expect.anything()
       )
       expect(isAddToGroupsDisabled()).toBe(false)
+      expect(detailsPanel.componentAttrs({ items: [user] })).toMatchObject({
+        userDetailsLoaded: true
+      })
     })
 
     it('shows the error only once when the edit quick action of a user is clicked while another user is selected', async () => {

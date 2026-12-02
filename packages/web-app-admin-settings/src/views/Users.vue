@@ -401,7 +401,9 @@ const sideBarAvailablePanels = [
       user: items.length === 1 ? items[0] : null,
       users: items,
       usersCount: unref(users).length,
-      roles: unref(roles)
+      roles: unref(roles),
+      userDetailsLoaded:
+        items.length === 1 && unref(additionalUserDataLoadedForUserIds).includes(items[0].id)
     }),
     isRoot: () => true,
     isVisible: () => true
