@@ -23,6 +23,7 @@ import {
   LocationPickerModal,
   isMessageFromIframe
 } from '@opencloud-eu/web-pkg'
+import { useCollaboraRemoteLinks, type GetPermanentLinkValues } from './useCollaboraRemoteLinks'
 
 interface CollaboraMessage {
   MessageId: string
@@ -43,10 +44,12 @@ export function useCollaboraPostMessages({
   space,
   resource,
   appIframeRef,
+  appName,
   onClose
 }: {
   space: Ref<SpaceResource>
   resource: Ref<Resource>
+  appName: Ref<string>
   appIframeRef: Ref<HTMLIFrameElement | null>
   onClose: () => void
 }) {
@@ -65,6 +68,12 @@ export function useCollaboraPostMessages({
   } = useMentionUsers({ space, resource })
 
   const mentionLabels = new Map<string, string>()
+
+  // Collabora remote links
+  const { handleUiGetPermanentLink } = useCollaboraRemoteLinks({
+    resource,
+    appName
+  })
 
   function postMessageToCollabora(messageId: string, values?: Record<string, unknown>): void {
     const iframe = unref(appIframeRef)
@@ -344,6 +353,13 @@ export function useCollaboraPostMessages({
           break
         case 'UI_PickLink':
           handleUiPickLink()
+          break
+        case 'UI_GetPermanentLink':
+          // the token for the picked file may only be sent to this origin
+          handleUiGetPermanentLink(
+            message.Values as unknown as GetPermanentLinkValues,
+            event.origin
+          )
           break
       }
     } catch (e) {
