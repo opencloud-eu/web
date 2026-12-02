@@ -22,6 +22,7 @@
 
 ### 🐛 Bug Fixes
 
+- fix: prevent clipped descenders in the breadcrumb [[#4665](https://github.com/opencloud-eu/web/pull/4665)]
 - fix: reload the space quota before refusing an upload [[#4637](https://github.com/opencloud-eu/web/pull/4637)]
 - fix: allow replacing a folder via a drop on an ancestor [[#4667](https://github.com/opencloud-eu/web/pull/4667)]
 - fix: offer sharer as mention in files shared with me [[#4645](https://github.com/opencloud-eu/web/pull/4645)]
