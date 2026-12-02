@@ -37,7 +37,7 @@ export const useSearch = () => {
   const searchTask = useTask(function* (
     signal,
     term: string,
-    searchLimit: number = null,
+    searchLimit: number,
     includeHidden = false
   ) {
     if (!term) {
@@ -95,7 +95,7 @@ export const useSearch = () => {
 
   const search = async (
     term: string,
-    searchLimit: number = null,
+    searchLimit: number,
     { includeHidden = false }: { includeHidden?: boolean } = {}
   ): Promise<SearchResult> => {
     return await searchTask.perform(term, searchLimit, includeHidden)

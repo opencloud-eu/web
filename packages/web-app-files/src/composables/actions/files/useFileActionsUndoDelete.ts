@@ -43,7 +43,7 @@ export const useFileActionsUndoDelete = () => {
       if (isFavoritesLocation) {
         const { resources: children } = await graphAuthenticated.search.searchResources(
           'is:favorite',
-          { limit: null }
+          { limit: 'all' }
         )
 
         resourcesStore.upsertResources(

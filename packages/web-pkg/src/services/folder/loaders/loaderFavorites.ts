@@ -64,7 +64,7 @@ export class FolderLoaderFavorites implements FolderLoader {
 
       const { resources } = yield clientService.graphAuthenticated.search.searchResources(
         searchQuery,
-        { limit: null },
+        { limit: 'all' },
         { signal: signal1 }
       )
 

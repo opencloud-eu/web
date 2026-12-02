@@ -10,13 +10,15 @@ export const SearchFactory = ({ axiosClient, config }: GraphFactoryOptions): Gra
   const searchApiFactory = SearchApiFactory(config, config.basePath, axiosClient)
 
   return {
-    async searchResources(queryString, { limit = null } = {}, requestOptions) {
+    async searchResources(queryString, { limit }, requestOptions) {
       const hits: SearchHit[] = []
       let total: number | null = null
 
-      // the server caps a page, so without a limit (or above the cap) page through
-      while (limit === null || hits.length < limit) {
-        const size = Math.min(SEARCH_MAX_PAGE_SIZE, (limit ?? Infinity) - hits.length)
+      const max = limit === 'all' ? Infinity : limit
+
+      // the server caps a page, so for all hits (or a limit above the cap) page through
+      while (hits.length < max) {
+        const size = Math.min(SEARCH_MAX_PAGE_SIZE, max - hits.length)
         const { data } = await searchApiFactory.searchQuery(
           {
             requests: [
