@@ -60,11 +60,11 @@ export class FolderLoaderSpace implements FolderLoader {
       try {
         resourcesStore.clearResourceList()
 
-        const davProperties = DavProperties.Default
-        if (isPublicSpaceResource(space)) {
-          // needed for public links for make previews work
-          davProperties.push(DavProperty.DownloadURL)
-        }
+        // public links need the download url to make previews work.
+        // copy the defaults instead of pushing into them, they are shared by all requests
+        const davProperties = isPublicSpaceResource(space)
+          ? [...DavProperties.Default, DavProperty.DownloadURL]
+          : DavProperties.Default
 
         let { resource: currentFolder, children: resources } = yield* call(
           webdav.listFiles(space, { path, fileId }, { signal: signal1, davProperties })
