@@ -142,7 +142,7 @@ const createWrapper = ({
     }
   } satisfies Partial<CapabilityStore['capabilities']>
 
-  mocks.$clientService.graphAuthenticated.search.searchResources.mockResolvedValue({
+  mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue({
     resources,
     totalResults: resources.length
   })

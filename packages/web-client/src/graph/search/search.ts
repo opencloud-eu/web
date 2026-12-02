@@ -10,16 +10,21 @@ export const SearchFactory = ({ axiosClient, config }: GraphFactoryOptions): Gra
   const searchApiFactory = SearchApiFactory(config, config.basePath, axiosClient)
 
   const search: GraphSearch = {
-    async query({ entityTypes = ['driveItem'], ...request }, { expand } = {}, requestOptions) {
+    async query(request, options, requestOptions) {
+      const [response] = await search.queryBatch([request], options, requestOptions)
+      return response
+    },
+
+    async queryBatch(requests, { expand } = {}, requestOptions) {
       const { data } = await searchApiFactory.searchQuery(
-        { requests: [{ entityTypes, ...request }] },
+        { requests },
         expand?.length ? new Set(expand) : undefined,
         requestOptions
       )
-      return data.value?.[0]?.hitsContainers?.[0] ?? {}
+      return data.value || []
     },
 
-    async searchResources(queryString, { limit }, requestOptions) {
+    async queryResources(queryString, { limit }, requestOptions) {
       const hits: SearchHit[] = []
       let total: number | null = null
 
@@ -27,8 +32,9 @@ export const SearchFactory = ({ axiosClient, config }: GraphFactoryOptions): Gra
 
       // the server caps a page, so for all hits (or a limit above the cap) page through
       while (hits.length < max) {
-        const container = await search.query(
+        const response = await search.query(
           {
+            entityTypes: ['driveItem'],
             query: { queryString },
             from: hits.length,
             size: Math.min(SEARCH_MAX_PAGE_SIZE, max - hits.length)
@@ -37,11 +43,13 @@ export const SearchFactory = ({ axiosClient, config }: GraphFactoryOptions): Gra
           requestOptions
         )
 
-        const page = container.hits || []
+        // one container per queried entity type, so the only one for driveItem
+        const container = response?.hitsContainers?.[0]
+        const page = container?.hits || []
         hits.push(...page)
-        total = container.total ?? null
+        total = container?.total ?? null
 
-        if (!container.moreResultsAvailable || page.length === 0) {
+        if (!container?.moreResultsAvailable || page.length === 0) {
           break
         }
       }

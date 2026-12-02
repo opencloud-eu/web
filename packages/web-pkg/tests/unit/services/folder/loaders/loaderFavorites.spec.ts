@@ -91,7 +91,7 @@ async function loadFavorites(
   const mocks = defaultComponentMocks({
     currentRoute: { name: routeName, query } as unknown as RouteLocation
   })
-  mocks.$clientService.graphAuthenticated.search.searchResources.mockResolvedValue({
+  mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue({
     resources: resources as SearchResource[],
     totalResults: resources.length
   })
@@ -123,7 +123,7 @@ async function loadFavorites(
 
   await task.perform(new AbortController().signal)
   return {
-    search: mocks.$clientService.graphAuthenticated.search.searchResources,
+    search: mocks.$clientService.graphAuthenticated.search.queryResources,
     resourcesStore,
     spacesStore
   }

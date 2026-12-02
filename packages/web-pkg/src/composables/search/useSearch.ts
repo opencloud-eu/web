@@ -48,7 +48,7 @@ export const useSearch = () => {
     }
 
     const { resources, totalResults } = yield* call(
-      clientService.graphAuthenticated.search.searchResources(
+      clientService.graphAuthenticated.search.queryResources(
         term,
         { limit: searchLimit },
         { signal }

@@ -141,7 +141,7 @@ describe('MotionPhotoPlayer', () => {
     it('greys the badge out and explains when the paired video cannot be found', async () => {
       const still = livePhotoStill('player-missing')
       const { wrapper, mocks } = getWrapper({ resource: still, resources: [still] })
-      mocks.$clientService.graphAuthenticated.search.searchResources.mockResolvedValue({
+      mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue({
         resources: [],
         totalResults: 0
       })

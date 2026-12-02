@@ -15,10 +15,9 @@ import { SearchFactory, GraphSearch } from './search'
 export type { GuestLinkSession } from './guestLinks'
 export type {
   GraphSearch,
-  SearchQueryRequest,
   SearchQueryOptions,
-  SearchResourcesOptions,
-  SearchResourcesResult
+  QueryResourcesOptions,
+  QueryResourcesResult
 } from './search'
 
 export interface Graph {

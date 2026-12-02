@@ -41,7 +41,7 @@ export const useFileActionsUndoDelete = () => {
       const isFavoritesLocation = isLocationCommonActive(router, 'files-common-favorites')
 
       if (isFavoritesLocation) {
-        const { resources: children } = await graphAuthenticated.search.searchResources(
+        const { resources: children } = await graphAuthenticated.search.queryResources(
           'is:favorite',
           { limit: 'all' }
         )

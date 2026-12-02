@@ -155,7 +155,7 @@ export function useMotionPhoto() {
     signal?: AbortSignal
   ): Promise<PairedVideo | null> {
     try {
-      const { resources } = await clientService.graphAuthenticated.search.searchResources(
+      const { resources } = await clientService.graphAuthenticated.search.queryResources(
         `livePhoto.contentId:"${escapeKqlValue(resource.livePhoto.contentId)}"`,
         { limit: PAIRED_VIDEO_SEARCH_LIMIT },
         { signal }

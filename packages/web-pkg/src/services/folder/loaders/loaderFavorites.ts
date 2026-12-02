@@ -62,7 +62,7 @@ export class FolderLoaderFavorites implements FolderLoader {
 
       const searchQuery = query.join(' AND ')
 
-      const { resources } = yield clientService.graphAuthenticated.search.searchResources(
+      const { resources } = yield clientService.graphAuthenticated.search.queryResources(
         searchQuery,
         { limit: 'all' },
         { signal: signal1 }
