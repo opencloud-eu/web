@@ -82,7 +82,7 @@
           :router-link-component="routerLinkComponent"
           class="first:text-base text-xl h-5 inline-flex items-center"
           :text-class="
-            'align-sub truncate inline-block leading-[1.2] max-w-3xs' +
+            'align-sub truncate inline-block leading-snug max-w-3xs' +
             (index === displayItems.length - 1 ? ' oc-breadcrumb-item-text-last' : '')
           "
         />
