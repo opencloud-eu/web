@@ -1,12 +1,10 @@
 import {
+  GraphSharePermission,
   isLinkShare,
   isSpaceResource,
   LinkSharedSpaceResource,
   OutgoingShareResource
 } from '@opencloud-eu/web-client'
-
-// "Shared via link" lists files and folders, and spaces with a link on their root
-type LinkedResource = OutgoingShareResource | LinkSharedSpaceResource
 import { computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import PQueue from 'p-queue'
@@ -24,6 +22,9 @@ import {
   useRouter
 } from '@opencloud-eu/web-pkg'
 
+// "Shared via link" lists files and folders, and spaces with a link on their root
+type LinkedResource = OutgoingShareResource | LinkSharedSpaceResource
+
 export const useFileActionsDeleteLinks = () => {
   const { showMessage, showErrorMessage } = useMessages()
   const { $gettext, $ngettext } = useGettext()
@@ -40,9 +41,15 @@ export const useFileActionsDeleteLinks = () => {
     const driveId = isSpaceResource(resource) ? resource.id : resource.driveId
     const client = clientService.graphAuthenticated.permissions
 
-    const { shares } = await client.listPermissions(driveId, resource.id)
-    const links = shares.filter((share) => isLinkShare(share) && !share.indirect)
+    const { shares, allowedActions } = await client.listPermissions(driveId, resource.id)
+    // the view also lists links of others (e.g. created by a space manager), which might not be deletable
+    if (!allowedActions.includes(GraphSharePermission.deletePermissions)) {
+      throw new Error(
+        $gettext('You are not allowed to delete the links of "%{name}"', { name: resource.name })
+      )
+    }
 
+    const links = shares.filter((share) => isLinkShare(share) && !share.indirect)
     for (const link of links) {
       await client.deletePermission(driveId, resource.id, link.id)
     }

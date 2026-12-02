@@ -7,6 +7,7 @@ import {
 } from '@opencloud-eu/web-test-helpers'
 import {
   CollaboratorShare,
+  GraphSharePermission,
   LinkShare,
   OutgoingShareResource,
   LinkSharedSpaceResource
@@ -80,6 +81,19 @@ describe('deleteLinks', () => {
       expect(deletePermission).toHaveBeenCalledWith('drive-1', 'file-1', 'link-1')
       expect(deletePermission).toHaveBeenCalledWith('drive-1', 'file-1', 'link-2')
     })
+    it('deletes nothing and shows an error without permission to delete links', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const { instance, mocks } = getWrapper({ allowedActions: [] })
+      await instance.deleteLinks([resource])
+
+      const { removeResources } = useResourcesStore()
+      const { showErrorMessage } = useMessages()
+      expect(
+        mocks.$clientService.graphAuthenticated.permissions.deletePermission
+      ).not.toHaveBeenCalled()
+      expect(removeResources).not.toHaveBeenCalled()
+      expect(showErrorMessage).toHaveBeenCalledTimes(1)
+    })
     it('removes the resource from the list and shows a message', async () => {
       const { instance } = getWrapper()
       await instance.deleteLinks([resource])
@@ -120,10 +134,12 @@ describe('deleteLinks', () => {
 function getWrapper({
   routeName = 'files-shares-via-link',
   shares = [link],
+  allowedActions = [GraphSharePermission.deletePermissions],
   setup
 }: {
   routeName?: string
   shares?: (LinkShare | CollaboratorShare)[]
+  allowedActions?: string[]
   setup?: (instance: ReturnType<typeof useFileActionsDeleteLinks>) => void
 } = {}) {
   const mocks = defaultComponentMocks({
@@ -131,7 +147,7 @@ function getWrapper({
   })
   mocks.$clientService.graphAuthenticated.permissions.listPermissions.mockResolvedValue({
     shares,
-    allowedActions: [],
+    allowedActions,
     allowedRoles: []
   })
   mocks.$clientService.graphAuthenticated.permissions.deletePermission.mockResolvedValue(undefined)
