@@ -1094,14 +1094,35 @@ describe('file events', () => {
         parentitemid: resource.parentFolderId,
         initiatorid
       })
-
-    it('reloads the resource and upserts it into the store', async () => {
-      const resource = changedResource()
+    const getQueueMocks = () => {
       const mocks = getMocks()
+      mocks.resourceQueue.add.mockImplementation((task) => Promise.resolve(task({})))
+      return mocks
+    }
+
+    it('reloads the resource via the resource queue and upserts it into the store', async () => {
+      const resource = changedResource()
+      const mocks = getQueueMocks()
       mocks.clientService.webdav.getFileInfo.mockResolvedValue(mock<Resource>({ ...resource }))
       await onSSEItemMetadataChangedEvent({ sseData: metadataEvent(resource), ...mocks })
+      expect(mocks.resourceQueue.add).toHaveBeenCalled()
       expect(mocks.clientService.webdav.getFileInfo).toHaveBeenCalled()
       expect(mocks.resourcesStore.upsertResource).toHaveBeenCalled()
+    })
+    it('does not upsert the resource when the user navigated away while loading', async () => {
+      const resource = changedResource()
+      const mocks = getQueueMocks()
+      mocks.clientService.webdav.getFileInfo.mockImplementation(() => {
+        mocks.resourcesStore.currentFolder = mock<Resource>({
+          id: 'folder2!folder2',
+          isFolder: true,
+          storageId: 'space1'
+        })
+        return Promise.resolve(mock<Resource>({ ...resource }))
+      })
+      await onSSEItemMetadataChangedEvent({ sseData: metadataEvent(resource), ...mocks })
+      expect(mocks.clientService.webdav.getFileInfo).toHaveBeenCalled()
+      expect(mocks.resourcesStore.upsertResource).not.toHaveBeenCalled()
     })
     it('does not even load the resource when it is not in the current folder', async () => {
       const resource = mock<Resource>({
@@ -1109,14 +1130,14 @@ describe('file events', () => {
         storageId: 'space1',
         parentFolderId: 'folder2!folder2'
       })
-      const mocks = getMocks()
+      const mocks = getQueueMocks()
       await onSSEItemMetadataChangedEvent({ sseData: metadataEvent(resource), ...mocks })
       expect(mocks.clientService.webdav.getFileInfo).not.toHaveBeenCalled()
       expect(mocks.resourcesStore.upsertResource).not.toHaveBeenCalled()
     })
     it('ignores events initiated by this client', async () => {
       const resource = changedResource()
-      const mocks = getMocks()
+      const mocks = getQueueMocks()
       await onSSEItemMetadataChangedEvent({
         sseData: metadataEvent(resource, mocks.clientService.initiatorId),
         ...mocks

@@ -699,7 +699,8 @@ export const onSSEItemMetadataChangedEvent = async ({
   sseData,
   resourcesStore,
   spacesStore,
-  clientService
+  clientService,
+  resourceQueue
 }: SSEEventOptions) => {
   if (sseData.initiatorid === clientService.initiatorId) {
     // If initiated by current client (browser tab), action unnecessary. Web manages its own logic, return early.
@@ -715,12 +716,23 @@ export const onSSEItemMetadataChangedEvent = async ({
     return
   }
 
-  const resource = await loadEventResource({ clientService, resourcesStore }, space, sseData.itemid)
-  if (!resource) {
-    return
-  }
+  return resourceQueue.add(async () => {
+    const resource = await loadEventResource(
+      { clientService, resourcesStore },
+      space,
+      sseData.itemid
+    )
+    if (!resource) {
+      return
+    }
 
-  resourcesStore.upsertResource(resource)
+    // check again for the current folder in case the user has navigated away in the meantime
+    if (!isItemInCurrentFolder({ resourcesStore, parentFolderId: sseData.parentitemid })) {
+      return
+    }
+
+    resourcesStore.upsertResource(resource)
+  })
 }
 
 export const onSSEFolderCreatedEvent = async ({
