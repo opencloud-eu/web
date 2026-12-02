@@ -62,13 +62,14 @@ export class FolderLoaderFavorites implements FolderLoader {
 
       const searchQuery = query.join(' AND ')
 
-      const { resources } = yield clientService.webdav.search(searchQuery, {
-        searchLimit: null,
-        signal: signal1
-      })
+      const { resources } = yield clientService.graphAuthenticated.search.searchResources(
+        searchQuery,
+        { limit: null },
+        { signal: signal1 }
+      )
 
-      // Favorites lists results from webdav.search, and the vault-aware webdav
-      // client does NOT wrap search - so these resources arrive raw, without the
+      // Favorites lists results from the graph search, and the vault-aware webdav
+      // client does NOT wrap it - so these resources arrive raw, without the
       // decrypt + isInVault flag a normal folder listing gets. Same policy as
       // useSearch:
       //   - drop encrypted vault *content* (ciphertext name, useless to show and

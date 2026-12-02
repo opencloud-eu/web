@@ -142,7 +142,7 @@ const createWrapper = ({
     }
   } satisfies Partial<CapabilityStore['capabilities']>
 
-  mocks.$clientService.webdav.search.mockResolvedValue({
+  mocks.$clientService.graphAuthenticated.search.searchResources.mockResolvedValue({
     resources,
     totalResults: resources.length
   })

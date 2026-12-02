@@ -1,7 +1,7 @@
 import { mock } from 'vitest-mock-extended'
 import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
-import type { WebDAV } from '@opencloud-eu/web-client/webdav'
+import type { Graph } from '@opencloud-eu/web-client/graph'
 import {
   isLivePhoto,
   isMotionOrLivePhoto,
@@ -9,7 +9,7 @@ import {
   useMotionPhoto
 } from '../../../../src/composables/motionPhoto/useMotionPhoto'
 
-type SearchResult = Awaited<ReturnType<WebDAV['search']>>
+type SearchResult = Awaited<ReturnType<Graph['search']['searchResources']>>
 
 const space = mock<SpaceResource>()
 
@@ -234,7 +234,7 @@ describe('useMotionPhoto', () => {
       expect(file).toEqual({ fileId: 'video-folder' })
       expect(options.responseType).toBe('blob')
       expect(options.headers).toBeUndefined()
-      expect(mocks.$clientService.webdav.search).not.toHaveBeenCalled()
+      expect(mocks.$clientService.graphAuthenticated.search.searchResources).not.toHaveBeenCalled()
     })
 
     it('loads a listed video from its own space when it lives in another space than the still', async () => {
@@ -251,7 +251,7 @@ describe('useMotionPhoto', () => {
 
       const [fileSpace] = mocks.$clientService.webdav.getFileContents.mock.calls[0]
       expect(fileSpace.id).toBe('other-space')
-      expect(mocks.$clientService.webdav.search).not.toHaveBeenCalled()
+      expect(mocks.$clientService.graphAuthenticated.search.searchResources).not.toHaveBeenCalled()
     })
 
     it('does not search in a public link, where only the listed resources count', async () => {
@@ -261,7 +261,7 @@ describe('useMotionPhoto', () => {
 
       await expect(instance.loadVideoUrl(publicSpace, still)).rejects.toThrow()
 
-      expect(mocks.$clientService.webdav.search).not.toHaveBeenCalled()
+      expect(mocks.$clientService.graphAuthenticated.search.searchResources).not.toHaveBeenCalled()
       expect(instance.canPlay(still)).toBe(false)
     })
 
@@ -287,7 +287,7 @@ describe('useMotionPhoto', () => {
       const otherSpace = mock<SpaceResource>({ id: 'other-space', driveType: 'project' })
       const video = buildLivePhotoVideo('search', { storageId: 'other-space' })
       const { instance, mocks } = getWrapper({ resources: [still], spaces: [otherSpace] })
-      mocks.$clientService.webdav.search.mockResolvedValue({
+      mocks.$clientService.graphAuthenticated.search.searchResources.mockResolvedValue({
         resources: [still, video],
         totalResults: 2
       } as SearchResult)
@@ -299,9 +299,10 @@ describe('useMotionPhoto', () => {
       const url = await instance.loadVideoUrl(space, still)
 
       expect(url).toBe('blob:mock-url')
-      expect(mocks.$clientService.webdav.search).toHaveBeenCalledWith(
+      expect(mocks.$clientService.graphAuthenticated.search.searchResources).toHaveBeenCalledWith(
         'livePhoto.contentId:"search"',
-        expect.objectContaining({ searchLimit: expect.any(Number) })
+        { limit: expect.any(Number) },
+        expect.anything()
       )
       const [fileSpace, file] = mocks.$clientService.webdav.getFileContents.mock.calls[0]
       expect(fileSpace.id).toBe('other-space')
@@ -313,15 +314,16 @@ describe('useMotionPhoto', () => {
     it('doubles quotes in the content id it searches for', async () => {
       const still = buildLivePhotoStill('a"b')
       const { instance, mocks } = getWrapper({ resources: [still] })
-      mocks.$clientService.webdav.search.mockResolvedValue({
+      mocks.$clientService.graphAuthenticated.search.searchResources.mockResolvedValue({
         resources: [],
         totalResults: 0
       } as SearchResult)
 
       await expect(instance.loadVideoUrl(space, still)).rejects.toThrow()
 
-      expect(mocks.$clientService.webdav.search).toHaveBeenCalledWith(
+      expect(mocks.$clientService.graphAuthenticated.search.searchResources).toHaveBeenCalledWith(
         'livePhoto.contentId:"a""b"',
+        expect.anything(),
         expect.anything()
       )
     })
@@ -330,7 +332,7 @@ describe('useMotionPhoto', () => {
       const still = buildLivePhotoStill('search-facet')
       const video = buildLivePhotoVideo('search-facet')
       const { instance, mocks } = getWrapper({ resources: [still] })
-      mocks.$clientService.webdav.search.mockResolvedValue({
+      mocks.$clientService.graphAuthenticated.search.searchResources.mockResolvedValue({
         resources: [{ ...video, livePhoto: undefined }],
         totalResults: 1
       } as SearchResult)
@@ -351,7 +353,7 @@ describe('useMotionPhoto', () => {
       const still = buildLivePhotoStill('search-no-facet')
       const video = buildLivePhotoVideo('search-no-facet', { livePhoto: undefined })
       const { instance, mocks } = getWrapper({ resources: [still] })
-      mocks.$clientService.webdav.search.mockResolvedValue({
+      mocks.$clientService.graphAuthenticated.search.searchResources.mockResolvedValue({
         resources: [video],
         totalResults: 1
       } as SearchResult)

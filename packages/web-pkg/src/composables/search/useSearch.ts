@@ -1,6 +1,5 @@
 import { computed, unref } from 'vue'
 import { SearchResult } from '../../components'
-import { DavProperties } from '@opencloud-eu/web-client/webdav'
 import { call } from '@opencloud-eu/web-client'
 import { useClientService } from '../clientService'
 import { getProjectSpaceOfRootItem } from '../../helpers/spaces'
@@ -49,11 +48,11 @@ export const useSearch = () => {
     }
 
     const { resources, totalResults } = yield* call(
-      clientService.webdav.search(term, {
-        searchLimit,
-        davProperties: DavProperties.Default,
-        signal
-      })
+      clientService.graphAuthenticated.search.searchResources(
+        term,
+        { limit: searchLimit },
+        { signal }
+      )
     )
 
     return {
