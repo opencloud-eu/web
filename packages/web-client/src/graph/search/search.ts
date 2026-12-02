@@ -9,7 +9,16 @@ export const SEARCH_MAX_PAGE_SIZE = 500
 export const SearchFactory = ({ axiosClient, config }: GraphFactoryOptions): GraphSearch => {
   const searchApiFactory = SearchApiFactory(config, config.basePath, axiosClient)
 
-  return {
+  const search: GraphSearch = {
+    async query({ entityTypes = ['driveItem'], ...request }, { expand } = {}, requestOptions) {
+      const { data } = await searchApiFactory.searchQuery(
+        { requests: [{ entityTypes, ...request }] },
+        expand?.length ? new Set(expand) : undefined,
+        requestOptions
+      )
+      return data.value?.[0]?.hitsContainers?.[0] ?? {}
+    },
+
     async searchResources(queryString, { limit }, requestOptions) {
       const hits: SearchHit[] = []
       let total: number | null = null
@@ -18,28 +27,21 @@ export const SearchFactory = ({ axiosClient, config }: GraphFactoryOptions): Gra
 
       // the server caps a page, so for all hits (or a limit above the cap) page through
       while (hits.length < max) {
-        const size = Math.min(SEARCH_MAX_PAGE_SIZE, max - hits.length)
-        const { data } = await searchApiFactory.searchQuery(
+        const container = await search.query(
           {
-            requests: [
-              {
-                entityTypes: ['driveItem'],
-                query: { queryString },
-                from: hits.length,
-                size
-              }
-            ]
+            query: { queryString },
+            from: hits.length,
+            size: Math.min(SEARCH_MAX_PAGE_SIZE, max - hits.length)
           },
-          new Set(['thumbnails']),
+          { expand: ['thumbnails'] },
           requestOptions
         )
 
-        const container = data.value?.[0]?.hitsContainers?.[0]
-        const page = container?.hits || []
+        const page = container.hits || []
         hits.push(...page)
-        total = container?.total ?? null
+        total = container.total ?? null
 
-        if (!container?.moreResultsAvailable || page.length === 0) {
+        if (!container.moreResultsAvailable || page.length === 0) {
           break
         }
       }
@@ -54,4 +56,6 @@ export const SearchFactory = ({ axiosClient, config }: GraphFactoryOptions): Gra
       }
     }
   }
+
+  return search
 }

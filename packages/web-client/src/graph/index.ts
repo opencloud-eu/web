@@ -13,6 +13,13 @@ import { GuestLinksFactory, GraphGuestLinks } from './guestLinks'
 import { SearchFactory, GraphSearch } from './search'
 
 export type { GuestLinkSession } from './guestLinks'
+export type {
+  GraphSearch,
+  SearchQueryRequest,
+  SearchQueryOptions,
+  SearchResourcesOptions,
+  SearchResourcesResult
+} from './search'
 
 export interface Graph {
   activities: GraphActivities

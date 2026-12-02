@@ -1,6 +1,11 @@
 import { mock } from 'vitest-mock-extended'
 import type { AxiosInstance } from 'axios'
-import { Configuration, SearchHit, SearchRequest } from '../../../../src/graph/generated'
+import {
+  Configuration,
+  SearchAggregation,
+  SearchHit,
+  SearchRequest
+} from '../../../../src/graph/generated'
 import { SEARCH_MAX_PAGE_SIZE, SearchFactory } from '../../../../src/graph/search'
 
 function hit(id: string): SearchHit {
@@ -14,7 +19,9 @@ function hit(id: string): SearchHit {
   }
 }
 
-function getSearch(pages: { hits: SearchHit[]; total: number; more: boolean }[]) {
+function getSearch(
+  pages: { hits: SearchHit[]; total: number; more: boolean; aggregations?: SearchAggregation[] }[]
+) {
   const axiosClient = mock<AxiosInstance>()
   const requests: SearchRequest[] = []
   axiosClient.request.mockImplementation(({ data }) => {
@@ -26,7 +33,12 @@ function getSearch(pages: { hits: SearchHit[]; total: number; more: boolean }[])
         value: [
           {
             hitsContainers: [
-              { hits: page.hits, total: page.total, moreResultsAvailable: page.more }
+              {
+                hits: page.hits,
+                total: page.total,
+                moreResultsAvailable: page.more,
+                aggregations: page.aggregations
+              }
             ]
           }
         ]
@@ -38,6 +50,47 @@ function getSearch(pages: { hits: SearchHit[]; total: number; more: boolean }[])
 }
 
 describe('graph search', () => {
+  describe('query', () => {
+    it('passes the request through and returns the hits container with its aggregations', async () => {
+      const aggregations: SearchAggregation[] = [
+        { field: 'photo.cameraModel', buckets: [{ key: 'X100', count: 3 }] }
+      ]
+      const { search, axiosClient, requests } = getSearch([
+        { hits: [], total: 3, more: true, aggregations }
+      ])
+
+      const container = await search.query({
+        query: { queryString: 'mediatype:image' },
+        size: 0,
+        aggregations: [{ field: 'photo.cameraModel', size: 10 }],
+        aggregationFilters: ['photo.cameraModel:"X100"']
+      })
+
+      expect(requests).toEqual([
+        {
+          entityTypes: ['driveItem'],
+          query: { queryString: 'mediatype:image' },
+          size: 0,
+          aggregations: [{ field: 'photo.cameraModel', size: 10 }],
+          aggregationFilters: ['photo.cameraModel:"X100"']
+        }
+      ])
+      expect(container).toEqual({ hits: [], total: 3, moreResultsAvailable: true, aggregations })
+      // nothing is expanded unless asked for
+      const url = new URL(axiosClient.request.mock.calls[0][0].url)
+      expect(url.searchParams.has('$expand')).toBe(false)
+    })
+
+    it('expands what it is asked for', async () => {
+      const { search, axiosClient } = getSearch([{ hits: [], total: 0, more: false }])
+
+      await search.query({ query: { queryString: 'a' } }, { expand: ['thumbnails'] })
+
+      const url = new URL(axiosClient.request.mock.calls[0][0].url)
+      expect(url.searchParams.get('$expand')).toBe('thumbnails')
+    })
+  })
+
   it('asks for one page of the given size and maps the hits', async () => {
     const { search, axiosClient, requests } = getSearch([
       { hits: [hit('a'), hit('b')], total: 7, more: true }
