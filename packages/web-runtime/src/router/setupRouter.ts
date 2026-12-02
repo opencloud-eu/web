@@ -9,8 +9,9 @@ export const setupRouterHooks = (router: Router) => {
   })
 
   // Dispatch a "pathchange" event after navigation for external integrations to react to
-  router.afterEach((to, from) => {
-    if (to.path === from.path) {
+  router.afterEach((to, from, failure) => {
+    // an aborted or cancelled navigation stays on the current page
+    if (failure || to.path === from.path) {
       return
     }
 
