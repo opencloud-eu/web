@@ -1,5 +1,6 @@
 <template>
   <inline-svg
+    :key="src"
     :src="src"
     :title="title"
     :unique-ids="uniqueIds"
@@ -15,6 +16,9 @@ import InlineSvg from 'vue-inline-svg'
 import { sanitizeSvg } from '../../helpers/sanitizeSvg'
 
 InlineSvg.name = 'inline-svg'
+
+// the template keys <inline-svg> by src: vue-inline-svg applies whichever request finishes last,
+// even one for an outdated src. a new instance per src drops the late response of the old one.
 
 export interface Props {
   /**
