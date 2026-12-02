@@ -204,7 +204,11 @@ export default defineWebApplication({
                 return extensionItem.label()
               }
               return extensionItem.label
-            }
+            },
+            ...(extensionItem.extension === 'ocnote' && {
+              description: () => $gettext('Write together'),
+              quickCreate: true
+            })
           }
         }
         acc.push(extensionItem)

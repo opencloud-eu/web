@@ -89,6 +89,25 @@ describe('GenericSpace view', () => {
       expect(wrapper.find('resource-table-stub').exists()).toBeTruthy()
     })
   })
+  describe('quick create bar', () => {
+    const stubs = {
+      'app-bar': { template: '<div><slot name="actions" /></div>' },
+      'quick-create-bar': true
+    }
+
+    it('renders for an existing folder', () => {
+      const { wrapper } = getMountedWrapper({ stubs })
+      expect(wrapper.find('quick-create-bar-stub').exists()).toBeTruthy()
+    })
+    it('stays rendered while the folder is loading', () => {
+      const { wrapper } = getMountedWrapper({ stubs, currentFolder: null, loading: true })
+      expect(wrapper.find('quick-create-bar-stub').exists()).toBeTruthy()
+    })
+    it('does not render for a folder that was not found', () => {
+      const { wrapper } = getMountedWrapper({ stubs, currentFolder: null })
+      expect(wrapper.find('quick-create-bar-stub').exists()).toBeFalsy()
+    })
+  })
   describe('document title', () => {
     const publishedTitles = (publishSpy: MockInstance) =>
       publishSpy.mock.calls
