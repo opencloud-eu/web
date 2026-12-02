@@ -253,7 +253,7 @@ const statusIconAttrs = computed(() => {
 
 const tooltipLabelIcon = computed(() => {
   if (resource.locked) {
-    return $gettext('This file is currently being edited')
+    return $gettext('This file is currently in use')
   }
   return null
 })
