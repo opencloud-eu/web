@@ -71,6 +71,16 @@ describe('Top Bar component', () => {
       const { wrapper } = getWrapper({ currentRoute: getRoute(route) })
       expect(wrapper.find('side-bar-toggle-stub').attributes('disabled')).toBe('true')
     })
+    it('is disabled on an app page that declares to have no sidebar', () => {
+      const { wrapper } = getWrapper({
+        currentRoute: getRoute({
+          name: 'admin-settings-general',
+          parentName: 'admin-settings',
+          meta: { hasSideBar: false }
+        })
+      })
+      expect(wrapper.find('side-bar-toggle-stub').attributes('disabled')).toBe('true')
+    })
   })
   describe('notifications bell', () => {
     it('should display in authenticated context if announced via capabilities', () => {
@@ -141,16 +151,19 @@ describe('Top Bar component', () => {
 function getRoute({
   name,
   parentName,
-  contextRouteName
+  contextRouteName,
+  meta = {}
 }: {
   name: string
   parentName?: string
   contextRouteName?: string
+  meta?: RouteLocationNormalizedLoaded['meta']
 }) {
   const matched = [parentName, name].filter(Boolean).map((n) => ({ name: n }))
   return mock<RouteLocationNormalizedLoaded>({
     name,
     matched,
+    meta,
     query: contextRouteName ? { contextRouteName } : {}
   })
 }

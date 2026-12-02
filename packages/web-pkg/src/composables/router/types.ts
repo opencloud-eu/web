@@ -22,4 +22,5 @@ export interface WebRouteMeta extends RouteMeta {
   authContext?: AuthContext
   patchCleanPath?: boolean
   contextQueryItems?: string[]
+  hasSideBar?: boolean
 }

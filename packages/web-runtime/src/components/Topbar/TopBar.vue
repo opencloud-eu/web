@@ -29,7 +29,7 @@
         <notifications v-if="isNotificationBellEnabled" />
         <side-bar-toggle
           v-if="isSideBarToggleVisible"
-          :disabled="isRuntimePageActive"
+          :disabled="isSideBarToggleDisabled"
           class="hidden sm:flex"
         />
         <applications-menu
@@ -99,6 +99,11 @@ const isRuntimeRoute = (route: Pick<RouteRecordNormalized, 'name'>) => {
 // runtime pages (e.g. account) keep the app context in the query but are no app themselves
 const isRuntimePageActive = computed(() => {
   return unref(router.currentRoute).matched.some(isRuntimeRoute)
+})
+
+// apps declare pages without a right sidebar with `meta: { hasSideBar: false }` on their route
+const isSideBarToggleDisabled = computed(() => {
+  return unref(isRuntimePageActive) || unref(router.currentRoute).meta?.hasSideBar === false
 })
 
 const hideLogo = computed(() => {
