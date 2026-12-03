@@ -50,7 +50,7 @@
 
       <dt>{{ $gettext('Personal quota') }}</dt>
       <dd data-testid="user-details-quota">
-        <span v-if="!userDetailsLoaded" v-text="$gettext('Could not be loaded')" />
+        <span v-if="userDetailsLoadFailed" v-text="$gettext('Could not be loaded')" />
         <space-quota v-else-if="showUserQuota" :space-quota="user.drive.quota" />
         <span v-else>
           <span class="me-1">-</span>
@@ -66,7 +66,7 @@
       </dd>
       <dt>{{ $gettext('Groups') }}</dt>
       <dd data-testid="user-details-groups">
-        <span v-if="!userDetailsLoaded" v-text="$gettext('Could not be loaded')" />
+        <span v-if="userDetailsLoadFailed" v-text="$gettext('Could not be loaded')" />
         <span v-else-if="user.memberOf?.length" v-text="groupsDisplayValue" />
         <span v-else>
           <span class="me-1">-</span>
@@ -97,14 +97,14 @@ const {
   usersCount = 0,
   roles,
   user = null,
-  userDetailsLoaded = true
+  userDetailsLoadFailed = false
 } = defineProps<{
   users: User[]
   usersCount?: number
   roles: AppRole[]
   user?: User
   // groups and quota are only part of the user details, not of the user list
-  userDetailsLoaded?: boolean
+  userDetailsLoadFailed?: boolean
 }>()
 
 const { $gettext, $ngettext } = useGettext()

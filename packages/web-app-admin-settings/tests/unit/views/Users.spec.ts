@@ -327,7 +327,7 @@ describe('Users view', () => {
       ).toBeFalsy()
       const detailsPanel = getSideBarPanels(wrapper).find(({ name }) => name === 'DetailsPanel')
       expect(detailsPanel.componentAttrs({ items: [user] })).toMatchObject({
-        userDetailsLoaded: false
+        userDetailsLoadFailed: true
       })
 
       userSettingsStore.selectedUsers = []
@@ -344,7 +344,22 @@ describe('Users view', () => {
       )
       expect(isAddToGroupsDisabled()).toBe(false)
       expect(detailsPanel.componentAttrs({ items: [user] })).toMatchObject({
-        userDetailsLoaded: true
+        userDetailsLoadFailed: false
+      })
+    })
+
+    it('does not report the user details as failed while they are loading', async () => {
+      const clientService = getClientService()
+      const { wrapper } = getMountedWrapper({ mountType: mount, clientService })
+      await flushPromises()
+      const user = { ...getDefaultUser(), id: '2' }
+      clientService.graphAuthenticated.users.getUser.mockReturnValueOnce(new Promise(() => {}))
+
+      useUserSettingsStore().selectedUsers = [user]
+      await flushPromises()
+      const detailsPanel = getSideBarPanels(wrapper).find(({ name }) => name === 'DetailsPanel')
+      expect(detailsPanel.componentAttrs({ items: [user] })).toMatchObject({
+        userDetailsLoadFailed: false
       })
     })
 
