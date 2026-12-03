@@ -1,6 +1,7 @@
 import { mock } from 'vitest-mock-extended'
 import { Language } from 'vue3-gettext'
 import XHRUpload from '@uppy/xhr-upload'
+import Tus from '@uppy/tus'
 import {
   OcUppyBody,
   OcUppyFile,
@@ -165,19 +166,45 @@ describe('UppyService', () => {
     })
 
     it.each([
-      { status: 0, retry: true },
-      { status: 423, retry: false },
-      { status: 500, retry: false },
-      { status: 507, retry: false }
-    ])('retries an xhr upload with status $status: $retry', ({ status, retry }) => {
-      const uppyService = getUppyService()
+      { status: 0, contentType: null, retry: true },
+      { status: 423, contentType: 'text/html', retry: false },
+      { status: 500, contentType: 'application/xml', retry: false },
+      { status: 502, contentType: 'text/html; charset=utf-8', retry: true },
+      { status: 507, contentType: null, retry: false }
+    ])(
+      'retries an xhr upload with status $status and content type $contentType: $retry',
+      ({ status, contentType, retry }) => {
+        const uppyService = getUppyService()
 
-      uppyService.useXhr({ endpoint: '', timeout: 60000, headers: {}, withCredentials: false })
+        uppyService.useXhr({ endpoint: '', timeout: 60000, headers: {}, withCredentials: false })
 
-      const { shouldRetry } =
-        uppyService.getPlugin<XHRUpload<OcUppyMeta, OcUppyBody>>('XHRUpload').opts
-      expect(shouldRetry(mock<XMLHttpRequest>({ status }))).toBe(retry)
-    })
+        const { shouldRetry } =
+          uppyService.getPlugin<XHRUpload<OcUppyMeta, OcUppyBody>>('XHRUpload').opts
+        const xhr = mock<XMLHttpRequest>({ status })
+        xhr.getResponseHeader.mockReturnValue(contentType)
+        expect(shouldRetry(xhr)).toBe(retry)
+      }
+    )
+  })
+
+  describe('useTus', () => {
+    it.each([
+      { status: 500, contentType: 'application/xml', retry: false },
+      { status: 502, contentType: 'text/html', retry: true },
+      { status: 507, contentType: null, retry: false }
+    ])(
+      'retries a tus upload with status $status and content type $contentType: $retry',
+      ({ status, contentType, retry }) => {
+        const uppyService = getUppyService()
+        uppyService.useTus({})
+
+        const { onShouldRetry } = uppyService.getPlugin<Tus<OcUppyMeta, OcUppyBody>>('Tus').opts
+        const err = {
+          originalResponse: { getStatus: () => status, getHeader: () => contentType }
+        } as never
+        expect(onShouldRetry(err, 0, {}, () => true)).toBe(retry)
+      }
+    )
   })
 
   describe('registerUploadInput', () => {

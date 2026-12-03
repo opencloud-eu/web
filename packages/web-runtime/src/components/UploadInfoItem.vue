@@ -174,23 +174,31 @@ const message = computed(() => {
   }
 
   // folders are created via webdav, its errors carry the status and the server message directly
+  // the webdav error parser falls back to "Unknown error" for bodies without a server message
   const errorObject =
     error instanceof DavHttpError
-      ? { responseCode: error.statusCode, errorMessage: error.message }
+      ? {
+          responseCode: error.statusCode,
+          errorMessage: error.message === 'Unknown error' ? undefined : error.message
+        }
       : formatErrorToObject(error)
-  if (error.statusCode === 423 || errorObject.responseCode === 423) {
+  if (errorObject.responseCode === 423) {
     return item.meta.isFolder
       ? $gettext("The folder you're uploading to is locked")
       : $gettext('This item is locked')
   }
 
-  switch (errorObject.responseCode) {
-    case 507:
-      return $gettext('Quota exceeded')
-    default:
-      return errorObject.errorMessage
-        ? $gettext(errorObject.errorMessage)
-        : $gettext('Unknown error')
+  if (errorObject.responseCode === 507) {
+    return $gettext('Quota exceeded')
   }
+  if (errorObject.errorMessage) {
+    return $gettext(errorObject.errorMessage)
+  }
+  if (errorObject.responseCode >= 500) {
+    return $gettext('Server error (%{status}). Please try again.', {
+      status: errorObject.responseCode.toString()
+    })
+  }
+  return $gettext('Unknown error')
 })
 </script>

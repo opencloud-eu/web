@@ -80,6 +80,14 @@ export type OcMinimalUppyFile = MinimalRequiredUppyFile<OcUppyMeta, OcUppyBody>
 
 export type OcTusOptions = TusOptions<OcUppyMeta, OcUppyBody>
 
+/**
+ * 5xx answers with an HTML page come from a proxy in front of the server (e.g. a gateway timeout),
+ * the upload itself is still intact and can be retried
+ */
+function isProxyErrorPage(status: number, contentType: string | null | undefined) {
+  return status >= 500 && !!contentType?.includes('text/html')
+}
+
 /** `OmitFirstArg<typeof someArray>` is the type of the returned value of `someArray.slice(1)`. */
 type OmitFirstArg<T> = T extends [any, ...infer U] ? U : never
 
@@ -196,11 +204,16 @@ export class UppyService {
       allowedMetaFields: TUS_ALLOWED_META_FIELDS,
       onBeforeRequest,
       onShouldRetry: (err, retryAttempt, options, next) => {
-        // status code 5xx means the upload is gone on the server side
-        if (err?.originalResponse?.getStatus() >= 500) {
+        const response = err?.originalResponse
+        const status = response?.getStatus()
+        if (isProxyErrorPage(status, response?.getHeader('content-type'))) {
+          return next(err)
+        }
+        // any other status code 5xx means the upload is gone on the server side
+        if (status >= 500) {
           return false
         }
-        if (err?.originalResponse?.getStatus() === 401) {
+        if (status === 401) {
           return true
         }
         return next(err)
@@ -238,8 +251,10 @@ export class UppyService {
         return {}
       },
       shouldRetry(xhr) {
-        // only retry network failures, the server's answer won't change on a retry
-        return xhr.status === 0
+        // only retry network and proxy failures, answers of the server itself won't change on a retry
+        return (
+          xhr.status === 0 || isProxyErrorPage(xhr.status, xhr.getResponseHeader('content-type'))
+        )
       }
     }
 
