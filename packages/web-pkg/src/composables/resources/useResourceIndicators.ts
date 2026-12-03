@@ -163,8 +163,8 @@ export const useResourceIndicators = () => {
     return {
       id: `resource-locked-${resource.getDomSelector()}`,
       kind: 'icon',
-      accessibleDescription: $gettext('Item locked'),
-      label: $gettext('This item is locked'),
+      accessibleDescription: $gettext('File in use'),
+      label: $gettext('This file is currently in use'),
       icon: 'lock',
       category: 'system',
       type: 'resource-locked',
