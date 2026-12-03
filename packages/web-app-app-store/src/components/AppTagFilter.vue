@@ -76,17 +76,9 @@
 </template>
 
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  unref,
-  useTemplateRef,
-  watch
-} from 'vue'
+import { computed, nextTick, ref, unref, useTemplateRef, watch } from 'vue'
 import { uniqueId } from 'lodash-es'
+import { useElementSize } from '@vueuse/core'
 import { App } from '../types'
 import AppTagCount from './AppTagCount.vue'
 
@@ -102,6 +94,7 @@ const emit = defineEmits<{
 }>()
 
 const container = useTemplateRef<HTMLElement>('container')
+const { width: containerWidth } = useElementSize(container)
 const toggleId = uniqueId('app-tag-filter-more-')
 const dropId = uniqueId('app-tag-filter-more-drop-')
 
@@ -173,22 +166,5 @@ async function updateVisibleCount() {
   }
 }
 
-let resizeObserver: ResizeObserver
-let lastWidth = 0
-onMounted(() => {
-  resizeObserver = new ResizeObserver(([entry]) => {
-    if (entry.contentRect.width === lastWidth) {
-      return
-    }
-    lastWidth = entry.contentRect.width
-    updateVisibleCount()
-  })
-  resizeObserver.observe(unref(container))
-})
-
-onBeforeUnmount(() => {
-  resizeObserver?.disconnect()
-})
-
-watch(tags, updateVisibleCount)
+watch([containerWidth, tags], updateVisibleCount)
 </script>

@@ -532,6 +532,9 @@ importers:
       '@opencloud-eu/web-pkg':
         specifier: workspace:^
         version: link:../web-pkg
+      '@vueuse/core':
+        specifier: ^14.0.0 || ^15.0.0
+        version: 15.1.0(vue@3.5.46(typescript@6.0.3))
       fuse.js:
         specifier: 7.5.0
         version: 7.5.0
@@ -563,6 +566,9 @@ importers:
       '@opencloud-eu/web-pkg':
         specifier: workspace:*
         version: link:../web-pkg
+      '@vueuse/core':
+        specifier: ^14.0.0 || ^15.0.0
+        version: 15.1.0(vue@3.5.46(typescript@6.0.3))
       fuse.js:
         specifier: 7.5.0
         version: 7.5.0
@@ -627,6 +633,9 @@ importers:
       '@opencloud-eu/web-pkg':
         specifier: workspace:*
         version: link:../web-pkg
+      '@vueuse/core':
+        specifier: ^14.0.0 || ^15.0.0
+        version: 15.1.0(vue@3.5.46(typescript@6.0.3))
       epubjs:
         specifier: ^0.3.93
         version: 0.3.93
