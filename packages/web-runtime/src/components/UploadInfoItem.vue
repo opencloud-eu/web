@@ -45,13 +45,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { isUndefined } from 'lodash-es'
-import {
-  DavHttpError,
-  HttpError,
-  Resource,
-  urlJoin,
-  extractParentFolderName
-} from '@opencloud-eu/web-client'
+import { Resource, urlJoin, extractParentFolderName } from '@opencloud-eu/web-client'
 import {
   OcUppyFile,
   queryItemAsString,
@@ -61,6 +55,7 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { RouteLocationNamedRaw } from 'vue-router'
 import { useGettext } from 'vue3-gettext'
+import { getUploadErrorDetails, UploadError } from '../helpers/uploadError'
 
 export type UploadResult = OcUppyFile & {
   path?: string
@@ -70,9 +65,6 @@ export type UploadResult = OcUppyFile & {
   successCount?: number
   errorCount?: number
 }
-
-// @uppy/xhr-upload attaches the failed XMLHttpRequest to its errors
-export type UploadError = HttpError & { request?: XMLHttpRequest }
 
 const {
   item,
@@ -144,59 +136,27 @@ const parentFolderName = computed(() => {
   return item.meta.spaceName
 })
 
-// TODO: Remove extraction code as soon as https://github.com/tus/tus-js-client/issues/448 is solved
-function formatErrorToObject({ message, request }: UploadError) {
-  // tus-js-client puts the response into the message, @uppy/xhr-upload into the request
-  const tusResponseCode = message.match(/response code: (\d+)/)?.[1]
-  const responseCode = tusResponseCode ? parseInt(tusResponseCode, 10) : request?.status
-  const responseText = tusResponseCode
-    ? message.match(/response text: ([\s\S]+?), request id/)?.[1] || '{}'
-    : request?.responseText || '{}'
-  let errorBody: { error?: { code?: string; message?: string } }
-  try {
-    errorBody = JSON.parse(responseText)
-  } catch {
-    errorBody = {
-      error: { message: responseText.match(/<s:message>([\s\S]*?)<\/s:message>/)?.[1] }
-    }
-  }
-
-  return {
-    responseCode: responseCode || null,
-    errorCode: errorBody?.error?.code,
-    errorMessage: errorBody?.error?.message
-  }
-}
-
 const message = computed(() => {
   if (!error) {
     return undefined
   }
 
-  // folders are created via webdav, its errors carry the status and the server message directly
-  // the webdav error parser falls back to "Unknown error" for bodies without a server message
-  const errorObject =
-    error instanceof DavHttpError
-      ? {
-          responseCode: error.statusCode,
-          errorMessage: error.message === 'Unknown error' ? undefined : error.message
-        }
-      : formatErrorToObject(error)
-  if (errorObject.responseCode === 423) {
+  const { responseCode, errorMessage } = getUploadErrorDetails(error)
+  if (responseCode === 423) {
     return item.meta.isFolder
       ? $gettext("The folder you're uploading to is locked")
       : $gettext('This item is locked')
   }
 
-  if (errorObject.responseCode === 507) {
+  if (responseCode === 507) {
     return $gettext('Quota exceeded')
   }
-  if (errorObject.errorMessage) {
-    return $gettext(errorObject.errorMessage)
+  if (errorMessage) {
+    return $gettext(errorMessage)
   }
-  if (errorObject.responseCode >= 500) {
+  if (responseCode >= 500) {
     return $gettext('Server error (%{status}). Please try again.', {
-      status: errorObject.responseCode.toString()
+      status: responseCode.toString()
     })
   }
   return $gettext('Unknown error')

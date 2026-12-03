@@ -1,7 +1,5 @@
-import UploadInfoItem, {
-  UploadError,
-  UploadResult
-} from '../../../src/components/UploadInfoItem.vue'
+import UploadInfoItem, { UploadResult } from '../../../src/components/UploadInfoItem.vue'
+import { UploadError } from '../../../src/helpers/uploadError'
 import { defaultPlugins, shallowMount } from '@opencloud-eu/web-test-helpers'
 import { ResourceListItem } from '@opencloud-eu/web-pkg'
 import { DavHttpError, HttpError } from '@opencloud-eu/web-client'

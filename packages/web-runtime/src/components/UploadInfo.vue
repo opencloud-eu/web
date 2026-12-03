@@ -165,7 +165,8 @@ import {
 import { RouteLocationNamedRaw } from 'vue-router'
 import { useGettext } from 'vue3-gettext'
 import { OcHiddenAnnouncer } from '@opencloud-eu/design-system/components'
-import UploadInfoItem, { UploadError, UploadResult } from './UploadInfoItem.vue'
+import UploadInfoItem, { UploadResult } from './UploadInfoItem.vue'
+import { getUploadErrorDetails, UploadError } from '../helpers/uploadError'
 
 // same interval uppy uses for its total progress
 const PROGRESS_UPDATE_INTERVAL = 500
@@ -248,6 +249,17 @@ const uploadInfoTitle = computed(() => {
 const uploadingLabel = computed(() => {
   if (Object.keys(unref(errors)).length) {
     const count = unref(successful).length + Object.keys(unref(errors)).length
+    const quotaExceeded = Object.values(unref(errors)).every(
+      (error) => getUploadErrorDetails(error).responseCode === 507
+    )
+    if (quotaExceeded) {
+      return $ngettext(
+        'Quota exceeded: %{ errors } of %{ uploads } item failed',
+        'Quota exceeded: %{ errors } of %{ uploads } items failed',
+        count,
+        { uploads: count.toString(), errors: Object.keys(unref(errors)).length.toString() }
+      )
+    }
     return $ngettext(
       '%{ errors } of %{ uploads } item failed',
       '%{ errors } of %{ uploads } items failed',

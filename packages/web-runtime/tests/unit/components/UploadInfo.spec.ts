@@ -3,7 +3,7 @@ import UploadInfoItem from '../../../src/components/UploadInfoItem.vue'
 import { defaultPlugins, shallowMount, defaultComponentMocks } from '@opencloud-eu/web-test-helpers'
 import { OcUppyFile } from '@opencloud-eu/web-pkg'
 import { Component, defineComponent, h, nextTick } from 'vue'
-import { HttpError } from '@opencloud-eu/web-client'
+import { DavHttpError, HttpError } from '@opencloud-eu/web-client'
 
 const selectors = {
   overlay: '#upload-info',
@@ -182,6 +182,39 @@ describe('UploadInfo component', () => {
 
       const info = wrapper.find(selectors.error).text()
       expect(info).toBe('1 of 2 items failed')
+    })
+    describe('quota exceeded', () => {
+      const quotaError = () =>
+        new HttpError(
+          'tus: unexpected response while creating upload, originated from request (method: POST, url: x, response code: 507, response text: , request id: n/a)',
+          undefined
+        )
+
+      it.each([
+        {
+          errors: { '1': quotaError(), '2': quotaError() },
+          successful: [],
+          label: 'Quota exceeded: 2 of 2 items failed'
+        },
+        {
+          errors: { '1': new DavHttpError('', undefined, undefined, 507) },
+          successful: ['2'],
+          label: 'Quota exceeded: 1 of 2 items failed'
+        },
+        {
+          errors: { '1': quotaError(), '2': new HttpError('', undefined) },
+          successful: [],
+          label: '2 of 2 items failed'
+        }
+      ])('shows "$label"', async ({ errors, successful, label }) => {
+        const { wrapper } = getShallowWrapper()
+        ;(wrapper.vm as any).showInfo = true
+        ;(wrapper.vm as any).errors = errors
+        ;(wrapper.vm as any).successful = successful
+        await nextTick()
+
+        expect(wrapper.find(selectors.error).text()).toBe(label)
+      })
     })
   })
   describe('details', () => {
