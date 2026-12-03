@@ -99,6 +99,27 @@ describe('FolderService', () => {
       })
     })
 
+    it('resolves with the error of the failed load', async () => {
+      const { task, pendingLoads } = getWrapper()
+
+      const result = task.perform()
+      await flushPromises()
+      const error = statusError(403, 'Forbidden')
+      pendingLoads[0].reject(error)
+
+      await expect(result).resolves.toBe(error)
+    })
+
+    it('resolves without a value when the load succeeds', async () => {
+      const { task, pendingLoads } = getWrapper()
+
+      const result = task.perform()
+      await flushPromises()
+      pendingLoads[0].resolve([])
+
+      await expect(result).resolves.toBeUndefined()
+    })
+
     it('stays silent when the load gets canceled', async () => {
       const { task, messagesStore, pendingLoads } = getWrapper()
 
@@ -141,11 +162,13 @@ describe('FolderService', () => {
       const { task, resourcesStore, authService, pendingLoads } = getWrapper()
       authService.handleAuthError.mockResolvedValue(false)
 
-      task.perform()
+      const result = task.perform()
       await flushPromises()
-      pendingLoads[0].reject(unauthorized())
+      const error = unauthorized()
+      pendingLoads[0].reject(error)
       await flushPromises()
 
+      await expect(result).resolves.toBe(error)
       expect(pendingLoads).toHaveLength(1)
       expect(resourcesStore.resourcesLoading).toBe(false)
     })
@@ -379,9 +402,10 @@ describe('FolderService', () => {
           new FolderLoaderSpace()
         )
         authService.handleAuthError.mockRejectedValue(new Error('auth handling failed'))
-        listFiles(clientService).mockRejectedValue(statusError(401))
+        const error = statusError(401)
+        listFiles(clientService).mockRejectedValue(error)
 
-        await expect(task.perform(space, '/folder')).resolves.toBeUndefined()
+        await expect(task.perform(space, '/folder')).resolves.toBe(error)
 
         expect(messagesStore.showErrorMessage).not.toHaveBeenCalled()
         expect(resourcesStore.resourcesLoading).toBe(false)
