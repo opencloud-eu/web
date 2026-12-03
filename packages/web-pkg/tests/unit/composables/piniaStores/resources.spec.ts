@@ -9,6 +9,7 @@ describe('useResourcesStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     cacheService.filePreview.clear()
+    window.localStorage.clear()
   })
 
   describe('preview releasing', () => {
@@ -180,6 +181,31 @@ describe('useResourcesStore', () => {
       store.updateResourceField({ id: undefined, field: 'starred', value: true })
 
       expect(store.currentFolder.starred).toBe(false)
+    })
+  })
+
+  describe('view options', () => {
+    const viewOptions = [
+      { key: 'oc_hiddenFilesShown', option: 'areHiddenFilesShown', defaultValue: false },
+      { key: 'oc_fileExtensionsShown', option: 'areFileExtensionsShown', defaultValue: true },
+      { key: 'oc_webDavDetailsShown', option: 'areWebDavDetailsShown', defaultValue: false },
+      { key: 'oc_disabledSpacesShown', option: 'areDisabledSpacesShown', defaultValue: true },
+      { key: 'oc_emptyTrashesShown', option: 'areEmptyTrashesShown', defaultValue: true },
+      { key: 'oc_foldersSortedFirst', option: 'areFoldersSortedFirst', defaultValue: true }
+    ] as const
+
+    it.each(viewOptions)('$option defaults to $defaultValue', ({ option, defaultValue }) => {
+      const store = useResourcesStore()
+
+      expect(store[option]).toBe(defaultValue)
+    })
+
+    it.each(viewOptions)('$option reads the stored value', ({ key, option, defaultValue }) => {
+      window.localStorage.setItem(key, (!defaultValue).toString())
+
+      const store = useResourcesStore()
+
+      expect(store[option]).toBe(!defaultValue)
     })
   })
 

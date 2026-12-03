@@ -257,7 +257,11 @@ describe('Projects view', () => {
     })
   })
   it('should not pass selected resource as space to sidebar when driveType is not "project"', () => {
-    const resource = mock<SpaceResource>({ id: 'selected-resource', driveType: 'personal' })
+    const resource = mock<SpaceResource>({
+      id: 'selected-resource',
+      name: 'Personal',
+      driveType: 'personal'
+    })
     const { wrapper } = getMountedWrapper({
       store: { resourcesStore: { resources: [resource], selectedIds: ['selected-resource'] } }
     })
@@ -266,7 +270,11 @@ describe('Projects view', () => {
     expect(fileSideBar.props('space')).toStrictEqual(null)
   })
   it('should pass selected resource as space to sidebar when driveType is "project"', () => {
-    const resource = mock<SpaceResource>({ id: 'selected-resource', driveType: 'project' })
+    const resource = mock<SpaceResource>({
+      id: 'selected-resource',
+      name: 'Project',
+      driveType: 'project'
+    })
     const { wrapper } = getMountedWrapper({
       store: { resourcesStore: { resources: [resource], selectedIds: ['selected-resource'] } }
     })

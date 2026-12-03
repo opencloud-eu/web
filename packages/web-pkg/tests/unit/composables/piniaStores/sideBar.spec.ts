@@ -1,20 +1,16 @@
 import { useSideBar } from '../../../../src/composables/piniaStores'
 import { ref } from 'vue'
 import { getComposableWrapper } from '@opencloud-eu/web-test-helpers'
-import * as localStorage from '../../../../src/composables/localStorage'
 import { createPinia, setActivePinia } from 'pinia'
 import { useEmbedMode } from '../../../../src/composables/embedMode'
 import { mock } from 'vitest-mock-extended'
 
 vi.mock('../../../../src/composables/embedMode')
 
-const localStorageSpy = vi
-  .spyOn(localStorage, 'useLocalStorage')
-  .mockImplementation(() => ref(false))
-
 describe('useSideBar', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    window.localStorage.clear()
   })
 
   describe('initial state', () => {
@@ -114,7 +110,7 @@ describe('useSideBar', () => {
 
   describe('embedMode', () => {
     beforeEach(() => {
-      localStorageSpy.mockImplementationOnce(() => ref(true))
+      window.localStorage.setItem('oc_sideBarOpen', 'true')
     })
 
     it('should use local ref when embed mode is enabled', () => {
