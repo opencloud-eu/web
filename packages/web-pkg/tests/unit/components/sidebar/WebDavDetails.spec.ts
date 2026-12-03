@@ -1,8 +1,23 @@
 import WebDavDetails from '../../../../src/components/SideBar/WebDavDetails.vue'
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
+import { OcIcon } from '@opencloud-eu/design-system/components'
+import { flushPromises } from '@vue/test-utils'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { mock } from 'vitest-mock-extended'
 import { defineComponent, h, ref } from 'vue'
+
+const copyMock = vi.fn()
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
+  useClipboard: vi.fn(() => {
+    const copied = ref(false)
+    function copy(value: string) {
+      copyMock(value)
+      copied.value = true
+    }
+    return { copy, copied }
+  })
+}))
 
 const announceMock = vi.fn()
 // exposes a spy as the announce method, so the tests can check what gets announced
@@ -14,11 +29,7 @@ const OcHiddenAnnouncerStub = defineComponent({
 })
 
 describe('WebDavDetails', () => {
-  beforeEach(() => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn() } })
-  })
   afterEach(() => {
-    vi.unstubAllGlobals()
     announceMock.mockReset()
   })
 
@@ -37,11 +48,23 @@ describe('WebDavDetails', () => {
     const wrapper = getWrapper()
 
     await wrapper.findAll('button').at(index).trigger('click')
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(copied)
+    await flushPromises()
+    expect(copyMock).toHaveBeenCalledWith(copied)
     expect(announceMock).toHaveBeenCalledWith('Copied to clipboard!')
 
     await wrapper.findAll('button').at(index).trigger('click')
+    await flushPromises()
     expect(announceMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([0, 1])('shows the copied icon only on the clicked button (%s)', async (index) => {
+    const wrapper = getWrapper()
+
+    await wrapper.findAll('button').at(index).trigger('click')
+    await flushPromises()
+    const icons = wrapper.findAllComponents(OcIcon)
+    expect(icons.at(index).props('name')).toBe('check')
+    expect(icons.at(1 - index).props('name')).toBe('file-copy')
   })
 })
 

@@ -5,10 +5,24 @@ import {
   writable
 } from '@opencloud-eu/web-test-helpers'
 import { flushPromises } from '@vue/test-utils'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import AccountCalendar from '../../../../src/pages/account/accountCalendar.vue'
 import { useConfigStore } from '@opencloud-eu/web-pkg'
 import { AxiosResponse } from 'axios'
+import { OcIcon } from '@opencloud-eu/design-system/components'
+
+const copyMock = vi.fn()
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
+  useClipboard: vi.fn(() => {
+    const copied = ref(false)
+    function copy(value: string) {
+      copyMock(value)
+      copied.value = true
+    }
+    return { copy, copied }
+  })
+}))
 
 const announceMock = vi.fn()
 // exposes a spy as the announce method, so the tests can check what gets announced
@@ -17,14 +31,6 @@ const OcHiddenAnnouncerStub = defineComponent({
     expose({ announce: announceMock })
     return () => h('span')
   }
-})
-
-beforeEach(() => {
-  vi.stubGlobal('navigator', {
-    clipboard: {
-      writeText: vi.fn()
-    }
-  })
 })
 
 describe('account calendar page', () => {
@@ -61,11 +67,28 @@ describe('account calendar page', () => {
     const userBtn = wrapper.get('[data-testid="copy-caldav-username"]')
 
     await urlBtn.trigger('click')
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('https://example.com/')
+    expect(copyMock).toHaveBeenCalledWith('https://example.com/')
 
     await userBtn.trigger('click')
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('test-user')
+    expect(copyMock).toHaveBeenCalledWith('test-user')
   })
+
+  it.each(['copy-caldav-url', 'copy-caldav-username'])(
+    'shows the copied icon only on the clicked button (%s)',
+    async (testId) => {
+      const wrapper = getWrapper()
+
+      await flushPromises()
+
+      await wrapper.get(`[data-testid="${testId}"]`).trigger('click')
+      await flushPromises()
+
+      for (const id of ['copy-caldav-url', 'copy-caldav-username']) {
+        const icon = wrapper.get(`[data-testid="${id}"]`).findComponent(OcIcon)
+        expect(icon.props('name')).toBe(id === testId ? 'check' : 'file-copy')
+      }
+    }
+  )
 
   it('announces each copy of the CalDAV URL and username', async () => {
     const wrapper = getWrapper()
@@ -73,9 +96,11 @@ describe('account calendar page', () => {
     await flushPromises()
 
     await wrapper.get('[data-testid="copy-caldav-url"]').trigger('click')
+    await flushPromises()
     expect(announceMock).toHaveBeenCalledWith('Copied to clipboard!')
 
     await wrapper.get('[data-testid="copy-caldav-username"]').trigger('click')
+    await flushPromises()
     expect(announceMock).toHaveBeenCalledTimes(2)
     expect(announceMock).toHaveBeenLastCalledWith('Copied to clipboard!')
   })

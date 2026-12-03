@@ -33,10 +33,11 @@
 </template>
 
 <script setup lang="ts">
-import { inject, ref, Ref, computed, unref, useTemplateRef } from 'vue'
+import { inject, Ref, computed, unref, useTemplateRef } from 'vue'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { encodePath } from '../../utils'
 import { useGettext } from 'vue3-gettext'
+import { useClipboard } from '@vueuse/core'
 
 const { space } = defineProps<{
   space: SpaceResource
@@ -44,10 +45,10 @@ const { space } = defineProps<{
 
 const resource = inject<Ref<Resource>>('resource')
 const { $gettext } = useGettext()
-const copiedIcon = 'check'
-const copyIcon = 'file-copy'
-const copyWebDAVPathIcon = ref(copyIcon)
-const copyWebDAVUrlIcon = ref(copyIcon)
+const { copy: copyWebDAVPath, copied: webDAVPathCopied } = useClipboard({ legacy: true })
+const { copy: copyWebDAVUrl, copied: webDAVUrlCopied } = useClipboard({ legacy: true })
+const copyWebDAVPathIcon = computed(() => (unref(webDAVPathCopied) ? 'check' : 'file-copy'))
+const copyWebDAVUrlIcon = computed(() => (unref(webDAVUrlCopied) ? 'check' : 'file-copy'))
 const copiedAnnouncer = useTemplateRef('copiedAnnouncer')
 
 const webDavPath = computed(() => {
@@ -61,17 +62,19 @@ function announceCopied() {
   unref(copiedAnnouncer)?.announce($gettext('Copied to clipboard!'))
 }
 
-const copyWebDAVPathToClipboard = () => {
-  navigator.clipboard.writeText(unref(webDavPath))
-  copyWebDAVPathIcon.value = copiedIcon
+async function copyWebDAVPathToClipboard() {
+  await copyWebDAVPath(unref(webDavPath))
+  if (!unref(webDAVPathCopied)) {
+    return
+  }
   announceCopied()
-  setTimeout(() => (copyWebDAVPathIcon.value = copyIcon), 1500)
 }
 
-const copyWebDAVUrlToClipboard = () => {
-  navigator.clipboard.writeText(unref(webDavUrl))
-  copyWebDAVUrlIcon.value = copiedIcon
+async function copyWebDAVUrlToClipboard() {
+  await copyWebDAVUrl(unref(webDavUrl))
+  if (!unref(webDAVUrlCopied)) {
+    return
+  }
   announceCopied()
-  setTimeout(() => (copyWebDAVUrlIcon.value = copyIcon), 1500)
 }
 </script>
