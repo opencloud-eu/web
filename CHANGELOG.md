@@ -22,6 +22,7 @@
 
 ### 📈 Enhancement
 
+- feat(contacts): edit contacts [[#3855](https://github.com/opencloud-eu/web/pull/3855)]
 - feat(contacts): support all common fields in the contact form [[#3854](https://github.com/opencloud-eu/web/pull/3854)]
 - feat: add groupware calendar app [[#3838](https://github.com/opencloud-eu/web/pull/3838)]
 - feat(mail): suggest recipients from contacts [[#3859](https://github.com/opencloud-eu/web/pull/3859)]
