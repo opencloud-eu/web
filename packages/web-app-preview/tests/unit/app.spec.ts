@@ -544,6 +544,39 @@ describe('Preview app', () => {
       expect(wrapper.text()).toContain('Failed to load "plain.txt"')
       expect(wrapper.emitted('update:resource')).toEqual([[textFile]])
     })
+
+    // https://github.com/opencloud-eu/web/issues/3899
+    it.each([
+      { key: 'Delete', ctrlKey: false },
+      { key: 'Backspace', ctrlKey: true }
+    ])('does not delete the file via $key', async ({ key, ctrlKey }) => {
+      vi.mocked(queryItemAsString).mockReturnValue('plain-text-file')
+      const { wrapper } = createShallowMountWrapper({
+        currentFileContext: { fileName: 'plain.txt' },
+        isFolderLoading: false
+      })
+      await flushPromises()
+      expect(wrapper.text()).toContain('Failed to load "plain.txt"')
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true }))
+
+      expect(wrapper.emitted('delete:resource')).toBeUndefined()
+    })
+  })
+
+  describe('Delete shortcuts', () => {
+    it.each([
+      { key: 'Delete', ctrlKey: false },
+      { key: 'Backspace', ctrlKey: true }
+    ])('delete the active media file via $key', async ({ key, ctrlKey }) => {
+      vi.mocked(queryItemAsString).mockReturnValue('1')
+      const { wrapper } = createShallowMountWrapper({ isFolderLoading: false })
+      await flushPromises()
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true }))
+
+      expect(wrapper.emitted('delete:resource')).toHaveLength(1)
+    })
   })
 
   describe('Generated "mediaFiles"', () => {
