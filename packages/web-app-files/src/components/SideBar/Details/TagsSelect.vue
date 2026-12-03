@@ -18,8 +18,9 @@
     <template #selected-option-container="{ option, deselect }">
       <oc-tag
         v-oc-tooltip="getTagToolTip(option.label)"
-        class="tags-select-tag ms-1 transition-colors duration-200 has-[a]:hover:bg-role-surface-container has-[a]:hover:text-role-on-surface"
+        class="tags-select-tag ms-1 transition-[filter] duration-200 has-[a]:hover:brightness-85"
         :rounded="true"
+        :color-index="getTagColorIndex(option.label)"
         size="small"
       >
         <component
@@ -56,7 +57,12 @@
     <template #option="{ label, error }">
       <div class="flex test">
         <span class="flex justify-center">
-          <oc-tag class="tags-select-tag ms-1 max-w-50" :rounded="true" size="small">
+          <oc-tag
+            class="tags-select-tag ms-1 max-w-50"
+            :rounded="true"
+            :color-index="getTagColorIndex(label)"
+            size="small"
+          >
             <oc-icon name="price-tag-3" size-class="size-4" />
             <span class="truncate" :title="label">{{ label }}</span>
           </oc-tag>
@@ -94,6 +100,7 @@ import diff from 'lodash-es/difference'
 import uniq from 'lodash-es/uniq'
 import { call, Resource } from '@opencloud-eu/web-client'
 import { storeToRefs } from 'pinia'
+import { getTagColorIndex } from '@opencloud-eu/design-system/helpers'
 
 const props = defineProps<{ resource: Resource }>()
 

@@ -18,10 +18,14 @@
         'ease-in-out duration-200 transition-[color,background-color,filter] [&_svg]:ease-in-out [&_svg]:duration-200 [&_svg]:transition-colors':
           isInteractive,
         'hover:bg-role-surface-container hover:text-role-on-surface':
-          isInteractive && appearance === 'outline',
-        'hover:brightness-85': isInteractive && appearance === 'filled'
+          isInteractive && appearance === 'outline' && !colorStyle,
+        'hover:brightness-85': isInteractive && (appearance === 'filled' || colorStyle),
+        // nested links, buttons and icons must take the text color of the fill, also on hover
+        'border-transparent [&_a]:!text-inherit [&_.oc-button]:!text-inherit [&_.oc-button:hover]:!bg-current/20 [&_svg]:!fill-current':
+          colorStyle
       }
     ]"
+    :style="colorStyle"
     :to="to"
     @click="onClick"
   >
@@ -31,8 +35,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, unref } from 'vue'
 import { RouteLocationRaw } from 'vue-router'
+import { getTagColorVars } from '../../helpers'
 
 export interface Props {
   /**
@@ -64,6 +69,11 @@ export interface Props {
    * @default outline
    */
   appearance?: 'outline' | 'filled'
+  /**
+   * @docs Index of a tag color to fill the tag with, see `getTagColorIndex`. Takes precedence over `color` and `appearance`. A negative value means no tag color.
+   * @default -1
+   */
+  colorIndex?: number
 }
 
 export interface Emits {
@@ -86,7 +96,8 @@ const {
   size = 'medium',
   rounded = false,
   color = 'secondary',
-  appearance = 'outline'
+  appearance = 'outline',
+  colorIndex = -1
 } = defineProps<Props>()
 
 const emit = defineEmits<Emits>()
@@ -94,8 +105,20 @@ defineSlots<Slots>()
 
 const isInteractive = computed(() => type !== 'span')
 
+const colorStyle = computed(() => {
+  const vars = getTagColorVars(colorIndex)
+  if (!vars) {
+    return undefined
+  }
+  return { backgroundColor: vars.fill, color: vars.text }
+})
+
 const appearanceClasses = computed(() => {
   const classes: string[] = []
+
+  if (unref(colorStyle)) {
+    return classes
+  }
 
   if (appearance === 'outline') {
     classes.push('bg-role-surface')
@@ -131,3 +154,38 @@ function onClick(event: MouseEvent) {
   emit('click', event)
 }
 </script>
+
+<style>
+/* tag fills, spread evenly over the hue circle. Global, so other elements can use them for a tag, too */
+:root {
+  --oc-tag-color-text: #ffffff;
+  --oc-tag-color-0: oklch(0.5 0.13 25);
+  --oc-tag-color-1: oklch(0.5 0.13 55);
+  --oc-tag-color-2: oklch(0.5 0.13 85);
+  --oc-tag-color-3: oklch(0.5 0.13 115);
+  --oc-tag-color-4: oklch(0.5 0.13 145);
+  --oc-tag-color-5: oklch(0.5 0.13 175);
+  --oc-tag-color-6: oklch(0.5 0.13 205);
+  --oc-tag-color-7: oklch(0.5 0.13 235);
+  --oc-tag-color-8: oklch(0.5 0.13 265);
+  --oc-tag-color-9: oklch(0.5 0.13 295);
+  --oc-tag-color-10: oklch(0.5 0.13 325);
+  --oc-tag-color-11: oklch(0.5 0.13 355);
+}
+
+[data-color-scheme='dark'] {
+  --oc-tag-color-text: #191c1d;
+  --oc-tag-color-0: oklch(0.82 0.08 25);
+  --oc-tag-color-1: oklch(0.82 0.08 55);
+  --oc-tag-color-2: oklch(0.82 0.08 85);
+  --oc-tag-color-3: oklch(0.82 0.08 115);
+  --oc-tag-color-4: oklch(0.82 0.08 145);
+  --oc-tag-color-5: oklch(0.82 0.08 175);
+  --oc-tag-color-6: oklch(0.82 0.08 205);
+  --oc-tag-color-7: oklch(0.82 0.08 235);
+  --oc-tag-color-8: oklch(0.82 0.08 265);
+  --oc-tag-color-9: oklch(0.82 0.08 295);
+  --oc-tag-color-10: oklch(0.82 0.08 325);
+  --oc-tag-color-11: oklch(0.82 0.08 355);
+}
+</style>

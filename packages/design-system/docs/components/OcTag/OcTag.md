@@ -41,6 +41,20 @@ These sizes are available: `xsmall`, `small`, `medium`, `large`.
 
 :::
 
+### Tag colors
+
+The `colorIndex` property fills the tag with one of the tag colors, together with a matching text color. Use `getTagColorIndex` to get a stable index for a tag name.
+
+::: livecode
+
+```html
+<oc-tag :rounded="true" :color-index="0">Invoice</oc-tag>
+<oc-tag :rounded="true" :color-index="4">Project</oc-tag>
+<oc-tag :rounded="true" :color-index="8">Draft</oc-tag>
+```
+
+:::
+
 ### Links and handlers
 
 Tags can also be a button or a link. This is determined by the `type` property.

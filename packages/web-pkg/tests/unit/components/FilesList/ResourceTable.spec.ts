@@ -1,4 +1,6 @@
 import { DateTime } from 'luxon'
+import { getTagColorIndex } from '@opencloud-eu/design-system/helpers'
+import { OcTag } from '@opencloud-eu/design-system/components'
 import ResourceTable from '../../../../src/components/FilesList/ResourceTable.vue'
 import {
   extractDomSelector,
@@ -748,6 +750,14 @@ describe('ResourceTable', () => {
           'apple',
           'moon'
         ])
+      })
+      it('colors each tag by its name', () => {
+        const resource = mock<Resource>({ id: '1', tags: ['apple', 'moon'] })
+        const { wrapper } = getMountedWrapper({ props: { resources: [resource] } })
+        const tags = wrapper.findAllComponents(OcTag)
+        expect(tags.map((t) => t.props('colorIndex'))).toEqual(
+          ['apple', 'moon'].map((tag) => getTagColorIndex(tag))
+        )
       })
       it('render router link if user is authenticated', () => {
         const resource = mock<Resource>({ id: '1', tags: ['1'] })

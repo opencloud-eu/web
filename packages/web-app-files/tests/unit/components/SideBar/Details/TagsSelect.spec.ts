@@ -5,6 +5,7 @@ import { Resource } from '@opencloud-eu/web-client'
 import { ClientService, useMessages, useResourcesStore } from '@opencloud-eu/web-pkg'
 import { OcSelect } from '@opencloud-eu/design-system/components'
 import { flushPromises } from '@vue/test-utils'
+import { getTagColorIndex } from '@opencloud-eu/design-system/helpers'
 
 describe('Tag Select', () => {
   it('show tags input form if loaded successfully', () => {
@@ -16,6 +17,15 @@ describe('Tag Select', () => {
   it('shows the assigned tags in sorted order', () => {
     const { wrapper } = createWrapper(mock<Resource>({ tags: ['b', 'C', 'a'] }))
     expect(getLabels((wrapper.vm as any).selectedTags)).toEqual(['a', 'b', 'C'])
+  })
+
+  it('colors the assigned tags by their name', async () => {
+    const { wrapper } = createWrapper(mock<Resource>({ tags: ['a', 'b'] }))
+    await flushPromises()
+    const tags = wrapper.findAllComponents({ name: 'OcTag' })
+    expect(tags.map((t) => t.props('colorIndex'))).toEqual(
+      ['a', 'b'].map((tag) => getTagColorIndex(tag))
+    )
   })
 
   it('all available tags are selectable in sorted order', async () => {

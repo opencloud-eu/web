@@ -43,8 +43,13 @@
               display-name-attribute="label"
               filter-name="tags"
             >
-              <template #image>
-                <oc-icon name="price-tag-3" size-class="size-4" class="flex" />
+              <template #image="{ item }">
+                <oc-icon
+                  name="price-tag-3"
+                  size-class="size-4"
+                  class="flex"
+                  :color="getTagColorVars(getTagColorIndex(item.label))?.fill"
+                />
               </template>
               <template #item="{ item, term }">
                 <span class="ms-2"><oc-filter-highlight :text="item.label" :term="term" /></span>
@@ -176,6 +181,7 @@ import {
 import { NoContentMessage } from '@opencloud-eu/web-pkg'
 import { ContextActions, FileSideBar } from '@opencloud-eu/web-pkg'
 import { useGettext } from 'vue3-gettext'
+import { getTagColorIndex, getTagColorVars } from '@opencloud-eu/design-system/helpers'
 import { AppBar, sortTags } from '@opencloud-eu/web-pkg'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from 'vue'
 import ListInfo from '../FilesList/ListInfo.vue'

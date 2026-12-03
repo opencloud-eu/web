@@ -74,11 +74,21 @@ export function getContrastRatio(rgbColorA: Array<number>, rgbColorB: Array<numb
  * @return {string} Returns a hex color
  **/
 export function generateHashedColorForString(name: string): string {
+  return `#${(hashString(name) & 0x00ffffff).toString(16).toUpperCase().padStart(6, '0')}`
+}
+
+/**
+ * Hashes a string into a stable unsigned 32 bit integer
+ * @param {string} value: Can be any string
+ * @return {number} The hash
+ **/
+export function hashString(value: string): number {
   let hash = 0
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash)
+  for (let i = 0; i < value.length; i++) {
+    hash = value.charCodeAt(i) + ((hash << 5) - hash)
   }
-  return `#${(hash & 0x00ffffff).toString(16).toUpperCase().padStart(6, '0')}`
+  // keep the low 32 bits as an unsigned number, so the result is never negative
+  return hash >>> 0
 }
 
 /**

@@ -147,6 +147,7 @@
         draggable="false"
         class="resource-table-tag-wrapper resource-table-tag ms-1 max-w-20"
         :rounded="true"
+        :color-index="getTagColorIndex(tag)"
         size="small"
       >
         <oc-icon name="price-tag-3" size-class="size-4" />
@@ -330,7 +331,7 @@ import { createLocationCommon } from '../../router'
 import get from 'lodash-es/get'
 import { storeToRefs } from 'pinia'
 import { OcButton, OcDrop, OcSpinner, OcTable } from '@opencloud-eu/design-system/components'
-import { FieldType, SortDir } from '@opencloud-eu/design-system/helpers'
+import { FieldType, getTagColorIndex, SortDir } from '@opencloud-eu/design-system/helpers'
 import ResourceStatusIndicators from './ResourceStatusIndicators.vue'
 import { useGettext } from 'vue3-gettext'
 import { UserAvatar } from '../Avatars'
