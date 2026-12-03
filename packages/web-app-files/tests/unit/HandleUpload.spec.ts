@@ -107,6 +107,49 @@ describe('HandleUpload', () => {
       expect(processedFiles[0].meta.name).toEqual(fileToUpload.name)
       expect(processedFiles[0].meta.mtime).toEqual(lastModified / 1000)
     })
+    it('sends the mtime of files with a valid modification time', () => {
+      const { instance, mocks } = getWrapper()
+      mocks.uppy.getPlugin.mockReturnValue(mock<UppyPlugin>())
+      const lastModified = 1_700_000_000_000
+      const fileToUpload = mock<OcUppyFile>({ name: 'name', data: { lastModified } as File })
+
+      const [processedFile] = instance.prepareFiles([fileToUpload], mock<Resource>({ path: '/' }))
+
+      expect(processedFile.meta.mtime).toEqual(lastModified / 1000)
+      expect(processedFile.tus).not.toHaveProperty('allowedMetaFields')
+    })
+    it.each([
+      ['a blob', new Blob()],
+      ['a zero modification time', { lastModified: 0 } as File],
+      ['an invalid modification time', { lastModified: NaN } as File]
+    ])('sends no mtime for %s', (_, data) => {
+      const { instance, mocks } = getWrapper()
+      mocks.uppy.getPlugin.mockReturnValue(mock<UppyPlugin>())
+      const fileToUpload = mock<OcUppyFile>({ name: 'name', data })
+
+      const [processedFile] = instance.prepareFiles([fileToUpload], mock<Resource>({ path: '/' }))
+
+      expect(processedFile.meta).not.toHaveProperty('mtime')
+      expect(processedFile.tus.allowedMetaFields).toEqual(['name'])
+    })
+    it('keeps sending no mtime after vault encryption', async () => {
+      const { instance, mocks } = getWrapper()
+      mocks.uppy.getPlugin.mockReturnValue(mock<UppyPlugin>())
+      const vaultEngine = mock<VaultEngine>()
+      vaultEngine.encryptPath.mockResolvedValue('encrypted')
+      vaultEngine.encryptContent.mockReturnValue(new Blob(['cipher']).stream())
+      const fileToUpload = mock<OcUppyFile>({ name: 'name', type: 'text/plain', data: new Blob() })
+      const [preparedFile] = instance.prepareFiles([fileToUpload], mock<Resource>({ path: '/' }))
+
+      const [encryptedFile] = await (instance as any).applyVaultEncryption(
+        [preparedFile],
+        mock<Resource>({ path: '/' }),
+        vaultEngine
+      )
+
+      expect(encryptedFile.meta).not.toHaveProperty('mtime')
+      expect(encryptedFile.tus.allowedMetaFields).toEqual(['name'])
+    })
     it('sets a separate endpoint per file for public file drop uploads without tus', () => {
       const { instance, mocks } = getWrapper()
       mocks.uppy.getPlugin.mockReturnValue(undefined)

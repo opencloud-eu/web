@@ -20,7 +20,9 @@ import {
   encryptVaultPath,
   getVaultNameMaxBytes,
   getTextByteSize,
-  streamToBlob
+  getUploadMtime,
+  streamToBlob,
+  TUS_ALLOWED_META_FIELDS
 } from '@opencloud-eu/web-pkg'
 import { locationSpacesGeneric, UppyService } from '@opencloud-eu/web-pkg'
 import { isPersonalSpaceResource, isShareSpaceResource } from '@opencloud-eu/web-client'
@@ -31,6 +33,8 @@ import PQueue from 'p-queue'
 
 // same as the uppy upload limit in uppyService
 const FOLDER_CREATION_CONCURRENCY = 5
+
+const TUS_META_FIELDS_WITHOUT_MTIME = TUS_ALLOWED_META_FIELDS.filter((field) => field !== 'mtime')
 
 function isQuotaExceeded(spaceQuota: SpaceResource['spaceQuota'], uploadSize: number) {
   return typeof spaceQuota?.remaining === 'number' && spaceQuota.remaining < uploadSize
@@ -115,6 +119,19 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
     return this.resourcesStore.currentFolder
   }
 
+  /**
+   * Sets the upload endpoint of the given file. Must be called after its meta has been set.
+   */
+  private setUploadEndpoint(file: OcUppyFile, endpoint: string) {
+    file[this.getUploadPluginName()] = {
+      endpoint,
+      // tus sends all allowed meta fields, absent ones as "undefined"
+      ...(file.meta.mtime === undefined && {
+        allowedMetaFields: TUS_META_FIELDS_WITHOUT_MTIME
+      })
+    }
+  }
+
   isCurrentFolder(uploadFolder?: Resource): boolean {
     const currentFolder = this.resourcesStore.currentFolder
     if (!uploadFolder || !currentFolder) {
@@ -145,15 +162,17 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
           endpoint = urlJoin(baseEndpoint, encodeURIComponent(file.name))
         }
 
-        file[this.getUploadPluginName()] = { endpoint }
+        const mtime = getUploadMtime(file.data)
         file.meta = {
           ...file.meta,
           name: file.name,
-          mtime: (file.data as File).lastModified / 1000,
+          // without mtime, the server uses the upload time
+          ...(mtime !== undefined && { mtime }),
           tusEndpoint: endpoint,
           uploadId: crypto.randomUUID(),
           isFolder: file.type === 'directory'
         }
+        this.setUploadEndpoint(file, endpoint)
 
         filesToUpload[file.id] = file
       }
@@ -188,12 +207,13 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
         endpoint = urlJoin(endpoint, encodeURIComponent(file.name))
       }
 
-      file[this.getUploadPluginName()] = { endpoint }
+      const mtime = getUploadMtime(file.data)
       file.meta = {
         ...file.meta,
         // file data
         name: file.name,
-        mtime: (file.data as File).lastModified / 1000,
+        // without mtime, the server uses the upload time
+        ...(mtime !== undefined && { mtime }),
         isFolder: file.type === 'directory',
         // current path & space
         spaceId: unref(this.space).id,
@@ -213,6 +233,8 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
         routeDriveAliasAndItem: queryItemAsString(params?.driveAliasAndItem) || '',
         routeShareId: queryItemAsString(query?.shareId) || ''
       }
+
+      this.setUploadEndpoint(file, endpoint)
 
       if (file.type === 'directory') {
         // folder files need their name appended to the relative folder
@@ -752,12 +774,12 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
       file.data = cipherBlob
       file.size = cipherBlob.size
       file.name = encryptedName
-      file[this.getUploadPluginName()] = { endpoint }
       file.meta = {
         ...file.meta,
         name: encryptedName,
         tusEndpoint: endpoint
       }
+      this.setUploadEndpoint(file, endpoint)
     }
     return filesToUpload
   }
