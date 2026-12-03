@@ -25,6 +25,7 @@ import {
   useFileActionsToggleHideShare,
   useFileActionsLockVault,
   useFileActionsDelete,
+  useFileActionsDeleteLinks,
   useFileActionsRestore,
   useFileActionsDownloadFile,
   useFileActionFallbackToDownload,
@@ -45,6 +46,7 @@ export const useFileActions = (): ActionExtension[] => {
   const { actions: openShortcutActions } = useFileActionsOpenShortcut()
   const { actions: showSharesActions } = useFileActionsShowShares()
   const { actions: permanentLinkActions } = useFileActionsCopyPermanentLink()
+  const { actions: deleteLinksActions } = useFileActionsDeleteLinks()
   const { actions: createSpaceFromResourceActions } = useFileActionsCreateSpaceFromResource()
   const { actions: disableSyncActions } = useFileActionsDisableSync()
   const { actions: enableSyncActions } = useFileActionsEnableSync()
@@ -195,6 +197,15 @@ export const useFileActions = (): ActionExtension[] => {
       type: 'action',
       action: {
         ...unref(permanentLinkActions)[0],
+        category: 'secondary'
+      }
+    },
+    {
+      id: 'com.github.opencloud-eu.web.files.context-action.delete-links',
+      extensionPointIds: [contextActionsExtensionPoint.id, batchActionsExtensionPoint.id],
+      type: 'action',
+      action: {
+        ...unref(deleteLinksActions)[0],
         category: 'secondary'
       }
     },
