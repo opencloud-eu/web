@@ -62,7 +62,8 @@ type ResourcesViewDefaultsResult<T extends Resource, TT, TU extends any[]> = {
   fileListHeaderY: Ref<number>
   refreshFileListHeaderPosition(): void
   loadResourcesTask: Task<TT, TU>
-  loadResources(...args: TU): Promise<void>
+  /** Resolves with the task's result, for the folder service task the error of a failed load. */
+  loadResources(...args: TU): Promise<TT | undefined>
   areResourcesLoading: ReadOnlyRef<boolean>
   storeItems: ReadOnlyRef<T[]>
   sortFields: ReadOnlyRef<SortField[]>
@@ -99,7 +100,7 @@ export const useResourcesViewDefaults = <T extends Resource, TT, TU extends any[
 
   async function loadResources(...args: TU) {
     try {
-      await loadResourcesTask.perform(...args)
+      return await loadResourcesTask.perform(...args)
     } catch (e) {
       // a newer load or leaving the view cancels the running load
       if (e !== 'cancel') {
