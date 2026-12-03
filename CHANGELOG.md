@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@AlexAndBear, @JammingBen, @butonic, @eriktews, @flash7777, @kulmann, @treee111, @v-scharf, @xhzeem
+@AlexAndBear, @JammingBen, @butonic, @dschmidt, @eriktews, @flash7777, @kulmann, @treee111, @v-scharf, @xhzeem
 
 ### 💥 Breaking changes
 
@@ -22,6 +22,7 @@
 
 ### 📈 Enhancement
 
+- feat: reload resources on item-metadata-changed SSE events [[#3973](https://github.com/opencloud-eu/web/pull/3973)]
 - feat: delete links from the "Shared via link" view [[#4664](https://github.com/opencloud-eu/web/pull/4664)]
 - feat: add quick-create buttons above the file list [[#4655](https://github.com/opencloud-eu/web/pull/4655)]
 - feat: show details for public links [[#4654](https://github.com/opencloud-eu/web/pull/4654)]
