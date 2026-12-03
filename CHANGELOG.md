@@ -22,6 +22,8 @@
 
 ### 🐛 Bug Fixes
 
+- fix: show an error instead of an empty trash when loading it fails [[#4696](https://github.com/opencloud-eu/web/pull/4696)]
+- fix: do not crash uploads when the server does not support TUS [[#4697](https://github.com/opencloud-eu/web/pull/4697)]
 - fix: don't add downloadURL to the default dav properties [[#4683](https://github.com/opencloud-eu/web/pull/4683)]
 - fix: disable sidebar toggle on app pages without a sidebar [[#4666](https://github.com/opencloud-eu/web/pull/4666)]
 - fix: prevent clipped descenders in the breadcrumb [[#4665](https://github.com/opencloud-eu/web/pull/4665)]
