@@ -22,6 +22,7 @@
 
 ### 📈 Enhancement
 
+- feat(contacts): respect address book permissions [[#3857](https://github.com/opencloud-eu/web/pull/3857)]
 - feat(contacts): edit contacts [[#3855](https://github.com/opencloud-eu/web/pull/3855)]
 - feat(contacts): support all common fields in the contact form [[#3854](https://github.com/opencloud-eu/web/pull/3854)]
 - feat: add groupware calendar app [[#3838](https://github.com/opencloud-eu/web/pull/3838)]
