@@ -10,7 +10,7 @@ import {
   triggerRef
 } from 'vue'
 import { useEditor } from '@tiptap/vue-3'
-import { Extension } from '@tiptap/core'
+import { Extension, type Editor as CoreEditor } from '@tiptap/core'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { Collaboration } from '@tiptap/extension-collaboration'
 import { yCursorPlugin } from '@tiptap/y-tiptap'
@@ -20,6 +20,7 @@ import type { ShallowRef } from 'vue'
 import type { Editor } from '@tiptap/vue-3'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { UndoManager } from 'yjs'
+import { debounce } from 'lodash-es'
 import type { Resource } from '@opencloud-eu/web-client'
 import type {
   TextEditorOptions,
@@ -140,7 +141,9 @@ export function useTextEditor(options: TextEditorOptions): TextEditorInstance {
   }
 
   // Debounce onUpdate to avoid firing on every keystroke while typing.
-  let debounceTimer: ReturnType<typeof setTimeout> | null = null
+  const debouncedUpdate = debounce((e: CoreEditor) => {
+    options.onUpdate?.(serialize(e.state.doc))
+  }, 250)
 
   const extensions = strategy.extensions({ yjs: Boolean(options.ydoc) })
   if (options.ydoc) {
@@ -262,13 +265,7 @@ export function useTextEditor(options: TextEditorOptions): TextEditorInstance {
       if (!options.onUpdate) {
         return
       }
-      if (debounceTimer) {
-        clearTimeout(debounceTimer)
-      }
-      debounceTimer = setTimeout(() => {
-        debounceTimer = null
-        options.onUpdate!(serialize(e.state.doc))
-      }, 250)
+      debouncedUpdate(e)
     }
   }) as unknown as ShallowRef<Editor | null>
 
@@ -308,13 +305,7 @@ export function useTextEditor(options: TextEditorOptions): TextEditorInstance {
   }
 
   const destroy = (): void => {
-    if (debounceTimer) {
-      clearTimeout(debounceTimer)
-      if (options.onUpdate && editor.value) {
-        options.onUpdate(serialize(editor.value.state.doc))
-      }
-      debounceTimer = null
-    }
+    debouncedUpdate.flush()
     editor.value?.destroy()
     editor.value = null
     state.linkPanel.value = null
