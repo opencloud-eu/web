@@ -20,33 +20,9 @@
 - fix: sanitize inlined SVGs [[#4559](https://github.com/opencloud-eu/web/pull/4559)]
 - chore: check translations for markup after compiling [[#4561](https://github.com/opencloud-eu/web/pull/4561)]
 
-### 📈 Enhancement
-
-- feat: reload resources on item-metadata-changed SSE events [[#3973](https://github.com/opencloud-eu/web/pull/3973)]
-- feat: delete links from the "Shared via link" view [[#4664](https://github.com/opencloud-eu/web/pull/4664)]
-- feat: add quick-create buttons above the file list [[#4655](https://github.com/opencloud-eu/web/pull/4655)]
-- feat: show details for public links [[#4654](https://github.com/opencloud-eu/web/pull/4654)]
-- feat: show the editor sync state as a presence pill [[#4653](https://github.com/opencloud-eu/web/pull/4653)]
-- feat: drag files and folders into the trash [[#4643](https://github.com/opencloud-eu/web/pull/4643)]
-- feat: show a save indicator instead of a toast when saving [[#4644](https://github.com/opencloud-eu/web/pull/4644)]
-- feat: add inline code to the ocnote toolbar [[#4649](https://github.com/opencloud-eu/web/pull/4649)]
-- feat(pdf-viewer): view, annotate and edit PDFs based on PDF.js [[#4614](https://github.com/opencloud-eu/web/pull/4614)]
-- perf: avoid quadratic work when uploading many files [[#4617](https://github.com/opencloud-eu/web/pull/4617)]
-- feat: files infinite scroll [[#4429](https://github.com/opencloud-eu/web/pull/4429)]
-- feat: show critical updates more prominently [[#4623](https://github.com/opencloud-eu/web/pull/4623)]
-- feat: let apps flush their content before saving [[#4219](https://github.com/opencloud-eu/web/pull/4219)]
-- feat: make the support card collapsible instead of dismissable [[#4590](https://github.com/opencloud-eu/web/pull/4590)]
-- feat: allow dismissing the support card in the sidebar [[#4560](https://github.com/opencloud-eu/web/pull/4560)]
-- feat: read critical versions from a semver range in the version check [[#4551](https://github.com/opencloud-eu/web/pull/4551)]
-- feat: add duplicate action for files and folders [[#4534](https://github.com/opencloud-eu/web/pull/4534)]
-- feat(sharing): hide the invite form when user sharing is disabled [[#4548](https://github.com/opencloud-eu/web/pull/4548)]
-- feat: add favorites for project spaces and share roots [[#4547](https://github.com/opencloud-eu/web/pull/4547)]
-- feat: add easy and sign language menu to the top bar [[#4537](https://github.com/opencloud-eu/web/pull/4537)]
-- feat: add right-to-left layout support [[#3540](https://github.com/opencloud-eu/web/pull/3540)]
-- feat(files): add space header extension point [[#2725](https://github.com/opencloud-eu/web/pull/2725)]
-
 ### 🐛 Bug Fixes
 
+- fix: don't add downloadURL to the default dav properties [[#4683](https://github.com/opencloud-eu/web/pull/4683)]
 - fix: disable sidebar toggle on app pages without a sidebar [[#4666](https://github.com/opencloud-eu/web/pull/4666)]
 - fix: prevent clipped descenders in the breadcrumb [[#4665](https://github.com/opencloud-eu/web/pull/4665)]
 - fix: reload the space quota before refusing an upload [[#4637](https://github.com/opencloud-eu/web/pull/4637)]
@@ -84,6 +60,31 @@
 - fix: wrap long text in the preview stage [[#4489](https://github.com/opencloud-eu/web/pull/4489)]
 - fix: disable sidebar toggle on account sub pages [[#4490](https://github.com/opencloud-eu/web/pull/4490)]
 
+### 📈 Enhancement
+
+- feat: reload resources on item-metadata-changed SSE events [[#3973](https://github.com/opencloud-eu/web/pull/3973)]
+- feat: delete links from the "Shared via link" view [[#4664](https://github.com/opencloud-eu/web/pull/4664)]
+- feat: add quick-create buttons above the file list [[#4655](https://github.com/opencloud-eu/web/pull/4655)]
+- feat: show details for public links [[#4654](https://github.com/opencloud-eu/web/pull/4654)]
+- feat: show the editor sync state as a presence pill [[#4653](https://github.com/opencloud-eu/web/pull/4653)]
+- feat: drag files and folders into the trash [[#4643](https://github.com/opencloud-eu/web/pull/4643)]
+- feat: show a save indicator instead of a toast when saving [[#4644](https://github.com/opencloud-eu/web/pull/4644)]
+- feat: add inline code to the ocnote toolbar [[#4649](https://github.com/opencloud-eu/web/pull/4649)]
+- feat(pdf-viewer): view, annotate and edit PDFs based on PDF.js [[#4614](https://github.com/opencloud-eu/web/pull/4614)]
+- perf: avoid quadratic work when uploading many files [[#4617](https://github.com/opencloud-eu/web/pull/4617)]
+- feat: files infinite scroll [[#4429](https://github.com/opencloud-eu/web/pull/4429)]
+- feat: show critical updates more prominently [[#4623](https://github.com/opencloud-eu/web/pull/4623)]
+- feat: let apps flush their content before saving [[#4219](https://github.com/opencloud-eu/web/pull/4219)]
+- feat: make the support card collapsible instead of dismissable [[#4590](https://github.com/opencloud-eu/web/pull/4590)]
+- feat: allow dismissing the support card in the sidebar [[#4560](https://github.com/opencloud-eu/web/pull/4560)]
+- feat: read critical versions from a semver range in the version check [[#4551](https://github.com/opencloud-eu/web/pull/4551)]
+- feat: add duplicate action for files and folders [[#4534](https://github.com/opencloud-eu/web/pull/4534)]
+- feat(sharing): hide the invite form when user sharing is disabled [[#4548](https://github.com/opencloud-eu/web/pull/4548)]
+- feat: add favorites for project spaces and share roots [[#4547](https://github.com/opencloud-eu/web/pull/4547)]
+- feat: add easy and sign language menu to the top bar [[#4537](https://github.com/opencloud-eu/web/pull/4537)]
+- feat: add right-to-left layout support [[#3540](https://github.com/opencloud-eu/web/pull/3540)]
+- feat(files): add space header extension point [[#2725](https://github.com/opencloud-eu/web/pull/2725)]
+
 ### ✅ Tests
 
 - test: add e2e tests for sorting the files list [[#4619](https://github.com/opencloud-eu/web/pull/4619)]
@@ -92,6 +93,8 @@
 
 ### 📦️ Dependencies
 
+- fix(deps): update dependency vue-router to v5.6.1 [[#4687](https://github.com/opencloud-eu/web/pull/4687)]
+- chore(deps): update dependency axios to v1.22.0 [[#4691](https://github.com/opencloud-eu/web/pull/4691)]
 - chore(deps): update dependency dompurify to v3.5.1 [[#4686](https://github.com/opencloud-eu/web/pull/4686)]
 - chore(deps): update dependency @casl/vue to v3.1.1 [[#4677](https://github.com/opencloud-eu/web/pull/4677)]
 - fix(deps): update dependency @casl/ability to v7.1.4 [[#4678](https://github.com/opencloud-eu/web/pull/4678)]
