@@ -7,6 +7,7 @@ import {
   getComposableWrapper
 } from '@opencloud-eu/web-test-helpers'
 import type { Resource, SpaceResource } from '@opencloud-eu/web-client'
+import { DavProperties, DavProperty } from '@opencloud-eu/web-client/webdav'
 import type { DriveItem } from '@opencloud-eu/web-client/graph/generated'
 import { FolderLoaderSpace, type TaskContext } from '../../../../../src/services/folder'
 import {
@@ -149,6 +150,30 @@ describe('FolderLoaderSpace', () => {
     expect(currentFolder.remoteItemId).toBeUndefined()
   })
 
+  describe('dav properties', () => {
+    const publicSpace = {
+      id: 'public-space-id',
+      driveType: 'public',
+      getDriveAliasAndItem: () => 'public/token/k2'
+    } as unknown as SpaceResource
+
+    it('requests the download url for public links', async () => {
+      const { mocks } = await loadFolder({ space: publicSpace, path: '/k2' })
+
+      const [, , { davProperties }] = mocks.$clientService.webdav.listFiles.mock.calls[0]
+      expect(davProperties).toContain(DavProperty.DownloadURL)
+    })
+
+    it('does not add the download url to the default properties', async () => {
+      const defaults = [...DavProperties.Default]
+      await loadFolder({ space: publicSpace, path: '/k2' })
+      await loadFolder({ space: publicSpace, path: '/k2' })
+
+      expect(DavProperties.Default).toEqual(defaults)
+      expect(DavProperties.Default).not.toContain(DavProperty.DownloadURL)
+    })
+  })
+
   describe('path pointing to a file', () => {
     const space = {
       id: 'personal-space-id',
@@ -237,5 +262,5 @@ async function loadFolder({
   // the folder service passes its own abort signal as first argument
   await task.perform(new AbortController().signal, space, path)
 
-  return { resourcesStore, router: mocks.$router }
+  return { resourcesStore, router: mocks.$router, mocks }
 }
