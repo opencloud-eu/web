@@ -42,6 +42,31 @@ describe('useCapabilityStore', () => {
       })
     })
   })
+
+  describe('computed "tusExtension"', () => {
+    it('returns the extensions given by the server', () => {
+      getWrapper({
+        setup: (instance) => {
+          const data = {
+            capabilities: { files: { tus_support: { extension: 'creation,creation-with-upload' } } }
+          } as Capabilities
+          instance.setCapabilities(data)
+
+          expect(instance.tusExtension).toBe('creation,creation-with-upload')
+        }
+      })
+    })
+    it('returns an empty string if the server does not support tus', () => {
+      getWrapper({
+        setup: (instance) => {
+          const data = { capabilities: { files: { tus_support: null } } } as Capabilities
+          instance.setCapabilities(data)
+
+          expect(instance.tusExtension).toBe('')
+        }
+      })
+    })
+  })
 })
 
 function getWrapper({
