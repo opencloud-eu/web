@@ -138,6 +138,7 @@ const isSubmitDisabled = computed(() => {
     !unref(hasChanges) ||
     !unref(currentAccount)?.accountId ||
     !unref(currentAddressBook)?.id ||
+    !unref(addressBooksStore.canWriteCurrentAddressBook) ||
     hasInvalidContactEmail(unref(formState)) ||
     unref(isCreating) ||
     unref(isUpdating)
@@ -207,7 +208,8 @@ const onSubmit = async () => {
     setCurrentContact(savedContact)
     closeEditor()
   } catch (error) {
-    console.error('Failed to save contact:', error)
+    // the error is not logged as it contains the personal data of the contact
+    console.error('Failed to save contact:', error?.message)
     showSaveError(error)
   }
 }
