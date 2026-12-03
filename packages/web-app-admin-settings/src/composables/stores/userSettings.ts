@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, unref } from 'vue'
+import { differenceBy } from 'lodash-es'
 import { User } from '@opencloud-eu/web-client/graph/generated'
 
 export const useUserSettingsStore = defineStore('userSettings', () => {
@@ -20,7 +21,7 @@ export const useUserSettingsStore = defineStore('userSettings', () => {
   }
 
   function removeUsers(values: User[]) {
-    users.value = unref(users).filter((user) => !values.find(({ id }) => id === user.id))
+    users.value = differenceBy(unref(users), values, 'id')
   }
 
   function setSelectedUsers(data: User[]) {

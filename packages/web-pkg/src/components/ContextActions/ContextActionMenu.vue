@@ -46,6 +46,7 @@ import { Action, ActionOptions } from '../../composables'
 import { AppearanceType } from '@opencloud-eu/design-system/helpers'
 import ActionMenuDropItem from './ActionMenuDropItem.vue'
 import { MenuSection, MenuSectionDrop } from './types'
+import { groupBy } from 'lodash-es'
 
 const {
   menuSections,
@@ -69,12 +70,7 @@ function actionToDropItem(action: Action): MenuSectionDrop {
 }
 
 function groupByCategory(actions: Action[]) {
-  const groups = new Map<string, Action[]>()
-  for (const action of actions) {
-    const category = action.category || 'tertiary'
-    groups.set(category, [...(groups.get(category) || []), action])
-  }
-  return [...groups.values()]
+  return Object.values(groupBy(actions, (action) => action.category || 'tertiary'))
 }
 
 function getSectionClasses(index: number) {

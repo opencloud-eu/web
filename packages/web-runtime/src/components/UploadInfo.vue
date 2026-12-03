@@ -152,6 +152,7 @@
 <script setup lang="ts">
 import { ref, watch, unref, computed, useTemplateRef, onBeforeUnmount } from 'vue'
 import { throttle } from 'lodash-es'
+import { useEventListener } from '@vueuse/core'
 import { getSpeed } from '@uppy/utils'
 import { urlJoin } from '@opencloud-eu/web-client'
 import {
@@ -202,12 +203,7 @@ const onBeforeUnload = (e: BeforeUnloadEvent) => {
   }
 }
 
-watch(runningUploads, (val) => {
-  if (val === 0) {
-    return window.removeEventListener('beforeunload', onBeforeUnload)
-  }
-  return window.addEventListener('beforeunload', onBeforeUnload)
-})
+useEventListener(() => (unref(runningUploads) ? window : null), 'beforeunload', onBeforeUnload)
 
 const uploadDetails = computed(() => {
   if (!unref(uploadSpeed) || !unref(runningUploads)) {

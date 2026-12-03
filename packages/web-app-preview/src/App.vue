@@ -157,7 +157,7 @@ import { MediaFile } from './helpers/types'
 import { canOpen } from './helpers/canOpen'
 import { getSortFieldsPreset } from './helpers/sortFields'
 import { useFileTypes, useImageControls, useMediaFileLoader } from './composables'
-import { useSwipe } from '@vueuse/core'
+import { useEventListener, useSwipe } from '@vueuse/core'
 
 const {
   activeFiles,
@@ -538,9 +538,10 @@ watch(
   { immediate: true }
 )
 
+// keep a local history for this component
+useEventListener(window, 'popstate', setActiveFile)
+
 onMounted(() => {
-  // keep a local history for this component
-  window.addEventListener('popstate', setActiveFile)
   emit('register:onDeleteResourceCallback', onDeleteResourceCallback)
   keyBindings.push(
     bindKeyAction({ modifier: Modifier.Ctrl, primary: Key.Backspace }, () =>
@@ -551,7 +552,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('popstate', setActiveFile)
   keyBindings.forEach((keyBindingId) => {
     removeKeyAction(keyBindingId)
   })

@@ -44,7 +44,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, unref } from 'vue'
+import { computed, onMounted, ref, unref } from 'vue'
+import { useIntervalFn } from '@vueuse/core'
 import { useTask } from 'vue-concurrency'
 import { useGettext } from 'vue3-gettext'
 import { Resource } from '@opencloud-eu/web-client'
@@ -64,9 +65,14 @@ const clientService = useClientService()
 const { downloadFile } = useDownloadFile()
 
 const loading = ref(true)
-const checkInterval = ref<ReturnType<typeof setInterval>>()
 const exportFile = ref<Resource>()
 const exportInProgress = ref(false)
+
+const {
+  isActive: isPolling,
+  pause: stopPolling,
+  resume: startPolling
+} = useIntervalFn(() => loadExportTask.perform(), POLLING_INTERVAL, { immediate: false })
 
 const loadExportTask = useTask(function* (signal) {
   try {
@@ -78,20 +84,15 @@ const loadExportTask = useTask(function* (signal) {
 
     if (resource.processing) {
       exportInProgress.value = true
-      if (!unref(checkInterval)) {
-        checkInterval.value = setInterval(() => {
-          loadExportTask.perform()
-        }, POLLING_INTERVAL)
+      if (!unref(isPolling)) {
+        startPolling()
       }
       return
     }
 
     exportFile.value = resource
     exportInProgress.value = false
-    if (unref(checkInterval)) {
-      clearInterval(unref(checkInterval))
-      checkInterval.value = undefined
-    }
+    stopPolling()
   } catch (e) {
     if (e.statusCode !== 404) {
       // resource seems to exist, but something else went wrong
@@ -132,11 +133,5 @@ const exportDate = computed(() => {
 
 onMounted(() => {
   loadExportTask.perform()
-})
-
-onUnmounted(() => {
-  if (unref(checkInterval)) {
-    clearInterval(unref(checkInterval))
-  }
 })
 </script>

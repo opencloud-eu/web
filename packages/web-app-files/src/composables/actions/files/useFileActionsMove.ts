@@ -31,6 +31,7 @@ import {
   useResourcesStore,
   useRouter
 } from '@opencloud-eu/web-pkg'
+import { groupResourcesBySpace } from '../../../helpers/resource'
 
 export const useFileActionsMove = () => {
   const router = useRouter()
@@ -174,25 +175,9 @@ export const useFileActionsMove = () => {
       return
     }
 
-    const resourceSpaceMapping = movableResources.reduce<
-      Record<string, { space: SpaceResource; resources: Resource[] }>
-    >((acc, resource) => {
-      if (resource.storageId in acc) {
-        acc[resource.storageId].resources.push(resource)
-        return acc
-      }
+    const resourceSpaceMapping = groupResourcesBySpace(movableResources, getMatchingSpace)
 
-      const sourceSpace = getMatchingSpace(resource)
-
-      if (!(sourceSpace.id in acc)) {
-        acc[sourceSpace.id] = { space: sourceSpace, resources: [] }
-      }
-
-      acc[sourceSpace.id].resources.push(resource)
-      return acc
-    }, {})
-
-    const promises = Object.values(resourceSpaceMapping).map(({ space: sourceSpace, resources }) =>
+    const promises = resourceSpaceMapping.map(({ space: sourceSpace, resources }) =>
       moveSelectedFiles({ targetSpace, targetFolder, sourceSpace, resources })
     )
     await Promise.all(promises)

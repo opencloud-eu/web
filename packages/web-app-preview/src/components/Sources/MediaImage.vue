@@ -47,6 +47,7 @@ import {
 } from 'vue'
 import type { PanzoomObject, PanzoomOptions } from '@panzoom/panzoom'
 import Panzoom from '@panzoom/panzoom'
+import { useEventListener } from '@vueuse/core'
 import { useEventBus } from '@opencloud-eu/web-pkg'
 
 const { file, currentImageRotation } = defineProps<{
@@ -82,11 +83,13 @@ const onWheelEvent = (e: WheelEvent) => {
   }
 
   if (e.deltaY < 0) {
-    unref(panzoom).zoomIn({ step: 0.1 })
+    unref(panzoom)?.zoomIn({ step: 0.1 })
   } else if (e.deltaY > 0) {
-    unref(panzoom).zoomOut({ step: 0.1 })
+    unref(panzoom)?.zoomOut({ step: 0.1 })
   }
 }
+
+useEventListener(img, 'wheel', onWheelEvent, { passive: false })
 
 const setTransform = ({ scale, x, y }: { scale: number; x: number; y: number }) => {
   // panzoom calls this deferred, possibly after it got destroyed on unmount
@@ -125,7 +128,6 @@ const setTransform = ({ scale, x, y }: { scale: number; x: number; y: number }) 
 }
 
 const destroyPanzoom = () => {
-  unref(img)?.removeEventListener('wheel', onWheelEvent)
   unref(panzoom)?.destroy()
   panzoom.value = undefined
 }
@@ -145,7 +147,6 @@ const initPanzoom = async () => {
     maxScale: 10,
     setTransform: (_, { scale, x, y }) => setTransform({ scale, x, y })
   } as PanzoomOptions)
-  unref(img).addEventListener('wheel', onWheelEvent, { passive: false })
 }
 
 function isZoomed() {

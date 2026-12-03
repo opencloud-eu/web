@@ -122,11 +122,13 @@ import {
   onMounted,
   onUpdated,
   ref,
+  shallowRef,
   unref,
   useTemplateRef,
   watch
 } from 'vue'
 import type { ComponentPublicInstance, Ref } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { useGettext } from 'vue3-gettext'
 import type { TextEditorInstance } from '../types'
 import type { EditorAction, EditorActionGroup } from '../composables'
@@ -245,7 +247,7 @@ const overflowGroups = computed<EditorActionGroup[]>(() => {
     .filter((group) => group.actions.length)
 })
 
-let resizeObserver: ResizeObserver | undefined
+const observedNodes = shallowRef<HTMLElement[]>([])
 let measureFrame: number | undefined
 let observedItemIds = ''
 
@@ -282,7 +284,7 @@ function scheduleMeasure() {
 
 function observeItems() {
   const el = unref(itemsRowRef)
-  if (!resizeObserver || !el) {
+  if (!el) {
     return
   }
 
@@ -293,10 +295,10 @@ function observeItems() {
   }
 
   observedItemIds = itemIds
-  resizeObserver.disconnect()
-  resizeObserver.observe(el)
-  nodes.forEach((node) => resizeObserver.observe(node))
+  observedNodes.value = [el, ...nodes]
 }
+
+useResizeObserver(observedNodes, () => scheduleMeasure())
 
 const dropRefs = ref<Record<string, ComponentPublicInstance<typeof OcDrop>>>({})
 const searchAndReplaceActionId = 'menu-search-and-replace'
@@ -343,7 +345,6 @@ function handleSearchShortcut(event: KeyboardEvent) {
 onMounted(async () => {
   await nextTick()
 
-  resizeObserver = new ResizeObserver(() => scheduleMeasure())
   observeItems()
   measure()
 
@@ -426,7 +427,6 @@ onBeforeUnmount(() => {
   if (measureFrame !== undefined) {
     cancelAnimationFrame(measureFrame)
   }
-  resizeObserver?.disconnect()
   keyActionIds.forEach((id) => removeKeyAction(id))
 })
 </script>

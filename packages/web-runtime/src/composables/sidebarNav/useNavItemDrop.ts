@@ -8,6 +8,7 @@ import {
   toValue,
   unref
 } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { hideElementTooltip, showElementTooltip } from '@opencloud-eu/design-system/helpers'
 import { AppNavigationItemDrop } from '@opencloud-eu/web-pkg'
 
@@ -44,19 +45,14 @@ export function useNavItemDrop({
     dropHint.value = ''
   }
 
-  // a drag can end without leaving the item (e.g. cancelled via Escape), dragend fires at the drag
-  // source and bubbles up to the document. a new drag can also start without leaving the item.
-  function listenForDragEnd() {
-    document.addEventListener('dragend', resetDropState)
-    document.addEventListener('dragstart', resetDropState)
-  }
-
   function resetDropState() {
-    document.removeEventListener('dragend', resetDropState)
-    document.removeEventListener('dragstart', resetDropState)
     isDropTargetActive.value = false
     hideDropHint()
   }
+
+  // a drag can end without leaving the item (e.g. cancelled via Escape), dragend fires at the drag
+  // source and bubbles up to the document. a new drag can also start without leaving the item.
+  useEventListener(document, ['dragend', 'dragstart'], resetDropState)
 
   function onDragOver(event: DragEvent) {
     const dropHook = toValue(drop)
@@ -65,7 +61,6 @@ export function useNavItemDrop({
       isDropTargetActive.value = false
       const message = dropHook.notAllowedMessage?.(event)
       if (message) {
-        listenForDragEnd()
         showDropHint(message)
       }
       return
@@ -73,7 +68,6 @@ export function useNavItemDrop({
     hideDropHint()
     // allows the drop, otherwise the browser shows the "not allowed" cursor
     event.preventDefault()
-    listenForDragEnd()
     isDropTargetActive.value = true
   }
 

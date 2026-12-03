@@ -28,6 +28,7 @@ import { computed, ref, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { storeToRefs } from 'pinia'
 import { useFileActionsUndoDelete } from './files/useFileActionsUndoDelete'
+import { groupResourcesBySpace } from '../../helpers/resource'
 
 interface UndoKeyAction {
   id: string
@@ -243,23 +244,7 @@ export const useFileActionsDeleteResources = () => {
     resourcesStore.addResourcesIntoDeleteQueue(unref(resourcesToDelete).map(({ id }) => id))
     unref(resourcesToDelete).forEach(({ id }) => resourcesStore.removeSelection(id))
 
-    const resourceSpaceMapping = unref(resources).reduce<
-      Record<string, { space: SpaceResource; resources: Resource[] }>
-    >((acc, resource) => {
-      if (resource.storageId in acc) {
-        acc[resource.storageId].resources.push(resource)
-        return acc
-      }
-
-      const matchingSpace = getMatchingSpace(resource)
-
-      if (!(matchingSpace.id in acc)) {
-        acc[matchingSpace.id] = { space: matchingSpace, resources: [] }
-      }
-
-      acc[matchingSpace.id].resources.push(resource)
-      return acc
-    }, {})
+    const resourceSpaceMapping = groupResourcesBySpace(unref(resources), getMatchingSpace)
 
     const originalCurrentFolderId = unref(currentFolder)?.id
 
@@ -357,7 +342,7 @@ export const useFileActionsDeleteResources = () => {
       )
     }
 
-    return Object.values(resourceSpaceMapping).map(
+    return resourceSpaceMapping.map(
       ({ space: spaceForDeletion, resources: resourcesForDeletion }) =>
         startGroup(spaceForDeletion, resourcesForDeletion)
     )

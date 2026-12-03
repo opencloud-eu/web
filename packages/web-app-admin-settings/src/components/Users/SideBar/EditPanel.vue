@@ -128,7 +128,7 @@ import {
   isValidEmail
 } from '@opencloud-eu/web-pkg'
 import GroupSelect from '../GroupSelect.vue'
-import { cloneDeep, isEmpty, isEqual, omit } from 'lodash-es'
+import { cloneDeep, differenceBy, isEmpty, isEqual, omit } from 'lodash-es'
 import { AppRole, AppRoleAssignment, Group, User } from '@opencloud-eu/web-client/graph/generated'
 import { useClientService } from '@opencloud-eu/web-pkg'
 import { storeToRefs } from 'pinia'
@@ -183,8 +183,8 @@ const groupOptions = computed(() => {
   if (!selectedGroups) {
     return []
   }
-  return groups.filter(
-    (g) => !selectedGroups.some((s) => s.id === g.id) && !g.groupTypes?.includes('ReadOnly')
+  return differenceBy(groups, selectedGroups, 'id').filter(
+    (g) => !g.groupTypes?.includes('ReadOnly')
   )
 })
 const isLoginInputDisabled = computed(() => userStore.user.id === (user as User).id)
@@ -202,12 +202,8 @@ function onUpdateUserAppRoleAssignments(user: User, editUser: User) {
 }
 function onUpdateUserGroupAssignments(user: User, editUser: User) {
   const client = clientService.graphAuthenticated
-  const groupsToAdd = editUser.memberOf.filter(
-    (editUserGroup) => !user.memberOf.some((g) => g.id === editUserGroup.id)
-  )
-  const groupsToDelete = user.memberOf.filter(
-    (editUserGroup) => !editUser.memberOf.some((g) => g.id === editUserGroup.id)
-  )
+  const groupsToAdd = differenceBy(editUser.memberOf, user.memberOf, 'id')
+  const groupsToDelete = differenceBy(user.memberOf, editUser.memberOf, 'id')
   const requests = []
 
   for (const groupToAdd of groupsToAdd) {

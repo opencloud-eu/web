@@ -1,4 +1,5 @@
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, unref } from 'vue'
+import { useWindowSize } from '@vueuse/core'
 
 /**
  * Determines if the topbar (including table headers) should be sticky or not.
@@ -6,20 +7,8 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
  * it takes up too much space and overflows content.
  */
 export const useIsTopBarSticky = () => {
-  const isSticky = ref(true)
-
-  const setIsSticky = () => {
-    isSticky.value = window.innerHeight > 500
-  }
-
-  onMounted(() => {
-    setIsSticky()
-    window.addEventListener('resize', setIsSticky)
-  })
-
-  onBeforeUnmount(() => {
-    window.removeEventListener('resize', setIsSticky)
-  })
+  const { height } = useWindowSize()
+  const isSticky = computed(() => unref(height) > 500)
 
   return { isSticky }
 }

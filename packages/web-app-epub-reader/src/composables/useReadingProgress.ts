@@ -1,5 +1,6 @@
 import { Book, Location, Rendition } from 'epubjs'
 import { Ref, ref, unref, watch } from 'vue'
+import { clamp } from 'lodash-es'
 
 /** Characters per generated location. Lower is more precise and slower to generate. */
 const CHARS_PER_LOCATION = 3000
@@ -66,7 +67,7 @@ export function useReadingProgress({ book, rendition, location }: ReadingProgres
       readingProgressPercent.value = null
       return
     }
-    readingProgressPercent.value = clamp(percentage * 100)
+    readingProgressPercent.value = clamp(percentage * 100, 0, 100)
   }
 
   async function seek(percent: number) {
@@ -75,7 +76,7 @@ export function useReadingProgress({ book, rendition, location }: ReadingProgres
       return
     }
 
-    const cfi = currentBook.locations.cfiFromPercentage(clamp(percent) / 100)
+    const cfi = currentBook.locations.cfiFromPercentage(clamp(percent, 0, 100) / 100)
     if (!cfi) {
       return
     }
@@ -105,8 +106,4 @@ export function useReadingProgress({ book, rendition, location }: ReadingProgres
   }
 
   return { hasGlobalLocations, isGeneratingLocations, readingProgressPercent, seek }
-}
-
-function clamp(percent: number) {
-  return Math.min(100, Math.max(0, percent))
 }

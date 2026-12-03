@@ -42,6 +42,7 @@
 <script setup lang="ts">
 import { ref, unref, watch } from 'vue'
 import { Group } from '@opencloud-eu/web-client/graph/generated'
+import { sortBy } from 'lodash-es'
 
 type Option = Group & { readonly?: boolean }
 
@@ -68,12 +69,13 @@ function onUpdate(group: Option[]) {
 watch(
   () => selectedGroups,
   () => {
-    selectedOptions.value = selectedGroups
-      .map((g) => ({
+    selectedOptions.value = sortBy(
+      selectedGroups.map((g) => ({
         ...g,
         readonly: g.groupTypes?.includes('ReadOnly')
-      }))
-      .sort((a: any, b: any) => b.readonly - a.readonly)
+      })),
+      (option) => !option.readonly
+    )
   },
   { immediate: true }
 )

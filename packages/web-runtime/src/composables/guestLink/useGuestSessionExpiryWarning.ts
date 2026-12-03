@@ -1,5 +1,6 @@
 import { markRaw, onScopeDispose, ref, shallowRef, unref, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useEventListener } from '@vueuse/core'
 import { DateTime } from 'luxon'
 import {
   Action,
@@ -334,7 +335,7 @@ export function useGuestSessionExpiryWarning() {
     }
   }
 
-  window.addEventListener('storage', onStorage)
+  useEventListener(window, 'storage', onStorage)
 
   watch(
     [
@@ -357,7 +358,6 @@ export function useGuestSessionExpiryWarning() {
   )
 
   onScopeDispose(() => {
-    window.removeEventListener('storage', onStorage)
     dismissWarning()
   })
 }

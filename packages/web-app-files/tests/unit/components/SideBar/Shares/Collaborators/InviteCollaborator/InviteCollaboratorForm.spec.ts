@@ -100,6 +100,30 @@ describe('InviteCollaboratorForm', () => {
       const btn = wrapper.findComponent<typeof OcButton>('#new-collaborators-form-create-button')
       expect(btn.props('disabled')).toBeFalsy()
     })
+    describe('spinner', () => {
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+      it('shows only after saving took 700 ms and hides when saving ends', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        const { wrapper } = getWrapper()
+        const btn = wrapper.findComponent<typeof OcButton>('#new-collaborators-form-create-button')
+
+        ;(wrapper.vm as any).saving = true
+        await wrapper.vm.$nextTick()
+        expect(btn.props('showSpinner')).toBe(false)
+
+        await vi.advanceTimersByTimeAsync(699)
+        expect(btn.props('showSpinner')).toBe(false)
+
+        await vi.advanceTimersByTimeAsync(1)
+        expect(btn.props('showSpinner')).toBe(true)
+
+        ;(wrapper.vm as any).saving = false
+        await wrapper.vm.$nextTick()
+        expect(btn.props('showSpinner')).toBe(false)
+      })
+    })
   })
   describe('fetching recipients', () => {
     it('queries users and groups', async () => {

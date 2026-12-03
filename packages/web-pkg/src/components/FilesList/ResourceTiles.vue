@@ -1,5 +1,5 @@
 <template>
-  <div id="tiles-view" class="px-4 pt-2">
+  <div id="tiles-view" ref="tilesView" class="px-4 pt-2">
     <div class="flex items-center mb-2 pb-2 oc-tiles-controls">
       <oc-checkbox
         v-if="isSelectable && !isFilePicker"
@@ -150,15 +150,8 @@
 </template>
 
 <script setup lang="ts">
-import {
-  ComponentPublicInstance,
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  unref,
-  watch
-} from 'vue'
+import { ComponentPublicInstance, computed, ref, unref, useTemplateRef, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import { useGettext } from 'vue3-gettext'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { ContextMenuQuickAction } from '../ContextActions'
@@ -171,7 +164,6 @@ import {
   useResourcesStore,
   useViewSizeMax,
   useEmbedMode,
-  useSideBar,
   FileActionOptions,
   useResourceEtagChange,
   useResourceViewHelpers
@@ -252,8 +244,6 @@ const viewSizeMax = useViewSizeMax()
 const viewSizeCurrent = computed(() => {
   return Math.min(unref(viewSizeMax), viewSize)
 })
-const sidebarStore = useSideBar()
-const { isSideBarOpen } = storeToRefs(sidebarStore)
 const {
   disabledResources,
   fileContainerClicked,
@@ -317,14 +307,8 @@ const resourceIconSize = computed(() => {
   return sizeMap[size] ?? 'size-22'
 })
 
-const viewWidth = ref(0)
-const updateViewWidth = () => {
-  const element = document.getElementById('tiles-view')
-  const style = getComputedStyle(element)
-  const paddingLeft = parseInt(style.getPropertyValue('padding-left'), 10) | 0
-  const paddingRight = parseInt(style.getPropertyValue('padding-right'), 10) | 0
-  viewWidth.value = element.clientWidth - paddingLeft - paddingRight
-}
+const tilesView = useTemplateRef('tilesView')
+const { width: viewWidth } = useElementSize(tilesView)
 const gapSizePixels = computed(() => {
   return parseFloat(getComputedStyle(document.documentElement).fontSize)
 })
@@ -373,18 +357,6 @@ watch(
 )
 watch(maxTilesAll, (all) => {
   viewSizeMax.value = Math.max(all.length, 1)
-})
-watch(isSideBarOpen, () => {
-  updateViewWidth()
-})
-
-onMounted(() => {
-  window.addEventListener('resize', updateViewWidth)
-  updateViewWidth()
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', updateViewWidth)
 })
 </script>
 <style scoped>
