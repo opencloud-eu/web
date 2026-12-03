@@ -90,6 +90,7 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update dependency dompurify to v3.5.1 [[#4686](https://github.com/opencloud-eu/web/pull/4686)]
 - chore(deps): update dependency @casl/vue to v3.1.1 [[#4677](https://github.com/opencloud-eu/web/pull/4677)]
 - fix(deps): update dependency @casl/ability to v7.1.4 [[#4678](https://github.com/opencloud-eu/web/pull/4678)]
 - chore(deps): update devdependencies (non-major) to v1.65.2 [[#4679](https://github.com/opencloud-eu/web/pull/4679)]
