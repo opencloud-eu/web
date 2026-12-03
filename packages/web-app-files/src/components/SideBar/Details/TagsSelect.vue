@@ -39,6 +39,7 @@
             class="vs__deselect-lock"
             name="lock"
             size-class="size-4"
+            :accessible-label="$gettext('Read-only tag')"
           />
           <oc-button
             v-else-if="!readonly"

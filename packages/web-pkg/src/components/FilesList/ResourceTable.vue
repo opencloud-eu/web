@@ -153,15 +153,45 @@
         <oc-icon name="price-tag-3" size-class="size-4" />
         <span class="truncate">{{ tag }}</span>
       </oc-tag>
-      <oc-tag
-        v-if="item.tags.length > 2"
-        type="button"
-        size="small"
-        class="resource-table-tag-more align-text-bottom cursor-pointer"
-        @click="sidebarStore.openSideBar()"
-      >
-        + {{ item.tags.length - 2 }}
-      </oc-tag>
+      <template v-if="item.tags.length > visibleTagCount">
+        <oc-tag
+          :id="`resource-table-tags-more-${resourceDomSelector(item)}`"
+          type="button"
+          size="small"
+          class="resource-table-tag-more align-text-bottom cursor-pointer"
+          :aria-label="getMoreTagsLabel(item)"
+          @click.stop
+        >
+          + {{ item.tags.length - visibleTagCount }}
+        </oc-tag>
+        <oc-drop
+          :toggle="`#resource-table-tags-more-${resourceDomSelector(item)}`"
+          :title="$gettext('Tags')"
+          :is-menu="false"
+          close-on-click
+          mode="click"
+          padding-size="small"
+          class="resource-table-tags-more-drop w-auto max-w-xs"
+          @click.stop
+        >
+          <div class="flex flex-col items-start gap-1">
+            <oc-tag
+              v-for="tag in getHiddenTags(item)"
+              :key="tag"
+              :type="userContextReady ? 'router-link' : 'span'"
+              v-bind="getTagComponentAttrs(tag)"
+              draggable="false"
+              class="resource-table-tags-more-tag max-w-full"
+              :rounded="true"
+              :color-index="getTagColorIndex(tag)"
+              size="small"
+            >
+              <oc-icon name="price-tag-3" size-class="size-4" />
+              <span class="truncate">{{ tag }}</span>
+            </oc-tag>
+          </div>
+        </oc-drop>
+      </template>
     </template>
     <template #manager="{ item }">
       <slot name="manager" :resource="item" />
@@ -492,8 +522,27 @@ const contextMenuDrops = ref<Record<string, ComponentPublicInstance<typeof OcDro
 
 const getTagToolTip = (tag: string) => $gettext(`Search for tag %{tag}`, { tag })
 
+const visibleTagCount = 2
+
 function getDisplayedTags(resource: Resource) {
-  return sortTags(resource.tags, currentLanguage).slice(0, 2)
+  return sortTags(resource.tags, currentLanguage).slice(0, visibleTagCount)
+}
+
+function getHiddenTags(resource: Resource) {
+  return sortTags(resource.tags, currentLanguage).slice(visibleTagCount)
+}
+
+function getMoreTagsLabel(resource: Resource) {
+  const count = resource.tags.length - visibleTagCount
+  // starts with the visible text, so voice control users can say what they see
+  return $ngettext(
+    '+ %{count}, show %{count} more tag',
+    '+ %{count}, show %{count} more tags',
+    count,
+    {
+      count: count.toString()
+    }
+  )
 }
 
 const fields = computed(() => {

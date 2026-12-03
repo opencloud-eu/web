@@ -5,6 +5,7 @@ import { Resource } from '@opencloud-eu/web-client'
 import { ClientService, useMessages, useResourcesStore } from '@opencloud-eu/web-pkg'
 import { OcSelect } from '@opencloud-eu/design-system/components'
 import { flushPromises } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { getTagColorIndex } from '@opencloud-eu/design-system/helpers'
 
 describe('Tag Select', () => {
@@ -281,6 +282,17 @@ describe('Tag Select', () => {
       expect(wrapper.findAll('.vs__deselect').length).toBe(deselectable ? 2 : 0)
     }
   )
+
+  it('labels the lock of read-only tags', async () => {
+    const { wrapper } = createWrapper(mock<Resource>({ tags: ['a'] }))
+    await flushPromises()
+    ;(wrapper.vm as any).selectedTags = [{ label: 'a', readonly: true }]
+    await nextTick()
+    const lock = wrapper
+      .findAllComponents({ name: 'OcIcon' })
+      .find((icon) => icon.props('name') === 'lock')
+    expect(lock.props('accessibleLabel')).toBe('Read-only tag')
+  })
 
   it('does not accept tags consisting of blanks only', () => {
     const { wrapper } = createWrapper(mock<Resource>({ tags: [] }))
