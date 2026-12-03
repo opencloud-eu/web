@@ -93,6 +93,7 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update dependency @vitejs/plugin-vue to v6.1.1 [[#4676](https://github.com/opencloud-eu/web/pull/4676)]
 - fix(deps): update dependency vue-router to v5.6.1 [[#4687](https://github.com/opencloud-eu/web/pull/4687)]
 - chore(deps): update dependency axios to v1.22.0 [[#4691](https://github.com/opencloud-eu/web/pull/4691)]
 - chore(deps): update dependency dompurify to v3.5.1 [[#4686](https://github.com/opencloud-eu/web/pull/4686)]
