@@ -171,7 +171,7 @@ const hasThumbnail = computed(() => isThumbnailDisplayed && !!unref(thumbnail))
 
 const tooltipLabelIcon = computed(() => {
   if (resource.locked) {
-    return $gettext('This item is locked')
+    return $gettext('This file is currently in use')
   }
   return null
 })
