@@ -97,7 +97,7 @@ Feature: Upload
       | new-lorem-big.txt | new lorem big file |
     When "Alice" tries to upload the following resource
       | resource      | error              |
-      | lorem-big.txt | Insufficient quota |
+      | lorem-big.txt | Not enough space   |
     Then following resource should not be displayed in the files list for user "Alice"
       | resource      |
       | lorem-big.txt |
