@@ -586,6 +586,43 @@ describe('HandleUpload', () => {
           expect(await instance.checkQuotaExceeded(files)).toBe(quotaExceeded)
         }
       )
+      it.each([
+        { total: 1000, withTotal: true },
+        { total: 0, withTotal: false }
+      ])(
+        'shows the sizes when the quota is exceeded (total: $total)',
+        async ({ total, withTotal }) => {
+          const space = mock<SpaceResource>({
+            driveType: 'project',
+            id: '1',
+            name: 'Marketing',
+            spaceQuota: { remaining: 90, total },
+            isOwner: () => true
+          })
+          const { instance, mocks } = getWrapper({ spaces: [space] })
+          mocks.opts.clientService.graphAuthenticated.drives.getDrive.mockResolvedValue(space)
+
+          await instance.checkQuotaExceeded([
+            mock<OcUppyFile>({
+              name: 'name',
+              meta: { spaceId: '1', routeName: locationSpacesGeneric.name as string },
+              data: { size: 100 } as Blob
+            })
+          ])
+
+          expect(mocks.opts.messageStore.showErrorMessage).toHaveBeenCalledTimes(1)
+          const [message, params] = vi
+            .mocked(mocks.opts.language.$gettext)
+            .mock.calls.find(([, params]) => (params as Record<string, string>)?.uploadSize)
+          expect(message.includes('%{total}')).toBe(withTotal)
+          expect(params).toEqual({
+            spaceName: 'Marketing',
+            uploadSize: '100 B',
+            remaining: '90 B',
+            total: total ? '1 kB' : '0 B'
+          })
+        }
+      )
       it('blocks a folder upload whose files exceed the quota', async () => {
         const space = mock<SpaceResource>({
           driveType: 'project',
@@ -726,7 +763,7 @@ describe('HandleUpload', () => {
           expect(showErrorMessageSpy).toHaveBeenCalledTimes(1)
           expect(mocks.opts.language.$gettext).toHaveBeenCalledWith(
             expect.any(String),
-            expect.objectContaining({ missingSpace: '300 B' })
+            expect.objectContaining({ uploadSize: '500 B', remaining: '200 B' })
           )
         })
         it('falls back to the cached quota if loading the fresh quota fails', async () => {

@@ -21,6 +21,7 @@ import {
   getVaultNameMaxBytes,
   getTextByteSize,
   getUploadMtime,
+  getSpaceDisplayName,
   streamToBlob,
   TUS_ALLOWED_META_FIELDS
 } from '@opencloud-eu/web-pkg'
@@ -325,24 +326,25 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
 
     const { $gettext } = this.language
     stillExceededRecords.forEach(({ space, spaceQuota, uploadSize }) => {
-      let spaceName = space.name
-
-      if (space.driveType === 'personal') {
-        spaceName = $gettext('Personal')
+      const params = {
+        spaceName: getSpaceDisplayName(space, $gettext),
+        uploadSize: formatFileSize(uploadSize, this.language.current),
+        remaining: formatFileSize(Math.max(spaceQuota.remaining, 0), this.language.current),
+        total: formatFileSize(spaceQuota.total, this.language.current)
       }
 
       this.messageStore.showErrorMessage({
-        title: $gettext('Insufficient quota'),
-        desc: $gettext(
-          'Insufficient quota on »%{spaceName}«. You need additional %{missingSpace} to upload these files',
-          {
-            spaceName,
-            missingSpace: formatFileSize(
-              (spaceQuota.remaining - uploadSize) * -1,
-              this.language.current
+        title: $gettext('Not enough space'),
+        // a total of 0 means no quota limit, the remaining space is the free disk space then
+        desc: spaceQuota.total
+          ? $gettext(
+              'The upload needs %{uploadSize}, but only %{remaining} of %{total} are left in »%{spaceName}«. Free up space or upload fewer files.',
+              params
             )
-          }
-        )
+          : $gettext(
+              'The upload needs %{uploadSize}, but only %{remaining} are left in »%{spaceName}«. Free up space or upload fewer files.',
+              params
+            )
       })
     })
 
