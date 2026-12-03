@@ -146,15 +146,22 @@ const highlightNewConnections = async () => {
   }
 }
 
+let isUnmounted = false
+
 onMounted(async () => {
   await findAcceptedUsers()
   loadingConnections.value = false
+  // the view may have been left while the connections were loading
+  if (isUnmounted) {
+    return
+  }
   highlightNewConnectionsInterval.value = setInterval(() => {
     highlightNewConnections()
   }, 10 * 1000)
 })
 
 onUnmounted(() => {
+  isUnmounted = true
   clearInterval(unref(highlightNewConnectionsInterval))
 })
 </script>
