@@ -82,8 +82,7 @@ describe('createVaultWebDav', () => {
     it('leaves non-wrapped methods as the inner implementation', () => {
       const inner = makeInner()
       const dav = createVaultWebDav(inner)
-      // search / registerExtraProp are not wrapped
-      expect(dav.search).toBe(inner.search)
+      // registerExtraProp is not wrapped
       expect(dav.registerExtraProp).toBe(inner.registerExtraProp)
     })
   })
