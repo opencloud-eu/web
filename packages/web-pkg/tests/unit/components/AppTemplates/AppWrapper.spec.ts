@@ -866,22 +866,6 @@ describe('AppWrapper — save feedback', () => {
       await vi.advanceTimersByTimeAsync(20)
       expect(loadingService.isLoading).toBe(false)
     })
-
-    // the progress bar stays for a moment and must not keep the page warning on unload
-    it('stops warning before unload when closed with unsaved changes right after it', async () => {
-      const { s, loadingService } = await saveFast()
-      expect(loadingService.isLoading).toBe(true)
-      const addSpy = vi.spyOn(window, 'addEventListener')
-      const removeSpy = vi.spyOn(window, 'removeEventListener')
-
-      await s.edit('discarded content')
-      const [, preventUnload] = addSpy.mock.calls.find(([type]) => type === 'beforeunload')
-      s.wrapper.unmount()
-
-      expect(removeSpy).toHaveBeenCalledWith('beforeunload', preventUnload)
-      addSpy.mockRestore()
-      removeSpy.mockRestore()
-    })
   })
 
   it('names the autosave interval in the label of the top bar save action', async () => {

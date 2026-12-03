@@ -56,7 +56,8 @@
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, ref, unref, watchEffect } from 'vue'
+import { computed, ref, unref } from 'vue'
+import { watchDebounced } from '@vueuse/core'
 import SidebarNavItem from './SidebarNavItem.vue'
 import SupportCard from './SupportCard.vue'
 import {
@@ -111,23 +112,12 @@ function getButtonId(extensionId: string): string {
   return `app-floating-action-button-${extensionId.replace(/\./g, '-')}`
 }
 
-let timeoutId: ReturnType<typeof setTimeout> | null = null
-
-// use a timeout to avoid flickering of the floating action button in case the isFloatingActionButtonDisabled state changes rapidly
-watchEffect(() => {
-  const disabled = unref(floatingActionButton)?.isDisabled?.() ?? false
-  if (timeoutId) {
-    clearTimeout(timeoutId)
-  }
-  timeoutId = setTimeout(() => {
+// debounce to avoid flickering of the floating action button in case the isFloatingActionButtonDisabled state changes rapidly
+watchDebounced(
+  () => unref(floatingActionButton)?.isDisabled?.() || false,
+  (disabled) => {
     isFloatingActionButtonDisabled.value = disabled
-    timeoutId = null
-  }, 50)
-})
-
-onBeforeUnmount(() => {
-  if (timeoutId) {
-    clearTimeout(timeoutId)
-  }
-})
+  },
+  { debounce: 50, immediate: true }
+)
 </script>

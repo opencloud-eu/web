@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, unref } from 'vue'
+import { differenceBy } from 'lodash-es'
 import { Group } from '@opencloud-eu/web-client/graph/generated'
 
 export const useGroupSettingsStore = defineStore('groupSettings', () => {
@@ -20,7 +21,7 @@ export const useGroupSettingsStore = defineStore('groupSettings', () => {
   }
 
   function removeGroups(values: Group[]) {
-    groups.value = unref(groups).filter((group) => !values.find(({ id }) => id === group.id))
+    groups.value = differenceBy(unref(groups), values, 'id')
   }
 
   function setSelectedGroups(data: Group[]) {

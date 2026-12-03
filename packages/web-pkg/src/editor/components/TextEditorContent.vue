@@ -57,6 +57,7 @@ import { EditorContent } from '@tiptap/vue-3'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { useGettext } from 'vue3-gettext'
+import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import TextEditorTableBubbleMenu from './TextEditorTableBubbleMenu.vue'
 import TextEditorLinkBubbleMenu from './TextEditorLinkBubbleMenu.vue'
@@ -162,7 +163,7 @@ onMounted(() => {
     return
   }
 
-  document.addEventListener('scroll', onAnyScroll, true)
+  useEventListener(document, 'scroll', onAnyScroll, { capture: true })
 
   const styleElement = document.createElement('link')
   styleElement.rel = 'stylesheet'
@@ -173,7 +174,6 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  document.removeEventListener('scroll', onAnyScroll, true)
   hljsThemeStyleElement.value?.remove()
   hljsThemeStyleElement.value = null
 })

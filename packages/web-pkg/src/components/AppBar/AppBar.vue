@@ -93,7 +93,8 @@
 
 <script setup lang="ts">
 import last from 'lodash-es/last'
-import { computed, onBeforeUnmount, onMounted, ref, unref, useSlots, useTemplateRef } from 'vue'
+import { computed, ref, unref, useSlots, useTemplateRef } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import {
   isProjectSpaceResource,
   isPublicSpaceResource,
@@ -253,13 +254,5 @@ const onResize = () => {
     : window.innerWidth <= 1200
 }
 
-const resizeObserver = new ResizeObserver(onResize)
-
-onMounted(() => {
-  resizeObserver.observe(unref(filesAppBar))
-})
-
-onBeforeUnmount(() => {
-  resizeObserver.unobserve(unref(filesAppBar))
-})
+useResizeObserver(filesAppBar, onResize)
 </script>

@@ -27,9 +27,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, unref, watch } from 'vue'
+import { computed, unref, watch } from 'vue'
 import isEqual from 'lodash-es/isEqual'
 import { useGettext } from 'vue3-gettext'
+import { useTimeoutFn } from '@vueuse/core'
 
 const SAVED_MESSAGE_TIMEOUT = 3000
 
@@ -53,7 +54,11 @@ const emit = defineEmits<{
 
 const { $gettext } = useGettext()
 
-let savedTimeout: ReturnType<typeof setTimeout>
+const { start: startSavedTimeout, stop: stopSavedTimeout } = useTimeoutFn(
+  () => emit('update:saved', false),
+  SAVED_MESSAGE_TIMEOUT,
+  { immediate: false }
+)
 
 const unsavedChanges = computed(() => !isEqual(originalObject, compareObject))
 const showSaved = computed(() => saved && !unref(unsavedChanges))
@@ -64,15 +69,11 @@ const unsavedChangesText = computed(() =>
 watch(
   () => saved,
   (isSaved) => {
-    clearTimeout(savedTimeout)
     if (!isSaved) {
+      stopSavedTimeout()
       return
     }
-    savedTimeout = setTimeout(() => emit('update:saved', false), SAVED_MESSAGE_TIMEOUT)
+    startSavedTimeout()
   }
 )
-
-onBeforeUnmount(() => {
-  clearTimeout(savedTimeout)
-})
 </script>

@@ -3,7 +3,8 @@
 </template>
 
 <script setup lang="ts">
-import { HTMLAttributes, onBeforeUnmount, ref, watch } from 'vue'
+import { HTMLAttributes, ref, watch } from 'vue'
+import { useTimeoutFn } from '@vueuse/core'
 
 export interface Props {
   /**
@@ -25,17 +26,21 @@ const { announcement = '', level = 'polite' } = defineProps<Props>()
 const ANNOUNCEMENT_DELAY = 100
 
 const text = ref(announcement)
-let announcementTimeout: ReturnType<typeof setTimeout>
+const { start, stop } = useTimeoutFn(
+  (message: string) => {
+    text.value = message
+  },
+  ANNOUNCEMENT_DELAY,
+  { immediate: false }
+)
 
 function announce(message: string) {
-  clearTimeout(announcementTimeout)
+  stop()
   text.value = ''
   if (!message) {
     return
   }
-  announcementTimeout = setTimeout(() => {
-    text.value = message
-  }, ANNOUNCEMENT_DELAY)
+  start(message)
 }
 
 watch(
@@ -44,10 +49,6 @@ watch(
     announce(value)
   }
 )
-
-onBeforeUnmount(() => {
-  clearTimeout(announcementTimeout)
-})
 
 defineExpose({ announce })
 </script>

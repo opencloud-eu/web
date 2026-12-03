@@ -6,7 +6,7 @@ import {
   ShareTypes,
   type SpaceResource
 } from '@opencloud-eu/web-client'
-import { escapeRegExp } from 'lodash-es'
+import { escapeRegExp, uniqBy } from 'lodash-es'
 import type { MentionItem } from '../../editor/types'
 import { useClientService } from '../clientService'
 import { useSharesStore, useUserStore } from '../piniaStores'
@@ -114,15 +114,19 @@ export function useMentionUsers({
 
     const normalizedQuery = query.toLowerCase()
 
-    return mentionCandidates(loadedCollaborators, { includeSharers: unref(includeSharers) })
-      .filter((candidate) => {
-        if (candidate.id === userStore.user?.id) {
-          return false
-        }
-        return mentionLabel(candidate).toLowerCase().includes(normalizedQuery)
-      })
-      .filter((candidate, index, all) => index === all.findIndex(({ id }) => id === candidate.id))
-      .map((candidate) => ({ id: candidate.id, label: mentionLabel(candidate) }))
+    const candidates = mentionCandidates(loadedCollaborators, {
+      includeSharers: unref(includeSharers)
+    }).filter((candidate) => {
+      if (candidate.id === userStore.user?.id) {
+        return false
+      }
+      return mentionLabel(candidate).toLowerCase().includes(normalizedQuery)
+    })
+
+    return uniqBy(candidates, 'id').map((candidate) => ({
+      id: candidate.id,
+      label: mentionLabel(candidate)
+    }))
   }
 
   function selectMentionUser(item: MentionItem): void {

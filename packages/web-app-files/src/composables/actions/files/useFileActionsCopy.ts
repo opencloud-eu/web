@@ -24,6 +24,7 @@ import {
   usePasteWorker,
   useResourcesStore
 } from '@opencloud-eu/web-pkg'
+import { groupResourcesBySpace } from '../../../helpers/resource'
 
 export const useFileActionsCopy = () => {
   const clientService = useClientService()
@@ -123,27 +124,11 @@ export const useFileActionsCopy = () => {
       ? targetFolder
       : getMatchingSpace(targetFolder)
 
-    const resourceSpaceMapping = sourceResources.reduce<
-      Record<string, { space: SpaceResource; resources: Resource[] }>
-    >((acc, resource) => {
-      if (resource.storageId in acc) {
-        acc[resource.storageId].resources.push(resource)
-        return acc
-      }
-
-      const sourceSpace = getMatchingSpace(resource)
-
-      if (!(sourceSpace.id in acc)) {
-        acc[sourceSpace.id] = { space: sourceSpace, resources: [] }
-      }
-
-      acc[sourceSpace.id].resources.push(resource)
-      return acc
-    }, {})
+    const resourceSpaceMapping = groupResourcesBySpace(sourceResources, getMatchingSpace)
 
     resetSelection()
 
-    const promises = Object.values(resourceSpaceMapping).map(({ space: sourceSpace, resources }) =>
+    const promises = resourceSpaceMapping.map(({ space: sourceSpace, resources }) =>
       copySelectedFiles({ targetSpace, targetFolder, sourceSpace, resources })
     )
     await Promise.all(promises)

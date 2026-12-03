@@ -112,16 +112,8 @@
 </template>
 
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  unref,
-  useTemplateRef,
-  watch
-} from 'vue'
+import { computed, onBeforeUnmount, ref, unref, useTemplateRef, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { buildSpaceImageResource, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
   ContextActions,
@@ -195,20 +187,7 @@ const onMarkdownResize = () => {
     unref(markdownContainerRef).classList.add(markdownContainerCollapsedClass)
   }
 }
-const markdownResizeObserver = new ResizeObserver(onMarkdownResize)
-const observeMarkdownContainerResize = () => {
-  if (!markdownResizeObserver || !unref(markdownContainerRef)) {
-    return
-  }
-  markdownResizeObserver.unobserve(unref(markdownContainerRef))
-  markdownResizeObserver.observe(unref(markdownContainerRef))
-}
-const unobserveMarkdownContainerResize = () => {
-  if (!markdownResizeObserver || !unref(markdownContainerRef)) {
-    return
-  }
-  markdownResizeObserver.unobserve(unref(markdownContainerRef))
-}
+useResizeObserver(markdownContainerRef, onMarkdownResize)
 
 const memberCount = ref<number>()
 watch(
@@ -230,9 +209,7 @@ watch(
   { immediate: true }
 )
 
-onMounted(observeMarkdownContainerResize)
 onBeforeUnmount(() => {
-  unobserveMarkdownContainerResize()
   spacesStore.purgeReadmesLoading()
 })
 
@@ -252,15 +229,9 @@ const loadReadmeContent = async () => {
 
     await editorPromise
 
-    unobserveMarkdownContainerResize()
     markdownContent.value = fileContentsResponse.body
     markdownResource.value = fileInfoResponse
     spacesStore.removeFromReadmesLoading(space.id)
-
-    await nextTick()
-    if (unref(markdownContent)) {
-      observeMarkdownContainerResize()
-    }
   } catch (e) {
     if ([425, 429].includes(e.statusCode)) {
       const retryAfter = e.response?.headers?.['retry-after'] || 5

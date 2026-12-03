@@ -2,7 +2,8 @@ import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-
 import ResourceTiles from '../../../../src/components/FilesList/ResourceTiles.vue'
 import { filesSortFields } from '../../../../src/helpers/ui/sortFields'
 import { Resource, SpaceResource, extractDomSelector } from '@opencloud-eu/web-client'
-import { computed, nextTick } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import { createGettext } from 'vue3-gettext'
 import {
   useCanBeOpenedWithSecureView,
@@ -13,6 +14,10 @@ import { resourceDragDataType, useResourcesStore } from '../../../../src'
 import { flushPromises } from '@vue/test-utils'
 
 vi.mock('../../../../src/helpers/contextMenuDropdown')
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  useElementSize: vi.fn()
+}))
 vi.mock('../../../../src/composables/viewMode', async (importOriginal) => {
   const original = await importOriginal<any>()
   return {
@@ -91,16 +96,8 @@ const resources: Resource[] = [
 ]
 
 describe('ResourceTiles component', () => {
-  const originalGetElementById = document.getElementById
   beforeEach(() => {
-    const mockElement = document.createElement('div')
-    Object.defineProperty(mockElement, 'clientWidth', { value: 800, configurable: true })
-    document.getElementById = vi.fn((id) => {
-      if (id === 'tiles-view') {
-        return mockElement
-      }
-      return originalGetElementById.call(document, id)
-    })
+    vi.mocked(useElementSize).mockReturnValue({ width: ref(800), height: ref(0), stop: vi.fn() })
   })
   it('renders an array of spaces correctly', async () => {
     const { wrapper } = getWrapper({ props: { resources: spacesResources } })
@@ -443,9 +440,7 @@ describe('ResourceTiles component', () => {
 
     it('fits one tile into a view narrower than half a tile', async () => {
       document.documentElement.style.setProperty('font-size', '16px')
-      const narrowView = document.createElement('div')
-      Object.defineProperty(narrowView, 'clientWidth', { value: 40, configurable: true })
-      vi.mocked(document.getElementById).mockReturnValue(narrowView)
+      vi.mocked(useElementSize).mockReturnValue({ width: ref(40), height: ref(0), stop: vi.fn() })
 
       getWrapper({ props: { resources } })
       await nextTick()

@@ -27,7 +27,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, unref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, ref, unref, useTemplateRef, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { preloadTextEditor, TextEditorViewer, useClientService } from '@opencloud-eu/web-pkg'
 import { useTask } from 'vue-concurrency'
@@ -72,7 +73,7 @@ const onMarkdownResize = () => {
     unref(markdownContainerRef).classList.add('collapsed')
   }
 }
-const markdownResizeObserver = new ResizeObserver(onMarkdownResize)
+useResizeObserver(markdownContainerRef, onMarkdownResize)
 
 const loadReadmeContentTask = useTask(function* (signal) {
   try {
@@ -90,25 +91,11 @@ const loadReadmeContentTask = useTask(function* (signal) {
   }
 }).restartable()
 
-watch(
-  markdownContainerRef,
-  (container) => {
-    if (container) {
-      markdownResizeObserver.observe(container)
-    }
-  },
-  { flush: 'post' }
-)
-
 watch([() => readmeFile.id, () => readmeFile.etag, () => readmeFile.mdate], () => {
   loadReadmeContentTask.perform()
 })
 
 onMounted(() => {
   loadReadmeContentTask.perform()
-})
-
-onBeforeUnmount(() => {
-  markdownResizeObserver.disconnect()
 })
 </script>

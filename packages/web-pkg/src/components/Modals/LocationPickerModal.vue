@@ -14,7 +14,8 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, unref } from 'vue'
+import { ref, unref } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import {
   embedModeLocationPickMessageData,
   Modal,
@@ -108,15 +109,7 @@ const onCancel = (event: MessageEvent) => {
   removeModal(modal.id)
 }
 
-onMounted(() => {
-  window.addEventListener('message', onLocationPick)
-  window.addEventListener('message', onCancel)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('message', onLocationPick)
-  window.removeEventListener('message', onCancel)
-})
+useEventListener(window, 'message', [onLocationPick, onCancel])
 
 const iframeSrc = iframeUrl.href
 </script>
