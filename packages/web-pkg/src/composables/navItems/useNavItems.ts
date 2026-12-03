@@ -12,6 +12,8 @@ import { useActiveApp } from '../router'
 import { AppNavigationItem } from '../../apps'
 
 export interface NavItem extends Omit<AppNavigationItem, 'name'> {
+  /** the id of the extension that brings the item, unique */
+  id: string
   name: string
   active: boolean
 }
@@ -30,7 +32,7 @@ export const getExtensionNavItems = ({
       id: `app.${appId}.navItems`,
       extensionType: 'sidebarNav'
     })
-    .map(({ navItem }) => navItem)
+    .map(({ id, navItem }) => ({ ...navItem, id }))
     .filter((n) => (n.authContext || 'user') === authContext)
     .filter((n) => !Object.hasOwn(n, 'isVisible') || n.isVisible())
 

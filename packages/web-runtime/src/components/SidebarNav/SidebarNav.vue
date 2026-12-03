@@ -2,61 +2,69 @@
   <aside
     id="web-nav-sidebar"
     :aria-label="$gettext('Sidebar')"
-    class="bg-role-surface-container z-40 flex flex-col rounded-s-xl overflow-x-hidden overflow-y-auto transition-all duration-350 ease-[cubic-bezier(0.34,0.11,0,1.12)] max-w-[230px] min-w-[230px]"
+    class="bg-role-surface-container z-40 flex flex-col rounded-s-xl overflow-hidden max-w-[230px] min-w-[230px]"
+    :style="draggedWidth"
   >
-    <div class="flex flex-col grow">
-      <nav class="oc-sidebar-nav mt-3 px-1" :aria-label="$gettext('Sidebar navigation menu')">
-        <div v-if="floatingActionButton && !isTablet" class="pb-3 px-2">
-          <oc-button
-            :id="getButtonId(floatingActionButton.id)"
-            v-oc-tooltip="floatingActionButton.tooltip?.()"
-            :disabled="isFloatingActionButtonDisabled"
-            appearance="filled"
-            color-role="primary"
-            class="oc-app-floating-action-button w-full"
-            @click="floatingActionButton.handler?.()"
-          >
-            <oc-icon :icon="floatingActionButton.icon" />
-            <span v-text="floatingActionButton.label()" />
-          </oc-button>
-          <template
-            v-if="floatingActionButton.dropComponent && floatingActionButton.mode() === 'drop'"
-          >
-            <component
-              :is="floatingActionButton.dropComponent"
-              :toggle="`#${getButtonId(floatingActionButton.id)}`"
-            />
-          </template>
-        </div>
-        <oc-list class="relative">
-          <sidebar-nav-item
-            v-for="(link, index) in navItems"
-            :key="index"
-            :target="link.route"
-            :active="link.active"
-            :icon="link.icon"
-            :fill-type="link.active ? 'fill' : 'line'"
-            :name="link.name"
-            :handler="link.handler"
-            :drop="link.drop"
-          />
-        </oc-list>
-      </nav>
-      <custom-component-target :extension-point="dynamicExtensionPointMain" />
+    <div v-if="floatingActionButton && !isTablet" class="oc-sidebar-nav-fab shrink-0 px-3 pt-3">
+      <oc-button
+        :id="getButtonId(floatingActionButton.id)"
+        v-oc-tooltip="floatingActionButton.tooltip?.()"
+        :disabled="isFloatingActionButtonDisabled"
+        appearance="filled"
+        color-role="primary"
+        class="oc-app-floating-action-button w-full"
+        @click="floatingActionButton.handler?.()"
+      >
+        <oc-icon :icon="floatingActionButton.icon" />
+        <span v-text="floatingActionButton.label()" />
+      </oc-button>
+      <template v-if="floatingActionButton.dropComponent && floatingActionButton.mode() === 'drop'">
+        <component
+          :is="floatingActionButton.dropComponent"
+          :toggle="`#${getButtonId(floatingActionButton.id)}`"
+        />
+      </template>
     </div>
-    <div class="flex flex-col gap-2">
-      <custom-component-target :extension-point="dynamicExtensionPointBottom" />
-      <support-card v-if="!options.disableSponsorLink && !isEmbedModeEnabled" class="mx-3 mt-4" />
-      <version-check v-if="!isEmbedModeEnabled" class="mx-3 text-xs">
-        <span v-text="backendVersion" />
-      </version-check>
+    <div
+      ref="scrollArea"
+      class="oc-sidebar-nav-scroll-area flex flex-col grow min-h-0 overflow-x-hidden overflow-y-auto"
+      v-on="dragAutoScrollListeners"
+    >
+      <div class="flex flex-col grow">
+        <nav class="oc-sidebar-nav mt-3 px-1" :aria-label="$gettext('Sidebar navigation menu')">
+          <oc-list class="relative">
+            <sidebar-nav-item
+              v-for="link in navItems"
+              :key="link.id"
+              :nav-item-id="link.id"
+              :target="link.route"
+              :active="link.active"
+              :icon="link.icon"
+              :fill-type="link.active ? 'fill' : 'line'"
+              :name="link.name"
+              :handler="link.handler"
+              :drop="link.drop"
+              :expandable-content="isTablet ? undefined : link.expandableContent"
+              :expand-on-drag-over="isTablet ? undefined : link.expandOnDragOver"
+            />
+          </oc-list>
+        </nav>
+        <custom-component-target :extension-point="dynamicExtensionPointMain" />
+      </div>
+      <div class="flex flex-col gap-2">
+        <custom-component-target :extension-point="dynamicExtensionPointBottom" />
+        <support-card v-if="!options.disableSponsorLink && !isEmbedModeEnabled" class="mx-3 mt-4" />
+        <version-check v-if="!isEmbedModeEnabled" class="mx-3 text-xs">
+          <span v-text="backendVersion" />
+        </version-check>
+      </div>
     </div>
   </aside>
 </template>
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, ref, unref, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, ref, unref, useTemplateRef, watchEffect } from 'vue'
 import SidebarNavItem from './SidebarNavItem.vue'
 import SupportCard from './SupportCard.vue'
 import {
@@ -73,7 +81,9 @@ import {
   useConfigStore,
   useEmbedMode
 } from '@opencloud-eu/web-pkg'
+import { useSidebarNavStore } from '../../composables/sidebarNav'
 import { useIsMobile } from '@opencloud-eu/design-system/composables'
+import { useDragAutoScroll } from '../../composables/dragAutoScroll'
 
 const { navItems } = defineProps<{ navItems: NavItem[] }>()
 
@@ -97,6 +107,20 @@ const dynamicExtensionPointBottom = computed<ExtensionPoint<CustomComponentExten
   id: `app.${unref(activeApp)}.sidebar-nav.bottom`,
   extensionType: 'customComponent'
 }))
+
+// the user can drag the edge of the nav to make it wider, see SidebarNavResizeHandle. the mobile
+// nav renders this component as well and keeps its own width.
+const sidebarNavStore = useSidebarNavStore()
+const draggedWidth = computed(() => {
+  if (unref(isTablet)) {
+    return undefined
+  }
+  return { minWidth: `${sidebarNavStore.width}px`, maxWidth: `${sidebarNavStore.width}px` }
+})
+
+// long content, e.g. expanded folder trees, scrolls while a drag rests near the top or bottom edge
+const scrollArea = useTemplateRef<HTMLElement>('scrollArea')
+const { dragAutoScrollListeners } = useDragAutoScroll({ element: scrollArea })
 
 const isFloatingActionButtonDisabled = ref(true)
 

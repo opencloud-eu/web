@@ -118,6 +118,8 @@ import {
   getLocaleFromLanguage,
   getSharedDriveItem,
   renameResource,
+  type ResourcesChangedEvent,
+  resourcesChangedEventTopic,
   setCurrentUserShareSpacePermissions
 } from '../../helpers'
 import toNumber from 'lodash-es/toNumber'
@@ -208,7 +210,7 @@ const contentResourceId = ref<string>()
  * it remounts on a file switch but stays mounted on a save, which only replaces `resource`.
  */
 const loadedResourceId = ref<string>()
-let deleteResourceEventToken = ''
+let resourcesChangedEventToken = ''
 /**
  * The open file was moved to the trash, so it can't be saved anymore: the PUT would fail or even
  * recreate it. Reset on file change: apps like the preview stay mounted and move on to the next
@@ -967,10 +969,7 @@ const topBarSaveAction = computed<FileAction>(() => {
 
 let autosaveIntervalId: ReturnType<typeof setInterval> = null
 onMounted(() => {
-  deleteResourceEventToken = eventBus.subscribe(
-    'runtime.resource.deleted',
-    onDeleteResourceCallback
-  )
+  resourcesChangedEventToken = eventBus.subscribe(resourcesChangedEventTopic, onResourcesChanged)
 
   if (resourcesStore.ancestorMetaData?.['/'] && unref(space)) {
     const clearAncestorData = resourcesStore.ancestorMetaData['/'].spaceId !== unref(space).id
@@ -994,7 +993,7 @@ onMounted(() => {
   )
 })
 onBeforeUnmount(() => {
-  eventBus.unsubscribe('runtime.resource.deleted', deleteResourceEventToken)
+  eventBus.unsubscribe(resourcesChangedEventTopic, resourcesChangedEventToken)
   unregisterAppBarExtension()
 
   window.removeEventListener('beforeunload', preventUnload)
@@ -1082,8 +1081,11 @@ async function deleteFileActionInterceptor(
   originalAction(args)
 }
 
-const onDeleteResourceCallback = (deletedResources: Resource[]) => {
-  const currentResourceDeleted = deletedResources.find(
+function onResourcesChanged(event: ResourcesChangedEvent) {
+  if (event.kind !== 'deleted') {
+    return
+  }
+  const currentResourceDeleted = event.resources.find(
     (deletedResource) => deletedResource.id === unref(resource).id
   )
 

@@ -4,30 +4,31 @@ import {
   useGetMatchingSpace,
   useRouteQuery,
   useItemsPerPage,
-  useClientService,
   useRouter,
   createFileRouteOptions,
   isSameResource,
   cloneStateObject,
   useMessages,
   useModals,
-  useSpacesStore,
   useConfigStore,
   useExtensionRegistry,
   useVaultStore,
   useResourcesStore,
   encryptResourcePathsForServer,
   useDeleteWorker,
-  useEventBus,
   Key,
   Modifier,
-  useKeyboardActions
+  useKeyboardActions,
+  publishResourcesChanged,
+  eventBus
 } from '@opencloud-eu/web-pkg'
 import { Resource, SpaceResource, dirname } from '@opencloud-eu/web-client'
+import { isFolderAbove } from '../../helpers/path'
 import { computed, ref, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { storeToRefs } from 'pinia'
 import { useFileActionsUndoDelete } from './files/useFileActionsUndoDelete'
+import { useSpaceQuotaReload } from '../spaces/useSpaceQuotaReload'
 
 interface UndoKeyAction {
   id: string
@@ -52,11 +53,9 @@ export const useFileActionsDeleteResources = () => {
   const router = useRouter()
   const language = useGettext()
   const { getMatchingSpace } = useGetMatchingSpace()
+  const { reloadSpaceQuota } = useSpaceQuotaReload()
   const { $gettext, $ngettext } = language
-  const clientService = useClientService()
   const { dispatchModal } = useModals()
-  const spacesStore = useSpacesStore()
-  const eventBus = useEventBus()
   const { bindKeyAction, removeKeyAction } = useKeyboardActions()
   const { startWorker } = useDeleteWorker({
     concurrentRequests: configStore.options.concurrentRequests.resourceBatchActions
@@ -290,7 +289,6 @@ export const useFileActionsDeleteResources = () => {
               deletedServerFiles: successful,
               deletionId
             })
-            eventBus.publish('runtime.resource.deleted', deletedResources)
 
             // A deleted (sub)tree may be, or contain, a vault root whose
             // passphrase is now cached for a path that no longer exists.
@@ -327,31 +325,36 @@ export const useFileActionsDeleteResources = () => {
             }
           }
 
-          // Load quota
+          if (deletedResources.length) {
+            publishResourcesChanged({
+              kind: 'deleted',
+              space: spaceForDeletion,
+              resources: deletedResources
+            })
+            /** @deprecated for extensions that still listen to it, use resourcesChangedEventTopic */
+            eventBus.publish('runtime.resource.deleted', deletedResources)
+          }
+
+          // the open folder is gone, by itself or with a folder above it (e.g. one dragged out of a
+          // folder tree)
+          const goneFolder = deletedResources.find((resource) => {
+            const openFolder = unref(currentFolder)
+            return isSameResource(resource, openFolder) || isFolderAbove(resource, openFolder)
+          })
+          if (goneFolder) {
+            router.push(
+              createFileRouteOptions(spaceForDeletion, {
+                path: dirname(goneFolder.path),
+                fileId: goneFolder.parentFolderId
+              })
+            )
+          }
+
           if (
             isLocationSpacesActive(router, 'files-spaces-generic') &&
             !['public', 'share'].includes(spaceForDeletion?.driveType)
           ) {
-            const graphClient = clientService.graphAuthenticated
-            const updatedSpace = await graphClient.drives.getDrive(unref(resources)[0].storageId)
-            spacesStore.updateSpaceField({
-              id: updatedSpace.id,
-              field: 'spaceQuota',
-              value: updatedSpace.spaceQuota
-            })
-          }
-
-          if (
-            unref(resourcesToDelete).length &&
-            isSameResource(unref(resourcesToDelete)[0], unref(currentFolder))
-          ) {
-            // current folder is being deleted
-            return router.push(
-              createFileRouteOptions(spaceForDeletion, {
-                path: dirname(unref(resourcesToDelete)[0].path),
-                fileId: unref(resourcesToDelete)[0].parentFolderId
-              })
-            )
+            await reloadSpaceQuota(unref(resources)[0].storageId)
           }
         }
       )

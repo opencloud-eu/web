@@ -1,0 +1,356 @@
+import { mock } from 'vitest-mock-extended'
+import { HttpError, Resource, SpaceResource } from '@opencloud-eu/web-client'
+import {
+  defaultComponentMocks,
+  getComposableWrapper,
+  RouteLocation,
+  useGetMatchingSpaceMock
+} from '@opencloud-eu/web-test-helpers'
+import {
+  eventBus,
+  ResourceTransfer,
+  TransferType,
+  useGetMatchingSpace,
+  useMessages,
+  usePasteWorker,
+  useResourcesStore
+} from '@opencloud-eu/web-pkg'
+import { useResourcesMove } from '../../../../src/composables/resourcesMove'
+
+vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  usePasteWorker: vi.fn(),
+  useGetMatchingSpace: vi.fn(),
+  ResourceTransfer: vi.fn()
+}))
+
+const spaceA = mock<SpaceResource>({
+  id: 'space-a',
+  getDriveAliasAndItem: ({ path }: Resource) => `personal/a${path}`
+})
+const spaceB = mock<SpaceResource>({ id: 'space-b' })
+const targetFolder = { id: 'target', path: '/target' } as Resource
+
+function resource(id: string, storageId: string, path: string) {
+  return { id, storageId, path } as Resource
+}
+
+describe('useResourcesMove', () => {
+  it('reports moves that failed in the worker after telling about them', async () => {
+    const { moveResources, showResultMessage, startWorker } = getWrapper()
+    const onFailed = vi.fn(() => expect(showResultMessage).toHaveBeenCalled())
+    const a1 = resource('a1', 'space-a', '/source/a1')
+
+    await moveResources({ resources: [a1], targetSpace: spaceA, targetFolder, onFailed })
+    const [, callback] = vi.mocked(startWorker).mock.calls[0]
+    const failed = [{ resourceName: 'a1', error: new HttpError('conflict', undefined, 409) }]
+    await callback({ successful: [], failed })
+
+    expect(onFailed).toHaveBeenCalledExactlyOnceWith(failed, { started: true })
+  })
+  it('tells about a move that failed before it started, e.g. into a deleted folder', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const error = new HttpError('not found', undefined, 404)
+    const { moveResources, showResultMessage, startWorker } = getWrapper({ transferError: error })
+    const onFailed = vi.fn(() => expect(showResultMessage).toHaveBeenCalled())
+    const a1 = { ...resource('a1', 'space-a', '/source/a1'), name: 'a1' } as Resource
+
+    await moveResources({ resources: [a1], targetSpace: spaceA, targetFolder, onFailed })
+
+    const failed = [{ resourceName: 'a1', error }]
+    expect(showResultMessage).toHaveBeenCalledWith(failed, [], TransferType.MOVE)
+    expect(onFailed).toHaveBeenCalledExactlyOnceWith(failed, { started: false })
+    expect(startWorker).not.toHaveBeenCalled()
+  })
+  it('moves the resources of each space in their own transfer', async () => {
+    const { moveResources, transfers } = getWrapper()
+    const a1 = resource('a1', 'space-a', '/source/a1')
+    const a2 = resource('a2', 'space-a', '/source/a2')
+    const b1 = resource('b1', 'space-b', '/source/b1')
+
+    await moveResources({ resources: [a1, b1, a2], targetSpace: spaceA, targetFolder })
+
+    expect(transfers).toEqual([
+      { sourceSpace: spaceA, resources: [a1, a2], targetSpace: spaceA, targetFolder },
+      { sourceSpace: spaceB, resources: [b1], targetSpace: spaceA, targetFolder }
+    ])
+  })
+  it('skips resources that already are in the target folder', async () => {
+    const { moveResources, transfers } = getWrapper()
+    const inTarget = resource('a1', 'space-a', '/target/a1')
+    const elsewhere = resource('a2', 'space-a', '/source/a2')
+
+    await moveResources({ resources: [inTarget, elsewhere], targetSpace: spaceA, targetFolder })
+
+    expect(transfers).toEqual([
+      { sourceSpace: spaceA, resources: [elsewhere], targetSpace: spaceA, targetFolder }
+    ])
+  })
+  it('moves resources of another space even if their path matches the target folder', async () => {
+    const { moveResources, transfers } = getWrapper()
+    const otherSpace = resource('b1', 'space-b', '/target/b1')
+
+    await moveResources({ resources: [otherSpace], targetSpace: spaceA, targetFolder })
+
+    expect(transfers).toHaveLength(1)
+  })
+  it('shows a message and moves nothing if all resources already are in the target folder', async () => {
+    const { moveResources, transfers, startWorker } = getWrapper()
+    const { showMessage } = useMessages()
+
+    await moveResources({
+      resources: [resource('a1', 'space-a', '/target/a1')],
+      targetSpace: spaceA,
+      targetFolder
+    })
+
+    expect(transfers).toEqual([])
+    expect(startWorker).not.toHaveBeenCalled()
+    expect(showMessage).toHaveBeenCalledWith({
+      title: 'You cannot move resources into the same folder.'
+    })
+  })
+  it('reports the moved resources', async () => {
+    const { moveResources, startWorker } = getWrapper()
+    const onMoved = vi.fn()
+    const moved = resource('a1', 'space-a', '/source/a1')
+
+    await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder, onMoved })
+    await startWorker.mock.calls[0][1]({ successful: [moved], failed: [] })
+
+    expect(onMoved).toHaveBeenCalledWith([moved])
+  })
+  it('reports nothing for a failed move', async () => {
+    const { moveResources, startWorker } = getWrapper()
+    const onMoved = vi.fn()
+    const failed = resource('a1', 'space-a', '/source/a1')
+
+    await moveResources({ resources: [failed], targetSpace: spaceA, targetFolder, onMoved })
+    await startWorker.mock.calls[0][1]({
+      successful: [],
+      failed: [{ resourceName: 'a1', error: new Error('forbidden') }]
+    })
+
+    expect(onMoved).not.toHaveBeenCalled()
+  })
+  describe('folders dragged in a folder tree', () => {
+    it('follows the open folder when a folder above it got moved', async () => {
+      const currentFolder = {
+        ...resource('sub', 'space-a', '/source/a1/sub'),
+        fileId: 'sub'
+      } as Resource
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({
+        successful: [{ ...moved, path: '/target/a1' }],
+        failed: []
+      })
+
+      expect(mocks.$router.push).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          params: expect.objectContaining({ driveAliasAndItem: 'personal/a/target/a1/sub' }),
+          query: expect.objectContaining({ fileId: 'sub' })
+        })
+      )
+    })
+    it('stays in the open folder when another folder got moved', async () => {
+      const currentFolder = resource('a10', 'space-a', '/source/a10')
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({
+        successful: [{ ...moved, path: '/target/a1' }],
+        failed: []
+      })
+
+      expect(mocks.$router.push).not.toHaveBeenCalled()
+    })
+    it.each([
+      { title: 'the open folder', currentFolder: targetFolder, target: targetFolder },
+      {
+        title: 'the root of the space the open folder is the root of',
+        currentFolder: resource('root-folder', 'space-a', '/'),
+        target: { ...spaceA, path: '' } as Resource
+      }
+    ])('lists a folder that got moved into $title', async ({ currentFolder, target }) => {
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+      const fetched = { ...moved, path: '/target/a1' } as Resource
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(fetched)
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder: target })
+      await startWorker.mock.calls[0][1]({ successful: [fetched], failed: [] })
+
+      expect(useResourcesStore().upsertResource).toHaveBeenCalledExactlyOnceWith(fetched)
+    })
+    it('replaces the row of a folder that got replaced by one moved into the open folder', async () => {
+      const replaced = resource('old', 'space-a', '/target/a1')
+      const { moveResources, startWorker, mocks } = getWrapper({
+        currentFolder: targetFolder,
+        resources: [replaced, resource('other', 'space-a', '/target/other')]
+      })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+      const fetched = { ...moved, path: '/target/a1' } as Resource
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(fetched)
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [fetched], failed: [] })
+
+      const { removeResources, upsertResource } = useResourcesStore()
+      expect(removeResources).toHaveBeenCalledWith([replaced])
+      expect(upsertResource).toHaveBeenCalledExactlyOnceWith(fetched)
+    })
+    it.each([
+      // the folder view only loads by itself when the path changes
+      { title: 'the open folder', openPath: '/target/a1', reloads: true },
+      { title: 'a folder above the open folder', openPath: '/target/a1/sub/deeper', reloads: false }
+    ])('opens the folder that replaced $title', async ({ openPath, reloads }) => {
+      const publish = vi.spyOn(eventBus, 'publish')
+      const currentFolder = { ...resource('old', 'space-a', openPath), fileId: 'old' } as Resource
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder, overwrite: true })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({
+        successful: [{ ...moved, path: '/target/a1', fileId: 'a1-file' } as Resource],
+        failed: []
+      })
+
+      expect(mocks.$router.push).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          params: expect.objectContaining({ driveAliasAndItem: 'personal/a/target/a1' }),
+          query: expect.objectContaining({ fileId: 'a1-file' })
+        })
+      )
+      const listReloads = publish.mock.calls.filter(([topic]) => topic === 'app.files.list.load')
+      expect(listReloads).toHaveLength(reloads ? 1 : 0)
+    })
+    it('stays in the open folder when a folder next to it got replaced', async () => {
+      const currentFolder = resource('other', 'space-a', '/target/a10')
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder, overwrite: true })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({
+        successful: [{ ...moved, path: '/target/a1' } as Resource],
+        failed: []
+      })
+
+      expect(mocks.$router.push).not.toHaveBeenCalled()
+    })
+    it('does not list a folder that got moved elsewhere', async () => {
+      const currentFolder = resource('other', 'space-a', '/other')
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [moved], failed: [] })
+
+      expect(mocks.$clientService.webdav.getFileInfo).not.toHaveBeenCalled()
+      expect(useResourcesStore().upsertResource).not.toHaveBeenCalled()
+    })
+    it('leaves a view without an open folder alone, e.g. a shared folder in "Shared with others"', async () => {
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+      const { moveResources, startWorker } = getWrapper({
+        resources: [moved],
+        routeName: 'files-shares-with-others'
+      })
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [moved], failed: [] })
+
+      const { removeResources, upsertResource } = useResourcesStore()
+      expect(removeResources).not.toHaveBeenCalled()
+      expect(upsertResource).not.toHaveBeenCalled()
+    })
+  })
+  it('starts a worker for each transfer', async () => {
+    const { moveResources, startWorker } = getWrapper()
+
+    await moveResources({
+      resources: [resource('a1', 'space-a', '/source/a1'), resource('b1', 'space-b', '/x/b1')],
+      targetSpace: spaceA,
+      targetFolder
+    })
+
+    expect(startWorker).toHaveBeenCalledTimes(2)
+  })
+})
+
+function getWrapper({
+  transferError,
+  currentFolder,
+  resources = [],
+  overwrite = false,
+  routeName = 'files-spaces-generic'
+}: {
+  transferError?: Error
+  currentFolder?: Resource
+  resources?: Resource[]
+  overwrite?: boolean
+  routeName?: string
+} = {}) {
+  const showResultMessage = vi.fn()
+  const transfers: {
+    sourceSpace: SpaceResource
+    resources: Resource[]
+    targetSpace: SpaceResource
+    targetFolder: Resource
+  }[] = []
+  vi.mocked(ResourceTransfer).mockImplementation(
+    class {
+      constructor(
+        sourceSpace: SpaceResource,
+        resources: Resource[],
+        targetSpace: SpaceResource,
+        targetFolder: Resource
+      ) {
+        transfers.push({ sourceSpace, resources, targetSpace, targetFolder })
+        const transferData = resources.map((resource) => ({
+          resource,
+          targetSpace,
+          path: `${targetFolder.path}/${resource.id}`,
+          overwrite,
+          transferType: TransferType.MOVE
+        }))
+        this.getTransferData = transferError
+          ? vi.fn().mockRejectedValue(transferError)
+          : vi.fn().mockResolvedValue(transferData)
+      }
+      getTransferData: () => Promise<unknown>
+      showResultMessage = showResultMessage
+    } as unknown as typeof ResourceTransfer
+  )
+  const startWorker = vi.fn()
+  vi.mocked(usePasteWorker).mockReturnValue({ startWorker })
+  vi.mocked(useGetMatchingSpace).mockImplementation(() =>
+    useGetMatchingSpaceMock({
+      getMatchingSpace: ({ storageId }: Resource) => (storageId === 'space-a' ? spaceA : spaceB)
+    })
+  )
+
+  const mocks = defaultComponentMocks({
+    currentRoute: mock<RouteLocation>({ name: routeName })
+  })
+  let instance: ReturnType<typeof useResourcesMove>
+  getComposableWrapper(
+    () => {
+      instance = useResourcesMove()
+    },
+    {
+      mocks,
+      provide: mocks,
+      pluginOptions: { piniaOptions: { resourcesStore: { currentFolder, resources } } }
+    }
+  )
+  return {
+    moveResources: instance.moveResources,
+    transfers,
+    startWorker,
+    showResultMessage,
+    mocks
+  }
+}

@@ -1,11 +1,14 @@
 import SidebarNavItem from '../../../../src/components/SidebarNav/SidebarNavItem.vue'
 import sidebarNavItemFixtures from '../../../__fixtures__/sidebarNavItems'
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
+import { dragOverExpandDelay } from '@opencloud-eu/web-pkg'
 import { flushPromises } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
 
 const exampleNavItem = sidebarNavItemFixtures[0]
 
 const propsData = {
+  navItemId: exampleNavItem.id,
   name: exampleNavItem.name,
   active: false,
   target: exampleNavItem.route.path,
@@ -50,6 +53,152 @@ describe('OcSidebarNav', () => {
     })
   })
 
+  describe('expandable content', () => {
+    const ExpandableContent = defineComponent({
+      render: () => h('div', { class: 'expandable-content' })
+    })
+
+    function getToggle(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
+      return wrapper.find('.oc-sidebar-nav-item-toggle')
+    }
+
+    it('renders no toggle without expandable content', () => {
+      const { wrapper } = getWrapper(false)
+      expect(getToggle(wrapper).exists()).toBe(false)
+    })
+    it('starts collapsed', () => {
+      const { wrapper } = getWrapper(false, { expandableContent: ExpandableContent })
+      expect(getToggle(wrapper).attributes('aria-expanded')).toBe('false')
+      expect(getToggle(wrapper).attributes('aria-label')).toBe('Show contents of Personal')
+      expect(wrapper.find('.expandable-content').exists()).toBe(false)
+    })
+    it('expands and collapses the content via the toggle', async () => {
+      const { wrapper } = getWrapper(false, { expandableContent: ExpandableContent })
+
+      await getToggle(wrapper).trigger('click')
+      expect(getToggle(wrapper).attributes('aria-expanded')).toBe('true')
+      expect(getToggle(wrapper).attributes('aria-label')).toBe('Show contents of Personal')
+      const content = wrapper.find('.oc-sidebar-nav-item-content')
+      expect(content.find('.expandable-content').exists()).toBe(true)
+      expect(getToggle(wrapper).attributes('aria-controls')).toBe(content.attributes('id'))
+
+      await getToggle(wrapper).trigger('click')
+      expect(getToggle(wrapper).attributes('aria-expanded')).toBe('false')
+      expect(wrapper.find('.expandable-content').exists()).toBe(false)
+    })
+    it('renders no toggle while the nav is collapsed', () => {
+      const { wrapper } = getWrapper(true, { expandableContent: ExpandableContent })
+      expect(getToggle(wrapper).exists()).toBe(false)
+    })
+  })
+
+  describe('expand on drag over', () => {
+    const ExpandableContent = defineComponent({
+      render: () => h('div', { class: 'expandable-content' })
+    })
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    function dragOver(wrapper: ReturnType<typeof getWrapper>['wrapper'], type = 'dragover') {
+      const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent
+      wrapper.find('.oc-sidebar-nav-item-link').element.dispatchEvent(event)
+      return event
+    }
+
+    function isExpanded(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
+      return wrapper.find('.expandable-content').exists()
+    }
+
+    it('expands the content after an allowed drag rested on the item', async () => {
+      const { wrapper } = getWrapper(false, {
+        expandableContent: ExpandableContent,
+        expandOnDragOver: () => true
+      })
+      const event = dragOver(wrapper)
+      await wrapper.vm.$nextTick()
+      vi.advanceTimersByTime(dragOverExpandDelay)
+      await wrapper.vm.$nextTick()
+
+      expect(isExpanded(wrapper)).toBe(true)
+      expect(event.defaultPrevented).toBe(false)
+    })
+    it('does not expand for drags that could not be dropped inside', async () => {
+      const { wrapper } = getWrapper(false, {
+        expandableContent: ExpandableContent,
+        expandOnDragOver: () => false
+      })
+      dragOver(wrapper)
+      await wrapper.vm.$nextTick()
+      vi.advanceTimersByTime(dragOverExpandDelay)
+      await wrapper.vm.$nextTick()
+
+      expect(isExpanded(wrapper)).toBe(false)
+    })
+    it('highlights an item that is a drop target and expands it at the same time', async () => {
+      const drop = { isAllowed: vi.fn(() => true), handler: vi.fn() }
+      const { wrapper } = getWrapper(false, {
+        expandableContent: ExpandableContent,
+        expandOnDragOver: () => true,
+        drop
+      })
+      // Vue ignores a bubbled event in listeners attached in the same millisecond
+      vi.advanceTimersByTime(1)
+      const event = dragOver(wrapper)
+      await wrapper.vm.$nextTick()
+      expect(event.defaultPrevented).toBe(true)
+      expect(wrapper.find('.oc-sidebar-nav-item-link').classes()).toContain(
+        '!bg-role-secondary-container'
+      )
+
+      vi.advanceTimersByTime(dragOverExpandDelay)
+      await wrapper.vm.$nextTick()
+
+      expect(isExpanded(wrapper)).toBe(true)
+      expect(wrapper.find('.oc-sidebar-nav-item-link').classes()).toContain(
+        '!bg-role-secondary-container'
+      )
+    })
+    it('lets the drop handler expand the content, e.g. to show what got moved into it', async () => {
+      const drop = {
+        isAllowed: vi.fn(() => true),
+        handler: vi.fn((event: DragEvent, context?: { expand?: () => void }) => context?.expand())
+      }
+      const { wrapper } = getWrapper(false, { expandableContent: ExpandableContent, drop })
+      vi.advanceTimersByTime(1)
+      const link = wrapper.find('.oc-sidebar-nav-item-link').element
+      link.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }))
+      link.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }))
+      await wrapper.vm.$nextTick()
+
+      expect(isExpanded(wrapper)).toBe(true)
+    })
+    it('leaves drags over the expanded content to the content', async () => {
+      const drop = { isAllowed: vi.fn(() => true), handler: vi.fn() }
+      const { wrapper } = getWrapper(false, { expandableContent: ExpandableContent, drop })
+      await wrapper.find('.oc-sidebar-nav-item-toggle').trigger('click')
+
+      const content = wrapper.find('.expandable-content').element
+      const dragover = new Event('dragover', { bubbles: true, cancelable: true })
+      content.dispatchEvent(dragover)
+      const dropEvent = new Event('drop', { bubbles: true, cancelable: true })
+      content.dispatchEvent(dropEvent)
+
+      expect(dragover.defaultPrevented).toBe(false)
+      expect(drop.handler).not.toHaveBeenCalled()
+    })
+    it('does not expand items without expandable content', () => {
+      const expandOnDragOver = vi.fn(() => true)
+      const { wrapper } = getWrapper(false, { expandOnDragOver })
+      dragOver(wrapper)
+      expect(expandOnDragOver).not.toHaveBeenCalled()
+    })
+  })
+
   describe('drop', () => {
     const highlightClass = '!bg-role-secondary-container'
 
@@ -70,7 +219,7 @@ describe('OcSidebarNav', () => {
     it('accepts and highlights allowed drags', async () => {
       const { wrapper } = getDropWrapper(true)
       const event = createDragEvent('dragover')
-      wrapper.find('li').element.dispatchEvent(event)
+      wrapper.find('.oc-sidebar-nav-item-row').element.dispatchEvent(event)
       await wrapper.vm.$nextTick()
 
       expect(event.defaultPrevented).toBe(true)
@@ -79,7 +228,7 @@ describe('OcSidebarNav', () => {
     it('neither accepts nor highlights drags that are not allowed', async () => {
       const { wrapper } = getDropWrapper(false)
       const event = createDragEvent('dragover')
-      wrapper.find('li').element.dispatchEvent(event)
+      wrapper.find('.oc-sidebar-nav-item-row').element.dispatchEvent(event)
       await wrapper.vm.$nextTick()
 
       expect(event.defaultPrevented).toBe(false)
@@ -87,18 +236,18 @@ describe('OcSidebarNav', () => {
     })
     it('calls the drop handler and removes the highlight on an allowed drop', async () => {
       const { wrapper, drop } = getDropWrapper(true)
-      const li = wrapper.find('li').element
+      const li = wrapper.find('.oc-sidebar-nav-item-row').element
       li.dispatchEvent(createDragEvent('dragover'))
       const event = createDragEvent('drop')
       li.dispatchEvent(event)
       await wrapper.vm.$nextTick()
 
-      expect(drop.handler).toHaveBeenCalledWith(event)
+      expect(drop.handler).toHaveBeenCalledWith(event, { expand: undefined })
       expect(wrapper.find('.oc-sidebar-nav-item-link').classes()).not.toContain(highlightClass)
     })
     it('removes the highlight when the drag ends without leaving, e.g. via Escape', async () => {
       const { wrapper } = getDropWrapper(true)
-      wrapper.find('li').element.dispatchEvent(createDragEvent('dragover'))
+      wrapper.find('.oc-sidebar-nav-item-row').element.dispatchEvent(createDragEvent('dragover'))
       await wrapper.vm.$nextTick()
       expect(wrapper.find('.oc-sidebar-nav-item-link').classes()).toContain(highlightClass)
 
@@ -119,7 +268,7 @@ describe('OcSidebarNav', () => {
       }
       const drop = new DropHook()
       const { wrapper } = getWrapper(false, { drop })
-      const li = wrapper.find('li').element
+      const li = wrapper.find('.oc-sidebar-nav-item-row').element
       li.dispatchEvent(createDragEvent('dragover'))
       li.dispatchEvent(createDragEvent('drop'))
       await wrapper.vm.$nextTick()
@@ -128,7 +277,7 @@ describe('OcSidebarNav', () => {
     })
     it('does not call the drop handler on a drop that is not allowed', () => {
       const { wrapper, drop } = getDropWrapper(false)
-      wrapper.find('li').element.dispatchEvent(createDragEvent('drop'))
+      wrapper.find('.oc-sidebar-nav-item-row').element.dispatchEvent(createDragEvent('drop'))
       expect(drop.handler).not.toHaveBeenCalled()
     })
     describe('hint for drags that are not allowed', () => {
@@ -139,7 +288,7 @@ describe('OcSidebarNav', () => {
       }
 
       async function dragOver(wrapper: ReturnType<typeof getDropWrapper>['wrapper']) {
-        wrapper.find('li').element.dispatchEvent(createDragEvent('dragover'))
+        wrapper.find('.oc-sidebar-nav-item-row').element.dispatchEvent(createDragEvent('dragover'))
         await flushPromises()
       }
 
@@ -210,7 +359,7 @@ describe('OcSidebarNav', () => {
         await dragOver(wrapper)
         expect(getTooltip()).not.toBeNull()
 
-        dispatch(wrapper.find('li').element)
+        dispatch(wrapper.find<HTMLElement>('.oc-sidebar-nav-item-row').element)
         await flushPromises()
         expect(getTooltip()).toBeNull()
         wrapper.unmount()
@@ -219,7 +368,7 @@ describe('OcSidebarNav', () => {
     it('is no drop target without a drop hook', () => {
       const { wrapper } = getWrapper(false)
       const event = createDragEvent('dragover')
-      wrapper.find('li').element.dispatchEvent(event)
+      wrapper.find('.oc-sidebar-nav-item-row').element.dispatchEvent(event)
       expect(event.defaultPrevented).toBe(false)
     })
   })
@@ -234,7 +383,7 @@ function getWrapper(collapsed: boolean, props: Record<string, unknown> = {}) {
         ...props
       },
       global: {
-        plugins: [...defaultPlugins()],
+        plugins: [...defaultPlugins({ piniaOptions: { stubActions: false } })],
         stubs: { 'router-link': true },
         renderStubDefaultSlot: 'icon' in props
       }

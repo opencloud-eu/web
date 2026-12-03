@@ -27,7 +27,8 @@ import {
   useModals,
   useResourcesStore,
   useRouter,
-  useUserStore
+  useUserStore,
+  publishResourcesChanged
 } from '@opencloud-eu/web-pkg'
 
 export const useFileActionsRename = () => {
@@ -51,9 +52,11 @@ export const useFileActionsRename = () => {
     }
 
     let currentFolder = resourcesStore.currentFolder
+    // the list updates the resource in place
+    const oldPath = resource.path
 
     try {
-      const newPath = urlJoin(dirname(resource.path), newName)
+      const newPath = urlJoin(dirname(oldPath), newName)
 
       await (clientService.webdav as WebDAV).moveFiles(space, resource, space, {
         path: newPath
@@ -62,7 +65,7 @@ export const useFileActionsRename = () => {
       // Unlocked engines of a renamed vault root - or of vaults inside a renamed
       // folder - are filed under and rooted at the old path. Move them so those
       // vaults stay unlocked under the new path (no-op when none is unlocked).
-      vaultStore.moveEngine(space.id, resource.path, newPath)
+      vaultStore.moveEngine(space.id, oldPath, newPath)
 
       const isCurrentFolder = isSameResource(resource, currentFolder)
 
@@ -91,6 +94,7 @@ export const useFileActionsRename = () => {
         currentFolder = { ...currentFolder } as Resource
         renameResourceHelper(space, currentFolder, newPath)
         setCurrentFolder(currentFolder)
+        publishResourcesChanged({ kind: 'renamed', space, resource: currentFolder, oldPath })
         return router.push(
           createFileRouteOptions(space, {
             path: newPath,
@@ -101,6 +105,7 @@ export const useFileActionsRename = () => {
       const fileResource = { ...resource } as Resource
       renameResourceHelper(space, fileResource, newPath)
       upsertResource(fileResource)
+      publishResourcesChanged({ kind: 'renamed', space, resource: fileResource, oldPath })
     } catch (error) {
       console.error(error)
       let title = $gettext('Failed to rename "%{file}" to »%{newName}«', {

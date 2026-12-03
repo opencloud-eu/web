@@ -26,6 +26,7 @@ import type { FileAction } from '../../../../src/composables/actions'
 import type { ApplicationFileExtension } from '../../../../src/apps'
 import { eventBus, LoadingService } from '../../../../src/services'
 import { ResourceNotFoundError } from '../../../../src/errors'
+import { resourcesChangedEventTopic } from '../../../../src/helpers'
 import {
   type CustomComponentExtension,
   useExtensionRegistry,
@@ -338,7 +339,7 @@ function setup({
     }
   })
   const [, onResourcesDeleted] = subscribeSpy.mock.calls.find(
-    ([topic]) => topic === 'runtime.resource.deleted'
+    ([topic]) => topic === resourcesChangedEventTopic
   )
   subscribeSpy.mockRestore()
 
@@ -417,7 +418,7 @@ function setup({
     },
     /** The move to the trash went through. */
     resourcesDeleted(resources: Resource[]) {
-      onResourcesDeleted(resources)
+      onResourcesDeleted({ kind: 'deleted', space: mock<SpaceResource>(), resources })
     },
     async edit(content: string) {
       slotProps['onUpdate:currentContent'](content)

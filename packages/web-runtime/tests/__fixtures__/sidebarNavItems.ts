@@ -1,5 +1,6 @@
 export default [
   {
+    id: 'com.github.opencloud-eu.web.files.navItems.personal',
     name: 'Personal',
     icon: 'folder',
     route: {
@@ -9,6 +10,7 @@ export default [
     active: true
   },
   {
+    id: 'com.github.opencloud-eu.web.files.navItems.shares',
     name: 'Shares',
     icon: 'share-forward',
     route: {
@@ -18,6 +20,7 @@ export default [
     active: false
   },
   {
+    id: 'com.github.opencloud-eu.web.files.navItems.trash',
     name: 'Deleted files',
     icon: 'delete',
     route: {

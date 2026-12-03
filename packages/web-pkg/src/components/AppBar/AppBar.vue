@@ -24,6 +24,7 @@
           :max-width="breadcrumbMaxWidth"
           :truncation-offset="breadcrumbTruncationOffset"
           :mobile-breakpoint="isSideBarOpen ? 'md' : 'sm'"
+          :is-drop-accepted="isResourceDrag"
           @item-dropped-breadcrumb="fileDroppedBreadcrumb"
         >
           <template #contextMenu>
@@ -106,6 +107,7 @@ import ContextActions from '../FilesList/ContextActions.vue'
 import ViewOptions from '../ViewOptions.vue'
 import { FolderView } from '../../ui/types'
 import {
+  isResourceDrag,
   useAbility,
   useFileActions,
   useIsTopBarSticky,

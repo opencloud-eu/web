@@ -16,6 +16,7 @@ import {
 } from '../../../../src/composables/piniaStores'
 import { useExtensionRegistry, useFileActions } from '../../../../src/composables'
 import {
+  resourceDragDataType,
   useCanBeOpenedWithSecureView,
   ResourceIndicator
 } from '../../../../src/composables/resources'
@@ -617,12 +618,15 @@ describe('ResourceTable', () => {
   describe('drag and drop', () => {
     const highlightClass = '!bg-role-secondary-container'
 
-    async function dragOntoFolder(props: PartialComponentProps<typeof ResourceTable>) {
+    async function dragOntoFolder(
+      props: PartialComponentProps<typeof ResourceTable>,
+      types = [resourceDragDataType]
+    ) {
       const { wrapper } = getMountedWrapper({ props, attachTo: document.body })
       const folderRow = wrapper.find('.oc-tbody-tr-documents')
-      await folderRow.trigger('dragenter', { dataTransfer: { types: [] } })
+      await folderRow.trigger('dragenter', { dataTransfer: { types } })
       const isHighlighted = folderRow.classes().includes(highlightClass)
-      await folderRow.trigger('drop', { dataTransfer: { types: [] } })
+      await folderRow.trigger('drop', { dataTransfer: { types } })
       return { wrapper, folderRow, isHighlighted }
     }
 
@@ -631,6 +635,16 @@ describe('ResourceTable', () => {
       expect(folderRow.attributes('draggable')).toBe('true')
       expect(isHighlighted).toBe(true)
       expect(wrapper.emitted('fileDropped')).toEqual([['documents']])
+      wrapper.unmount()
+    })
+
+    it.each([
+      { name: 'files of the operating system', types: ['Files'] },
+      { name: 'other drags, e.g. a folder dragged out of a folder tree', types: ['text/plain'] }
+    ])('ignores $name', async ({ types }) => {
+      const { wrapper, isHighlighted } = await dragOntoFolder({ dragDrop: true }, types)
+      expect(isHighlighted).toBe(false)
+      expect(wrapper.emitted('fileDropped')).toBeUndefined()
       wrapper.unmount()
     })
 

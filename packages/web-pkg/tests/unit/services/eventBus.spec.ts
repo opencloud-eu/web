@@ -36,6 +36,25 @@ describe('EventBus', () => {
     expect(fn).toHaveBeenCalledTimes(2)
   })
 
+  it('still calls the other subscribers when one of them throws, without failing the publisher', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const bus = new EventBus()
+    const first = vi.fn()
+    const last = vi.fn()
+    const topic = 'evt.1'
+
+    bus.subscribe(topic, first)
+    bus.subscribe(topic, () => {
+      throw new Error('failing subscriber')
+    })
+    bus.subscribe(topic, last)
+
+    expect(() => bus.publish(topic, 'data')).not.toThrow()
+    expect(first).toHaveBeenCalledWith('data')
+    expect(last).toHaveBeenCalledWith('data')
+    expect(consoleError).toHaveBeenCalled()
+  })
+
   it('can unsubscribe a subscriber from a topic', () => {
     const bus = new EventBus()
     const fn = vi.fn()

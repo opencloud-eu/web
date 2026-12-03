@@ -44,6 +44,31 @@ describe('useFileActionsMove', () => {
         })
       })
 
+      it('lets the move tell about failing, without rejecting to the location picker', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const showResultMessage = vi.fn()
+        vi.mocked(ResourceTransfer).mockImplementation(
+          class {
+            getTransferData = vi.fn().mockRejectedValue(new Error('not found'))
+            showResultMessage = showResultMessage
+          } as unknown as typeof ResourceTransfer
+        )
+        const resource = getResource({ id: '1', path: '/source/file.txt' })
+        let callbackFn: (resources: Resource[]) => Promise<void>
+        getWrapper({
+          setup: ({ actions }) => {
+            const { dispatchModal } = useModals()
+            unref(actions)[0].handler({ space: mock<SpaceResource>(), resources: [resource] })
+            callbackFn = vi.mocked(dispatchModal).mock.calls[0][0].customComponentAttrs()
+              .callbackFn as typeof callbackFn
+          }
+        })
+
+        await expect(
+          callbackFn([getResource({ id: 'target', path: '/target' })])
+        ).resolves.toBeUndefined()
+        expect(showResultMessage).toHaveBeenCalled()
+      })
       it('shows warning if selected resources are already in destination', () => {
         getWrapper({
           setup: ({ actions }) => {
@@ -173,6 +198,19 @@ describe('useFileActionsMove', () => {
           }
         })
       })
+      it('returns true for resources outside of a folder view, e.g. favorites or search results', () => {
+        getWrapper({
+          currentFolder: null,
+          setup: ({ actions }) => {
+            expect(
+              unref(actions)[0].isVisible({
+                space: null,
+                resources: [getResource({ id: '1', storageId: 'space-1' })]
+              })
+            ).toBeTruthy()
+          }
+        })
+      })
       it('returns false for share list entries', () => {
         getWrapper({
           currentFolder: null,
@@ -255,8 +293,18 @@ async function moveResources({
   })
   vi.mocked(ResourceTransfer).mockImplementation(
     class {
-      getTransferData = vi.fn().mockResolvedValue([{ transferType }])
+      getTransferData: () => Promise<unknown>
       showResultMessage = vi.fn()
+      constructor(
+        _sourceSpace: SpaceResource,
+        resourcesToMove: Resource[],
+        targetSpace: SpaceResource
+      ) {
+        const transferData = resourcesToMove.map((resource) => {
+          return { resource, targetSpace, path: `/target/${resource.id}`, transferType }
+        })
+        this.getTransferData = vi.fn().mockResolvedValue(transferData)
+      }
     } as unknown as typeof ResourceTransfer
   )
 

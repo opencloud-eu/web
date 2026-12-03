@@ -10,7 +10,7 @@ import type { ClientService } from '../../../services'
 import { useMessages } from '../../../composables'
 import { Ref, unref } from 'vue'
 import type { Language } from 'vue3-gettext'
-import { HttpError, basename, urlJoin } from '@opencloud-eu/web-client'
+import { HttpError, basename, isPersonalSpaceResource, urlJoin } from '@opencloud-eu/web-client'
 
 export class ResourceTransfer extends ConflictDialog {
   constructor(
@@ -48,6 +48,19 @@ export class ResourceTransfer extends ConflictDialog {
     messageStore.showErrorMessage({ title })
   }
 
+  // the name the UI shows for the target: the folder name, or the space for a space root, where the
+  // personal space is called "Personal" like in the navigation and the breadcrumb
+  private getTargetName() {
+    const path = this.targetFolder.path
+    if (path && path !== '/') {
+      return this.targetFolder.name || basename(path)
+    }
+    if (isPersonalSpaceResource(this.targetSpace)) {
+      return this.$gettext('Personal')
+    }
+    return this.targetSpace.name
+  }
+
   showResultMessage(
     errors: { resourceName: string; error: Error }[],
     movedResources: Array<Resource>,
@@ -58,19 +71,20 @@ export class ResourceTransfer extends ConflictDialog {
       if (count === 0) {
         return
       }
+      const params = { count: count.toString(), target: this.getTargetName() }
       const title =
         transferType === TransferType.COPY
           ? this.$ngettext(
-              '%{count} item was copied successfully',
-              '%{count} items were copied successfully',
+              '%{count} item was copied to »%{target}«',
+              '%{count} items were copied to »%{target}«',
               count,
-              { count: count.toString() }
+              params
             )
           : this.$ngettext(
-              '%{count} item was moved successfully',
-              '%{count} items were moved successfully',
+              '%{count} item was moved to »%{target}«',
+              '%{count} items were moved to »%{target}«',
               count,
-              { count: count.toString() }
+              params
             )
       const messageStore = useMessages()
       messageStore.showMessage({ title, status: 'success' })
