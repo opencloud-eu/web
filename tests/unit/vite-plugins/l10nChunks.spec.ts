@@ -6,7 +6,7 @@ const emptyLanguages = Object.entries(runtimeTranslations as Record<string, obje
   .map(([lang]) => lang)
 
 function load(id: string) {
-  const { load } = l10nChunks() as { load: (id: string) => string | undefined }
+  const { load } = l10nChunks() as unknown as { load: (id: string) => string | undefined }
   return load.call({ addWatchFile: vi.fn() }, `\0${id}`)
 }
 
