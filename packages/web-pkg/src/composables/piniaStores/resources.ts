@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { useLocalStorage } from '@vueuse/core'
 import { Ref, computed, ref, unref } from 'vue'
 import { SpaceResource, type Resource } from '@opencloud-eu/web-client'
 import { countResources, getParentPaths } from '../../helpers'
@@ -6,6 +7,10 @@ import { AncestorMetaData, AncestorMetaDataValue } from '../../types'
 import { DavProperty, WebDAV } from '@opencloud-eu/web-client/webdav'
 import { useSpacesStore } from './spaces'
 import { eventBus, releaseFilePreviews } from '../../services'
+
+function useViewOption(key: string, defaultValue: boolean) {
+  return useLocalStorage(key, defaultValue, { listenToStorageChanges: false, writeDefaults: false })
+}
 
 export const useResourcesStore = defineStore('resources', () => {
   const spacesStore = useSpacesStore()
@@ -157,16 +162,15 @@ export const useResourcesStore = defineStore('resources', () => {
     latestSelectedId.value = id
   }
 
-  const areHiddenFilesShown = ref(true)
-  const areFileExtensionsShown = ref(true)
-  const areWebDavDetailsShown = ref(false)
-  const areDisabledSpacesShown = ref(true)
-  const areEmptyTrashesShown = ref(true)
-  const areFoldersSortedFirst = ref(true)
+  const areHiddenFilesShown = useViewOption('oc_hiddenFilesShown', false)
+  const areFileExtensionsShown = useViewOption('oc_fileExtensionsShown', true)
+  const areWebDavDetailsShown = useViewOption('oc_webDavDetailsShown', false)
+  const areDisabledSpacesShown = useViewOption('oc_disabledSpacesShown', true)
+  const areEmptyTrashesShown = useViewOption('oc_emptyTrashesShown', true)
+  const areFoldersSortedFirst = useViewOption('oc_foldersSortedFirst', true)
 
   const setAreHiddenFilesShown = (value: boolean) => {
     areHiddenFilesShown.value = value
-    window.localStorage.setItem('oc_hiddenFilesShown', value.toString())
 
     if (!value) {
       deselectHiddenResources()
@@ -200,23 +204,18 @@ export const useResourcesStore = defineStore('resources', () => {
 
   const setAreFileExtensionsShown = (value: boolean) => {
     areFileExtensionsShown.value = value
-    window.localStorage.setItem('oc_fileExtensionsShown', value.toString())
   }
   const setAreWebDavDetailsShown = (value: boolean) => {
     areWebDavDetailsShown.value = value
-    window.localStorage.setItem('oc_webDavDetailsShown', value.toString())
   }
   const setAreDisabledSpacesShown = (value: boolean) => {
     areDisabledSpacesShown.value = value
-    window.localStorage.setItem('oc_disabledSpacesShown', value.toString())
   }
   const setAreEmptyTrashesShown = (value: boolean) => {
     areEmptyTrashesShown.value = value
-    window.localStorage.setItem('oc_emptyTrashesShown', value.toString())
   }
   const setAreFoldersSortedFirst = (value: boolean) => {
     areFoldersSortedFirst.value = value
-    window.localStorage.setItem('oc_foldersSortedFirst', value.toString())
   }
 
   const setAncestorMetaData = (value: AncestorMetaData) => {

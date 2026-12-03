@@ -23,7 +23,6 @@ import {
   announcePasswordPolicyService,
   registerSSEEventListeners,
   announceGuestContext,
-  setViewOptions,
   announceGettext,
   announceArchiverService,
   announceAppProviderService,
@@ -149,8 +148,6 @@ export const bootstrapApp = async (configurationPath: string, appsReadyCallback:
 
   app.use(router)
   app.mount('#opencloud')
-
-  setViewOptions({ resourcesStore })
 
   const applications = Array.from(applicationStore.values())
   applications.forEach((application) => application.mounted(app))
