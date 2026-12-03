@@ -25,8 +25,13 @@
       </app-bar>
       <app-loading-spinner v-if="areResourcesLoading" />
       <template v-else>
+        <no-content-message v-if="loadError" id="files-trashbin-load-error" icon="error-warning">
+          <template #message>
+            <span v-text="loadErrorMessage" />
+          </template>
+        </no-content-message>
         <no-content-message
-          v-if="isEmpty"
+          v-else-if="isEmpty"
           id="files-trashbin-empty"
           img-src="images/illustrations/trash.svg"
         >
@@ -82,7 +87,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, unref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { storeToRefs } from 'pinia'
 import {
@@ -159,6 +164,15 @@ useKeyboardFileMouseActions(keyActions, viewMode)
 
 const isEmpty = computed(() => unref(resourcesViewDefaults.storeItems).length < 1)
 
+const loadError = ref<{ statusCode?: number; response?: { status?: number } }>()
+const loadErrorMessage = computed(() => {
+  const error = unref(loadError)
+  if ((error.statusCode || error.response?.status) === 403) {
+    return $gettext('Failed to load deleted files. You do not have permission to view them.')
+  }
+  return $gettext('Failed to load deleted files.')
+})
+
 const { actions: emptyTrashBinActions } = useFileActionsEmptyTrashBin()
 const emptyTrashBinAction = computed(() => unref(emptyTrashBinActions)[0])
 const emptyTrashBinActionIcon = computed(() => {
@@ -202,7 +216,7 @@ useDocumentTitle({ titleSegments })
 
 const performLoaderTask = async () => {
   if (!props.space) return
-  await resourcesViewDefaults.loadResources(props.space)
+  loadError.value = await resourcesViewDefaults.loadResources(props.space)
   resourcesViewDefaults.refreshFileListHeaderPosition()
   resourcesViewDefaults.scrollToResourceFromRoute(
     unref(resourcesViewDefaults.sortedResources),

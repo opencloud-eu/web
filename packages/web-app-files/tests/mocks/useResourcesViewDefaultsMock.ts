@@ -49,7 +49,7 @@ export const useResourcesViewDefaultsMock = (
     folderView: computed(() => folderView),
     // like the real view defaults, so specs can assert on the task
     loadResources: vi.fn(async (...args: any[]) => {
-      await viewDefaults.loadResourcesTask.perform(...args)
+      return await viewDefaults.loadResourcesTask.perform(...args)
     }),
     ...options
   }

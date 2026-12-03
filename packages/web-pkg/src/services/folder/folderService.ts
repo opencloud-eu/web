@@ -90,6 +90,7 @@ export class FolderService {
     }
 
     // a new load cancels the running one, so an outdated load can neither write nor report anything
+    // resolves with the error of a failed load, so views can show it inline
     return useTask(function* (...args) {
       const [signal] = args
       const context = {
@@ -123,7 +124,7 @@ export class FolderService {
               if (status !== 404) {
                 showErrorMessage({ title: $gettext('Failed to load files'), errors: [e] })
               }
-              return
+              return e
             }
 
             // keep the load running until the auth error is handled, e.g. the token got renewed
@@ -134,7 +135,7 @@ export class FolderService {
               console.error(authError)
             }
             if (!renewed || isRetry) {
-              return
+              return e
             }
           }
         }

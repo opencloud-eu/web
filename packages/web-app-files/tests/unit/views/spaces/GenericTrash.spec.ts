@@ -91,6 +91,32 @@ describe('GenericTrash view', () => {
         wrapper.findComponent<typeof ResourceTable>('resource-table-stub').exists()
       ).toBeTruthy()
     })
+    it('shows the empty message when the trash loaded without files', async () => {
+      const { wrapper } = getMountedWrapper()
+      await flushPromises()
+      expect(wrapper.find('#files-trashbin-empty').exists()).toBeTruthy()
+      expect(wrapper.find('#files-trashbin-load-error').exists()).toBeFalsy()
+    })
+    it('shows a permission message when listing the trash is denied', async () => {
+      const { wrapper } = getMountedWrapper({
+        viewDefaults: { loadResources: vi.fn().mockResolvedValue({ statusCode: 403 }) }
+      })
+      await flushPromises()
+      expect(wrapper.find('#files-trashbin-empty').exists()).toBeFalsy()
+      expect(wrapper.find('#files-trashbin-load-error').text()).toBe(
+        'Failed to load deleted files. You do not have permission to view them.'
+      )
+    })
+    it('shows a generic error message when loading fails otherwise', async () => {
+      const { wrapper } = getMountedWrapper({
+        viewDefaults: { loadResources: vi.fn().mockResolvedValue({ statusCode: 500 }) }
+      })
+      await flushPromises()
+      expect(wrapper.find('#files-trashbin-empty').exists()).toBeFalsy()
+      expect(wrapper.find('#files-trashbin-load-error').text()).toBe(
+        'Failed to load deleted files.'
+      )
+    })
   })
 })
 
