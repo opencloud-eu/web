@@ -54,12 +54,17 @@ export const SearchFactory = ({ axiosClient, config }: GraphFactoryOptions): Gra
         }
       }
 
-      const resources = hits.map(buildSearchResource)
+      // dedupe based on id, an item can be reachable through more than one drive
+      const seen = new Set<string>()
+      const resources = hits.map(buildSearchResource).filter((r) => {
+        if (seen.has(r.id)) {
+          return false
+        }
+        seen.add(r.id)
+        return true
+      })
       return {
-        // dedupe based on id, an item can be reachable through more than one drive
-        resources: resources.filter(
-          (r, index, self) => self.findIndex((t) => t.id === r.id) === index
-        ),
+        resources,
         totalResults: total
       }
     }
