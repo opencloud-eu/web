@@ -279,6 +279,65 @@ describe('Tag Select', () => {
     expect(option.selectable).toBeFalsy()
   })
 
+  describe('max tag length', () => {
+    it.each([
+      { label: 'abcde', valid: true },
+      { label: 'abcdef', valid: false },
+      { label: '  abcde  ', valid: true },
+      { label: '🏷️🏷️', valid: true },
+      { label: 'abc, abcde', valid: true },
+      { label: 'abc, abcdef', valid: false }
+    ])('validates "$label" against a maximum of 5 characters', ({ label, valid }) => {
+      const { wrapper } = createWrapper(mock<Resource>({ tags: [] }), undefined, [], 5)
+      const option = (wrapper.vm as any).createOption(label)
+      if (valid) {
+        expect(option.error).toBeUndefined()
+        expect(option.selectable).not.toBe(false)
+      } else {
+        expect(option.error).toBeDefined()
+        expect(option.selectable).toBe(false)
+      }
+    })
+
+    it('is not checked if the server does not limit it', () => {
+      const { wrapper } = createWrapper(mock<Resource>({ tags: [] }), undefined, [], 0)
+      const option = (wrapper.vm as any).createOption('a'.repeat(1000))
+      expect(option.error).toBeUndefined()
+    })
+
+    it('prevents assigning a tag that is too long', async () => {
+      const clientService = mockDeep<ClientService>()
+      const assignTagsStub =
+        clientService.graphAuthenticated.tags.assignTags.mockResolvedValue(undefined)
+      const { wrapper } = createWrapper(mock<Resource>({ tags: [] }), clientService, [], 5)
+      await flushPromises()
+
+      const searchInput = wrapper.find('input')
+      await searchInput.trigger('focus')
+      await searchInput.setValue('abcdef')
+      await searchInput.trigger('keydown', { keyCode: 13 })
+      await flushPromises()
+
+      expect(assignTagsStub).not.toHaveBeenCalled()
+    })
+
+    it('prevents selecting an existing tag that is too long', async () => {
+      const { wrapper } = createWrapper(mock<Resource>({ tags: [] }), undefined, [], 5)
+      await flushPromises()
+      const isOptionSelectable = (wrapper.vm as any).isOptionSelectable
+      expect(isOptionSelectable({ label: 'abcde' })).toBe(true)
+      expect(isOptionSelectable({ label: 'abcdef' })).toBe(false)
+    })
+
+    it('shows an error on existing tags that are too long', async () => {
+      const { wrapper } = createWrapper(mock<Resource>({ tags: [] }), undefined, [], 5)
+      await flushPromises()
+      const getOptionError = (wrapper.vm as any).getOptionError
+      expect(getOptionError({ label: 'abcde' })).toBeUndefined()
+      expect(getOptionError({ label: 'abcdef' })).toBe('Tag must not be longer than 5 characters')
+    })
+  })
+
   it.each([
     { input: '   ', expected: [] },
     { input: 'new tag', expected: ['new tag'] }
@@ -308,14 +367,23 @@ describe('Tag Select', () => {
 function createWrapper(
   resource: Resource,
   clientService = mockDeep<ClientService>(),
-  availableTags: string[] = []
+  availableTags: string[] = [],
+  maxTagLength = 0
 ) {
   const mocks = { ...defaultComponentMocks(), $clientService: clientService }
   mocks.$clientService.graphAuthenticated.tags.listTags.mockResolvedValue(availableTags)
   return {
     wrapper: mount(TagsSelect, {
       global: {
-        plugins: [...defaultPlugins()],
+        plugins: [
+          ...defaultPlugins({
+            piniaOptions: {
+              capabilityState: {
+                capabilities: { graph: { users: {}, tags: { max_tag_length: maxTagLength } } }
+              }
+            }
+          })
+        ],
         mocks,
         provide: { ...mocks },
         stubs: { CompareSaveDialog: true }

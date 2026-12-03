@@ -62,7 +62,9 @@
           </oc-tag>
         </span>
       </div>
-      <div v-if="error" class="oc-text-input-danger">{{ error }}</div>
+      <div v-if="getOptionError({ label, error })" class="oc-text-input-danger">
+        {{ getOptionError({ label, error }) }}
+      </div>
     </template>
     <template #no-options
       ><span
@@ -78,6 +80,7 @@ import { computed, onMounted, ref, toRef, unref, VNodeRef, watch } from 'vue'
 import {
   createLocationCommon,
   useAuthStore,
+  useCapabilityStore,
   useClientService,
   useMessages,
   useResourcesStore,
@@ -118,6 +121,9 @@ const { closeSideBar } = useSideBar()
 const authStore = useAuthStore()
 const { publicLinkContextReady } = storeToRefs(authStore)
 
+const capabilityStore = useCapabilityStore()
+const { graphTagsMaxTagLength } = storeToRefs(capabilityStore)
+
 const type = unref(publicLinkContextReady) ? 'span' : 'router-link'
 const resource = toRef(props, 'resource')
 const language = useGettext()
@@ -154,18 +160,48 @@ function resetTags() {
   selectedTags.value = unref(savedTags).map((label) => ({ label }))
 }
 
+function exceedsMaxTagLength(label: string) {
+  const maxLength = unref(graphTagsMaxTagLength)
+  if (!maxLength) {
+    return false
+  }
+  // the input gets split into several tags at commas when saving, so each of them is checked.
+  // the server counts code points, hence the spread instead of .length
+  return label.split(',').some((tag) => [...tag.trim()].length > maxLength)
+}
+
 const createOption = (label: string): TagOption => {
-  if (!label.trim().length) {
+  const trimmedLabel = label.toLowerCase().trim()
+  if (!trimmedLabel.length) {
     return {
-      label: label.toLowerCase().trim(),
+      label: trimmedLabel,
       error: $gettext('Tag must not consist of blanks only'),
       selectable: false
     }
   }
-  return { label: label.toLowerCase().trim() }
+  if (exceedsMaxTagLength(trimmedLabel)) {
+    return { label: trimmedLabel, error: getMaxTagLengthError(), selectable: false }
+  }
+  return { label: trimmedLabel }
 }
+
+function getMaxTagLengthError() {
+  return $gettext('Tag must not be longer than %{max} characters', {
+    max: unref(graphTagsMaxTagLength).toString()
+  })
+}
+
+function getOptionError({ label, error }: TagOption) {
+  // existing tags may be longer than the limit, e.g. if it was lowered after they were created
+  return error || (exceedsMaxTagLength(label) ? getMaxTagLengthError() : undefined)
+}
+
 const isOptionSelectable = (option: TagOption) => {
-  return unref(selectedTags).length <= tagsMaxCount && option.selectable !== false
+  return (
+    unref(selectedTags).length <= tagsMaxCount &&
+    option.selectable !== false &&
+    !exceedsMaxTagLength(option.label)
+  )
 }
 
 function setSelectedTags(labels: string[]) {
