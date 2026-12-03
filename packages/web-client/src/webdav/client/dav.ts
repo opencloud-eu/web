@@ -77,6 +77,38 @@ export class DAV {
     return body
   }
 
+  public async report(
+    path: string,
+    {
+      pattern = '',
+      filterRules = null,
+      limit = 30,
+      properties,
+      ...opts
+    }: {
+      pattern?: string
+      filterRules?: Partial<Record<DavPropertyValue, unknown>>
+      limit?: number
+      properties?: DavPropertyValue[]
+    } & DAVRequestOptions = {}
+  ) {
+    const { body, result } = await this.request(path, {
+      method: DavMethod.report,
+      data: buildPropFindBody(properties, {
+        pattern,
+        filterRules,
+        limit,
+        extraProps: this.extraProps
+      }),
+      ...opts
+    })
+
+    return {
+      results: body,
+      range: result.headers.get('content-range')
+    }
+  }
+
   public copy(
     source: string,
     target: string,

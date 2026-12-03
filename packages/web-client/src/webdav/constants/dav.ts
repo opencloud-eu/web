@@ -30,6 +30,7 @@ export enum DavMethod {
   propfind = 'PROPFIND',
   proppatch = 'PROPPATCH',
   put = 'PUT',
+  report = 'REPORT',
   unlock = 'UNLOCK'
 }
 
@@ -95,6 +96,7 @@ const DavPropertyMapping = {
     type: null as Record<string, unknown>
   },
   DownloadURL: defString('downloadURL' as const),
+  Highlights: defString('highlights' as const),
   MetaPathForUser: defString('meta-path-for-user' as const),
   RemoteItemId: defString('remote-item-id' as const),
   HasPreview: defNumber('has-preview' as const),

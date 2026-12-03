@@ -45,8 +45,27 @@ const getNamespacedDavProps = (obj: DavPropertyRecord, extraProps: string[]) => 
 
 export const buildPropFindBody = (
   properties: DavPropertyValue[] = [],
-  { extraProps = [] }: { extraProps: string[] }
+  {
+    pattern,
+    filterRules,
+    limit = 0,
+    extraProps = []
+  }: {
+    pattern?: string
+    filterRules?: DavPropertyRecord
+    limit?: number
+    extraProps: string[]
+  }
 ): string => {
+  let bodyType = 'd:propfind'
+  if (pattern) {
+    bodyType = 'oc:search-files'
+  }
+
+  if (filterRules) {
+    bodyType = 'oc:filter-files'
+  }
+
   const object = properties.reduce<Record<string, unknown>>(
     (obj, item) => Object.assign(obj, { [item]: null }),
     {}
@@ -60,9 +79,15 @@ export const buildPropFindBody = (
   const props = getNamespacedDavProps(object, extraProps)
 
   const xmlObj = {
-    'd:propfind': {
+    [bodyType]: {
       'd:prop': props,
-      ...buildNamespaceDeclarations(extraProps)
+      ...buildNamespaceDeclarations(extraProps),
+      ...(pattern && {
+        'oc:search': { 'oc:pattern': pattern, 'oc:limit': limit }
+      }),
+      ...(filterRules && {
+        'oc:filter-rules': getNamespacedDavProps(filterRules, [])
+      })
     }
   }
 
