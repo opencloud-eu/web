@@ -25,6 +25,7 @@ import {
   useResourcesStore,
   useUserStore
 } from '@opencloud-eu/web-pkg'
+import { groupResourcesBySpace } from '../../../helpers/resource'
 
 export const useFileActionsPaste = () => {
   const clientService = useClientService()
@@ -119,40 +120,20 @@ export const useFileActionsPaste = () => {
   }
 
   const handler = async ({ space: targetSpace }: FileActionOptions) => {
-    let resourceSpaceMapping = clipboardStore.resources.reduce<
-      Record<string, { space: SpaceResource; resources: Resource[] }>
-    >((acc, resource) => {
-      if (resource.storageId in acc) {
-        acc[resource.storageId].resources.push(resource)
-        return acc
-      }
-
-      const matchingSpace = getMatchingSpace(resource)
-
-      if (!(matchingSpace.id in acc)) {
-        acc[matchingSpace.id] = { space: matchingSpace, resources: [] }
-      }
-
-      acc[matchingSpace.id].resources.push(resource)
-      return acc
-    }, {})
+    let resourceSpaceMapping = groupResourcesBySpace(clipboardStore.resources, getMatchingSpace)
 
     if (unref(transferType) === TransferType.MOVE && unref(currentFolder)) {
       const targetFolderPath = unref(currentFolder).path
-      resourceSpaceMapping = Object.fromEntries(
-        Object.entries(resourceSpaceMapping)
-          .map(([spaceId, entry]) => {
-            const resources = entry.resources.filter((resource) => {
-              return (
-                entry.space.id !== targetSpace.id || dirname(resource.path) !== targetFolderPath
-              )
-            })
-            return [spaceId, { ...entry, resources }] as const
+      resourceSpaceMapping = resourceSpaceMapping
+        .map((entry) => {
+          const resources = entry.resources.filter((resource) => {
+            return entry.space.id !== targetSpace.id || dirname(resource.path) !== targetFolderPath
           })
-          .filter(([, entry]) => entry.resources.length > 0)
-      )
+          return { ...entry, resources }
+        })
+        .filter((entry) => entry.resources.length > 0)
 
-      if (Object.keys(resourceSpaceMapping).length === 0) {
+      if (resourceSpaceMapping.length === 0) {
         showMessage({
           title: $gettext('You cannot cut and paste resources into the same folder.')
         })
@@ -160,7 +141,7 @@ export const useFileActionsPaste = () => {
       }
     }
 
-    const promises = Object.values(resourceSpaceMapping).map(
+    const promises = resourceSpaceMapping.map(
       ({ space: sourceSpace, resources: resourcesToCopy }) => {
         return pasteSelectedFiles({ targetSpace, sourceSpace, resources: resourcesToCopy })
       }

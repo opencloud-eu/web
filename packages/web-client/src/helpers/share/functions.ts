@@ -11,9 +11,9 @@ import {
 import { extractDomSelector, extractExtensionFromFile, extractStorageId } from '../resource'
 import { ShareTypes } from './type'
 import { buildWebDavSpacesPath } from '../space'
-import { DriveItem, Identity, Permission, UnifiedRoleDefinition, User } from '../../graph/generated'
+import { DriveItem, Permission, UnifiedRoleDefinition, User } from '../../graph/generated'
 import { urlJoin } from '../../utils'
-import { uniq } from 'lodash-es'
+import { uniq, uniqBy } from 'lodash-es'
 
 export const isShareResource = (resource: Resource): resource is ShareResource => {
   return Object.hasOwn(resource, 'sharedWith')
@@ -44,22 +44,17 @@ export const getShareResourceRoles = ({
   driveItem: DriveItem
   graphRoles: Record<string, ShareRole>
 }) => {
-  const roles = driveItem.remoteItem?.permissions.reduce<UnifiedRoleDefinition[]>(
-    (acc, permission) => {
-      permission.roles?.forEach((roleId) => {
-        const role = graphRoles[roleId]
-        if (role && !acc.some(({ id }) => id === role.id)) {
-          acc.push(role)
-        }
-      })
-
-      return acc
-    },
-    []
+  const roles = driveItem.remoteItem?.permissions.flatMap<UnifiedRoleDefinition>((permission) =>
+    (permission.roles || []).map((roleId) => graphRoles[roleId]).filter(Boolean)
   )
+  if (!roles) {
+    return
+  }
 
   // multiple shares (e.g. user + group) come in random order, show the highest role first
-  return roles?.sort((a, b) => (b['@libre.graph.weight'] || 0) - (a['@libre.graph.weight'] || 0))
+  return uniqBy(roles, 'id').sort(
+    (a, b) => (b['@libre.graph.weight'] || 0) - (a['@libre.graph.weight'] || 0)
+  )
 }
 
 export const getShareResourcePermissions = ({
@@ -116,13 +111,10 @@ export function buildIncomingShareResource({
     }
   })
 
-  const sharedBy = driveItem.remoteItem.permissions.reduce<Identity[]>((acc, permission) => {
-    const sharedBy = permission.invitation.invitedBy.user
-    if (!acc.some(({ id }) => id === sharedBy.id)) {
-      acc.push(sharedBy)
-    }
-    return acc
-  }, [])
+  const sharedBy = uniqBy(
+    driveItem.remoteItem.permissions.map((permission) => permission.invitation.invitedBy.user),
+    'id'
+  )
 
   let shareTypes = uniq(driveItem.remoteItem.permissions.map(getShareTypeFromPermission))
   const isExternal = sharedBy.some((s) => s['@libre.graph.userType'] === 'Federated')

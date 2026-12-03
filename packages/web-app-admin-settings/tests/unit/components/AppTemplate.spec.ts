@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import AppTemplate from '../../../src/components/AppTemplate.vue'
 import {
   defaultComponentMocks,
@@ -146,7 +146,7 @@ describe('AppTemplate', () => {
 })
 
 function getWrapper({ props = {}, isMobile = false, isSideBarOpen = true } = {}) {
-  vi.mocked(useIsTopBarSticky).mockReturnValue({ isSticky: ref(true) })
+  vi.mocked(useIsTopBarSticky).mockReturnValue({ isSticky: computed(() => true) })
   vi.mocked(useIsMobile).mockReturnValue({
     isMobile: computed(() => isMobile),
     isTablet: computed(() => false)

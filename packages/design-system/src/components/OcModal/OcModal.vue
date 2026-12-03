@@ -121,7 +121,7 @@ import OcTextInput from '../OcTextInput/OcTextInput.vue'
 import { FocusTargetOrFalse, FocusTrapTabbableOptions } from 'focus-trap'
 import { ContextualHelperData, isComposingEvent } from '../../helpers'
 import { useGettext } from 'vue3-gettext'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useTimeoutFn } from '@vueuse/core'
 import { getOutermostDropAnchor, isInOpenDrop } from '../OcDrop/dropRegistry'
 
 export interface Props {
@@ -333,18 +333,20 @@ const cancelLabel = computed(() => {
   return $gettext('Cancel')
 })
 
+const { start: startLoadingTimeout, stop: stopLoadingTimeout } = useTimeoutFn(
+  setLoadingState,
+  700,
+  { immediate: false }
+)
+
 watch(
   () => isLoading,
   () => {
     if (!isLoading) {
+      stopLoadingTimeout()
       return resetLoadingState()
     }
-    setTimeout(() => {
-      if (!isLoading) {
-        return resetLoadingState()
-      }
-      setLoadingState()
-    }, 700)
+    startLoadingTimeout()
   },
   { immediate: true }
 )

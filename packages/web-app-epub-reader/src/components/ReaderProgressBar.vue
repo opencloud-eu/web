@@ -34,7 +34,7 @@
 <script setup lang="ts">
 import { computed, ref, unref, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { throttle } from 'lodash-es'
+import { clamp, throttle } from 'lodash-es'
 
 const { readingProgressPercent, enabled } = defineProps<{
   readingProgressPercent: number | null
@@ -74,10 +74,6 @@ const progressTooltip = computed(() =>
   $gettext('Reading progress %{progress}', { progress: progressLabel.value })
 )
 
-function clampProgress(value: number) {
-  return Math.max(0, Math.min(100, value))
-}
-
 function formatPercent(value: number) {
   return Number(value.toFixed(2)).toString()
 }
@@ -91,7 +87,7 @@ const throttledSeek = throttle(
 )
 
 function onProgressInput(sliderValue: number) {
-  const value = clampProgress(sliderValue)
+  const value = clamp(sliderValue, 0, 100)
 
   isDragging.value = true
   dragValue.value = value
@@ -99,7 +95,7 @@ function onProgressInput(sliderValue: number) {
 }
 
 function onProgressChange(sliderValue: number) {
-  const value = clampProgress(sliderValue)
+  const value = clamp(sliderValue, 0, 100)
 
   isDragging.value = false
   dragValue.value = value

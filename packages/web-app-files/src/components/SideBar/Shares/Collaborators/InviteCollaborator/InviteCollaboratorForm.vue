@@ -199,6 +199,7 @@ import ExpirationDateIndicator from '../../ExpirationDateIndicator.vue'
 import { ContextualHelper, isComposingEvent } from '@opencloud-eu/design-system/helpers'
 import CopyPrivateLink from '../../../../Shares/CopyPrivateLink.vue'
 import { useOpenXchangeContacts } from '../../../../../composables/openXchange'
+import { useTimeoutFn } from '@vueuse/core'
 
 type DropDownShouldOpenOptions = { open: boolean; search: string }
 
@@ -281,18 +282,21 @@ const onClose = () => {
   isOpen.value = false
 }
 
+const { start: startSavingDelay, stop: stopSavingDelay } = useTimeoutFn(
+  () => {
+    savingDelayed.value = true
+  },
+  700,
+  { immediate: false }
+)
+
 watch(saving, (newValue) => {
-  if (!newValue) {
-    savingDelayed.value = false
+  if (newValue) {
+    startSavingDelay()
     return
   }
-  setTimeout(() => {
-    if (!unref(saving)) {
-      savingDelayed.value = false
-      return
-    }
-    savingDelayed.value = true
-  }, 700)
+  stopSavingDelay()
+  savingDelayed.value = false
 })
 
 const setInitialSelectedRole = () => {

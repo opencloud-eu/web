@@ -1203,53 +1203,6 @@ export const announceGuestContext = ({
   )
 }
 
-export const setViewOptions = ({ resourcesStore }: { resourcesStore: ResourcesStore }) => {
-  /**
-   *   Storage returns a string so we need to convert it into a boolean
-   */
-  const areHiddenFilesShown = window.localStorage.getItem('oc_hiddenFilesShown') || 'false'
-  const areHiddenFilesShownBoolean = areHiddenFilesShown === 'true'
-
-  if (areHiddenFilesShownBoolean !== resourcesStore.areHiddenFilesShown) {
-    resourcesStore.setAreHiddenFilesShown(areHiddenFilesShownBoolean)
-  }
-
-  const areFileExtensionsShown = window.localStorage.getItem('oc_fileExtensionsShown') || 'true'
-  const areFileExtensionsShownBoolean = areFileExtensionsShown === 'true'
-
-  if (areFileExtensionsShownBoolean !== resourcesStore.areFileExtensionsShown) {
-    resourcesStore.setAreFileExtensionsShown(areFileExtensionsShownBoolean)
-  }
-
-  const areWebDavDetailsShown = window.localStorage.getItem('oc_webDavDetailsShown') || 'false'
-  const areWebDavDetailsShownBoolean = areWebDavDetailsShown === 'true'
-
-  if (areWebDavDetailsShownBoolean !== resourcesStore.areWebDavDetailsShown) {
-    resourcesStore.setAreWebDavDetailsShown(areWebDavDetailsShownBoolean)
-  }
-
-  const areDisabledSpaceShown = window.localStorage.getItem('oc_disabledSpacesShown') || 'true'
-  const areDisabledSpaceShownBoolean = areDisabledSpaceShown === 'true'
-
-  if (areDisabledSpaceShownBoolean !== resourcesStore.areDisabledSpacesShown) {
-    resourcesStore.setAreDisabledSpacesShown(areDisabledSpaceShownBoolean)
-  }
-
-  const areEmptyTrashesShown = window.localStorage.getItem('oc_emptyTrashesShown') || 'true'
-  const areEmptyTrashesShownBoolean = areEmptyTrashesShown === 'true'
-
-  if (areEmptyTrashesShownBoolean !== resourcesStore.areEmptyTrashesShown) {
-    resourcesStore.setAreEmptyTrashesShown(areEmptyTrashesShownBoolean)
-  }
-
-  const areFoldersSortedFirst = window.localStorage.getItem('oc_foldersSortedFirst') || 'true'
-  const areFoldersSortedFirstBoolean = areFoldersSortedFirst === 'true'
-
-  if (areFoldersSortedFirstBoolean !== resourcesStore.areFoldersSortedFirst) {
-    resourcesStore.setAreFoldersSortedFirst(areFoldersSortedFirstBoolean)
-  }
-}
-
 export const announceCapabilities = async ({
   capabilityStore,
   clientService

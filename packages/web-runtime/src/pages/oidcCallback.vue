@@ -10,7 +10,8 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, unref } from 'vue'
+import { onMounted, ref, unref } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import {
   useEmbedMode,
   useRoute,
@@ -58,7 +59,7 @@ onMounted(() => {
 
   if (unref(isDelegatingAuthentication)) {
     console.debug('[page:oidcCallback:hook:mounted] - adding update-token event listener')
-    window.addEventListener('message', handleRequestedTokenEvent)
+    useEventListener(window, 'message', handleRequestedTokenEvent)
     console.debug('[page:oidcCallback:hook:mounted] - requesting delegated access_token')
     postMessage<void>('opencloud-embed:request-token')
 
@@ -66,14 +67,5 @@ onMounted(() => {
   }
 
   authService.signInCallback()
-})
-
-onBeforeUnmount(() => {
-  if (!unref(isDelegatingAuthentication)) {
-    return
-  }
-
-  console.debug('[page:oidcCallback:hook:beforeUnmount] - removing update-token event listener')
-  window.removeEventListener('message', handleRequestedTokenEvent)
 })
 </script>

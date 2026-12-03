@@ -33,7 +33,7 @@
             <oc-icon name="close" fill-type="line" />
           </oc-button>
         </template>
-        <div ref="bottomDrawerCardBodyRef" data-oc-drop-container>
+        <div ref="bottomDrawerCardBodyRef" data-oc-drop-container @click="onChildClicked">
           <slot />
         </div>
       </oc-card>
@@ -44,7 +44,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, unref, useTemplateRef, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { onKeyStroke } from '@vueuse/core'
+import { onKeyStroke, useEventListener } from '@vueuse/core'
 import OcButton from '../OcButton/OcButton.vue'
 import OcCard from '../OcCard/OcCard.vue'
 import OcBottomDrawer from '../OcBottomDrawer/OcBottomDrawer.vue'
@@ -146,7 +146,6 @@ const unregisterDropElement = (dropElement: HTMLElement | null) => {
     return
   }
 
-  dropElement.removeEventListener('click', onChildClicked)
   unregisterOpenDrop(dropElement)
 }
 
@@ -186,7 +185,7 @@ onMounted(() => {
     return
   }
 
-  document.querySelector(toggle)?.addEventListener('click', show)
+  useEventListener(document.querySelector(toggle), 'click', show)
 })
 
 watch(bottomDrawerCardBodyRef, (dropElement, previousDropElement) => {
@@ -195,7 +194,6 @@ watch(bottomDrawerCardBodyRef, (dropElement, previousDropElement) => {
     return
   }
 
-  dropElement.addEventListener('click', onChildClicked)
   registerOpenDrop(dropElement, {
     getAnchor: () => (toggle ? document.querySelector<HTMLElement>(toggle) : null),
     hide
@@ -206,10 +204,6 @@ watch(bottomDrawerCardBodyRef, (dropElement, previousDropElement) => {
 })
 
 onBeforeUnmount(() => {
-  if (registerClickHandler) {
-    document.querySelector(toggle)?.removeEventListener('click', show)
-  }
-
   if (unref(drawer)) {
     closeDrawer(unref(drawer).id)
   }

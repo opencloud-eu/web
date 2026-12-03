@@ -90,7 +90,7 @@
 </template>
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, Ref, ref, unref, useTemplateRef } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useIntervalFn } from '@vueuse/core'
 import isEmpty from 'lodash-es/isEmpty'
 import escapeHtml from 'lodash-es/escape'
 import {
@@ -122,7 +122,11 @@ const { showErrorMessage } = useMessages()
 
 const notificationsDrop = useTemplateRef<InstanceType<typeof OcDrop>>('notificationsDrop')
 const notifications: Ref<Notification[]> = ref([])
-const notificationsInterval = ref<ReturnType<typeof setInterval>>()
+const { resume: startPolling } = useIntervalFn(
+  () => fetchNotificationsTask.perform(),
+  POLLING_INTERVAL,
+  { immediate: false }
+)
 // the getter would open a new stream after logout reset the old one
 let sseStream: EventSource | undefined
 
@@ -287,15 +291,12 @@ onMounted(() => {
     sseStream = clientService.sseAuthenticated
     sseStream.addEventListener(MESSAGE_TYPE.NOTIFICATION, onSSENotificationEvent)
   } else {
-    notificationsInterval.value = setInterval(() => {
-      fetchNotificationsTask.perform()
-    }, POLLING_INTERVAL)
+    startPolling()
   }
 })
 
 onUnmounted(() => {
   sseStream?.removeEventListener(MESSAGE_TYPE.NOTIFICATION, onSSENotificationEvent)
   sseStream = undefined
-  clearInterval(unref(notificationsInterval))
 })
 </script>

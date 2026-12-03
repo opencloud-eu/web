@@ -1,12 +1,15 @@
 import { defineStore } from 'pinia'
 import { computed, nextTick, ref, unref } from 'vue'
-import { useLocalStorage } from '../localStorage'
+import { useLocalStorage } from '@vueuse/core'
 import { useEmbedMode } from '../embedMode'
 import { useIsMobile } from '@opencloud-eu/design-system/composables'
 
 export const useSideBar = defineStore('sideBar', () => {
   const { isEnabled: isEmbedModeEnabled } = useEmbedMode()
-  const isSideBarOpenLocalStorage = useLocalStorage(`oc_sideBarOpen`, false)
+  const isSideBarOpenLocalStorage = useLocalStorage('oc_sideBarOpen', false, {
+    listenToStorageChanges: false,
+    writeDefaults: false
+  })
   const { isMobile } = useIsMobile()
 
   const isSideBarOpenIsolated = ref(false)

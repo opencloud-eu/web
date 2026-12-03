@@ -74,6 +74,7 @@ import {
   unregisterOpenDrop
 } from './dropRegistry'
 import { getFocusableItems } from '../../helpers/getFocusableElements'
+import { useTimeoutFn } from '@vueuse/core'
 
 export interface Props {
   /**
@@ -521,21 +522,16 @@ const handleAnchorKeydown = async (event: Event) => {
   }
 }
 
-let hoverCloseTimeout: ReturnType<typeof setTimeout> | null = null
-
-const clearHoverTimeout = () => {
-  if (hoverCloseTimeout !== null) {
-    clearTimeout(hoverCloseTimeout)
-    hoverCloseTimeout = null
-  }
-}
+const { start: scheduleHoverClose, stop: clearHoverTimeout } = useTimeoutFn(hideDrop, 100, {
+  immediate: false
+})
 
 const handleDropMouseEnter = () => {
   clearHoverTimeout()
 }
 
 const handleDropMouseLeave = () => {
-  hoverCloseTimeout = setTimeout(hideDrop, 100)
+  scheduleHoverClose()
 }
 
 const handleAnchorClick = async () => {
@@ -554,7 +550,7 @@ const handleAnchorMouseEnter = () => {
 }
 
 const handleAnchorMouseLeave = () => {
-  hoverCloseTimeout = setTimeout(hideDrop, 100)
+  scheduleHoverClose()
 }
 
 const setupAriaAttributes = () => {
@@ -608,7 +604,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  clearHoverTimeout()
   if (unref(drop)) {
     unregisterOpenDrop(unref(drop))
   }

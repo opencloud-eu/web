@@ -49,7 +49,7 @@ import { DateTime, Duration } from 'luxon'
 import { useTask } from 'vue-concurrency'
 import { useGettext } from 'vue3-gettext'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useIntervalFn } from '@vueuse/core'
 
 import AppTopBar from '../AppTopBar.vue'
 import ErrorScreen from './PartialViews/ErrorScreen.vue'
@@ -402,14 +402,8 @@ const hasUnsavedWork = computed(
   () => unref(isDirty) || (!unref(isReadOnly) && unref(yjsSession?.hasPendingContent))
 )
 
-watch(hasUnsavedWork, (dirty) => {
-  // Prevent reload if there are changes
-  if (dirty) {
-    window.addEventListener('beforeunload', preventUnload)
-  } else {
-    window.removeEventListener('beforeunload', preventUnload)
-  }
-})
+// Prevent reload if there are changes
+useEventListener(() => (unref(hasUnsavedWork) ? window : null), 'beforeunload', preventUnload)
 
 const { applicationMeta } = useAppMeta({ applicationId, appsStore })
 
@@ -965,7 +959,17 @@ const topBarSaveAction = computed<FileAction>(() => {
   }
 })
 
-let autosaveIntervalId: ReturnType<typeof setInterval> = null
+function autosave() {
+  if (unref(isConflicted) || saveFileTask.isRunning) {
+    return
+  }
+  save()
+}
+
+const { resume: startAutosave } = useIntervalFn(autosave, () => unref(autosaveInterval) * 1000, {
+  immediate: false
+})
+
 onMounted(() => {
   deleteResourceEventToken = eventBus.subscribe(
     'runtime.resource.deleted',
@@ -983,32 +987,15 @@ onMounted(() => {
   if (!unref(autosaveInterval)) {
     return
   }
-  autosaveIntervalId = setInterval(
-    () => {
-      if (unref(isConflicted) || saveFileTask.isRunning) {
-        return
-      }
-      save()
-    },
-    unref(autosaveInterval) * 1000
-  )
+  startAutosave()
 })
 onBeforeUnmount(() => {
   eventBus.unsubscribe('runtime.resource.deleted', deleteResourceEventToken)
   unregisterAppBarExtension()
 
-  window.removeEventListener('beforeunload', preventUnload)
-
   if (unref(hasProp('url'))) {
     revokeUrl(url.value)
   }
-
-  if (!unref(isEditor)) {
-    return
-  }
-
-  clearInterval(autosaveIntervalId)
-  autosaveIntervalId = null
 })
 
 const { bindKeyAction } = useKeyboardActions({ skipDisabledKeyBindingsCheck: true })

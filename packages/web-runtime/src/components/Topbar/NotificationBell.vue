@@ -24,6 +24,7 @@ import { computed, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { ref } from 'vue'
 import { watch } from 'vue'
+import { useTimeoutFn } from '@vueuse/core'
 
 const { notificationCount } = defineProps<{
   notificationCount: number
@@ -43,13 +44,19 @@ const notificationsLabel = computed(() =>
     : $gettext('Notifications')
 )
 
+const { start: startAnimationTimeout } = useTimeoutFn(
+  () => {
+    animate.value = false
+  },
+  600,
+  { immediate: false }
+)
+
 watch(
   () => notificationCount,
   () => {
     animate.value = true
-    setTimeout(() => {
-      animate.value = false
-    }, 600)
+    startAnimationTimeout()
   }
 )
 </script>

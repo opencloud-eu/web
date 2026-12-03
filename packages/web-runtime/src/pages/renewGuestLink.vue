@@ -44,9 +44,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, unref, watch } from 'vue'
+import { computed, onMounted, ref, unref, watch } from 'vue'
 import { useTask } from 'vue-concurrency'
-import { useIntervalFn } from '@vueuse/core'
+import { useEventListener, useIntervalFn } from '@vueuse/core'
 import { useGettext } from 'vue3-gettext'
 import { call } from '@opencloud-eu/web-client'
 import { GuestLinkErrorErrorTypeEnum } from '@opencloud-eu/web-client/graph/generated'
@@ -285,8 +285,9 @@ function onStorage() {
   renewal.value = pendingRenewal
 }
 
+useEventListener(window, 'storage', onStorage)
+
 onMounted(() => {
-  window.addEventListener('storage', onStorage)
   if (
     authService.hasGuestSession(unref(permissionId)) ||
     queryItemAsString(unref(resume)) === 'true'
@@ -295,9 +296,5 @@ onMounted(() => {
     return
   }
   startRenewal()
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('storage', onStorage)
 })
 </script>

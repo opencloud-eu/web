@@ -19,14 +19,8 @@
 </template>
 
 <script setup lang="ts">
-import {
-  ComponentPublicInstance,
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  unref,
-  useTemplateRef
-} from 'vue'
+import { ComponentPublicInstance, computed, onMounted, unref, useTemplateRef } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { createVirtualCursorElement, useResourcesStore } from '@opencloud-eu/web-pkg'
 import { SpaceResource } from '@opencloud-eu/web-client'
 import { ActionMenuItem } from '@opencloud-eu/web-pkg'
@@ -70,12 +64,11 @@ const handleContextMenu = (event: Event) => {
   unref(drop)?.show({ anchorElement })
 }
 
-let filesViewWrapper: Element | undefined
 onMounted(() => {
-  filesViewWrapper = document.getElementsByClassName('files-view-wrapper')[0]
-  filesViewWrapper?.addEventListener('contextmenu', handleContextMenu)
-})
-onBeforeUnmount(() => {
-  filesViewWrapper?.removeEventListener('contextmenu', handleContextMenu)
+  useEventListener(
+    document.getElementsByClassName('files-view-wrapper')[0],
+    'contextmenu',
+    handleContextMenu
+  )
 })
 </script>
