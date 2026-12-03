@@ -133,7 +133,8 @@ export const useCapabilityStore = defineStore('capabilities', () => {
   )
 
   const tusMaxChunkSize = computed(() => unref(capabilities).files.tus_support?.max_chunk_size)
-  const tusExtension = computed(() => unref(capabilities).files.tus_support?.extension)
+  // server sends tus_support: null without tus, which overwrites the default on merge
+  const tusExtension = computed(() => unref(capabilities).files.tus_support?.extension ?? '')
   const tusHttpMethodOverride = computed(
     () => unref(capabilities).files.tus_support?.http_method_override
   )
