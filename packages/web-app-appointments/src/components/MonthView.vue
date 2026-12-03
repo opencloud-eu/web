@@ -169,7 +169,8 @@ const {
   days: CalendarDay[]
   currentMonth: Date
   selectedDate: Date
-  occurrencesByDay: Record<string, AppointmentOccurrence[]>
+  // days without appointments have no entry
+  occurrencesByDay: Partial<Record<string, AppointmentOccurrence[]>>
   calendarColorById: Record<string, string | undefined>
   hasSelectedCalendars?: boolean
   isLoading: boolean
@@ -268,7 +269,7 @@ watch(
     if (dayOfMonth) {
       const monthDays = days.filter(({ isCurrentMonth }) => isCurrentMonth)
       const day = monthDays[Math.min(dayOfMonth, monthDays.length) - 1]
-      focusDay(days.indexOf(day))
+      void focusDay(days.indexOf(day))
       return
     }
 
@@ -287,7 +288,7 @@ function selectDay(day: CalendarDay) {
 }
 
 async function focusDay(index: number) {
-  const day = days[Math.min(Math.max(index, 0), days.length - 1)]
+  const day = days.at(Math.min(Math.max(index, 0), days.length - 1))
   if (!day) {
     return
   }
@@ -310,22 +311,22 @@ function onGridKeydown(event: KeyboardEvent) {
 
   switch (event.key) {
     case 'ArrowLeft':
-      focusDay(index - 1)
+      void focusDay(index - 1)
       break
     case 'ArrowRight':
-      focusDay(index + 1)
+      void focusDay(index + 1)
       break
     case 'ArrowUp':
-      focusDay(index - DAYS_PER_WEEK)
+      void focusDay(index - DAYS_PER_WEEK)
       break
     case 'ArrowDown':
-      focusDay(index + DAYS_PER_WEEK)
+      void focusDay(index + DAYS_PER_WEEK)
       break
     case 'Home':
-      focusDay(index - (index % DAYS_PER_WEEK))
+      void focusDay(index - (index % DAYS_PER_WEEK))
       break
     case 'End':
-      focusDay(index + DAYS_PER_WEEK - 1 - (index % DAYS_PER_WEEK))
+      void focusDay(index + DAYS_PER_WEEK - 1 - (index % DAYS_PER_WEEK))
       break
     case 'PageUp':
       dayOfMonthToFocus.value = days[index].dayOfMonth
