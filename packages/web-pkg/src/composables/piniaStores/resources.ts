@@ -102,7 +102,7 @@ export const useResourcesStore = defineStore('resources', () => {
     selectedIds.value = []
   }
 
-  // counter because folder loads can overlap
+  // counter because loads can overlap
   const runningResourceLoads = ref(0)
   const resourcesLoading = computed(() => unref(runningResourceLoads) > 0)
 

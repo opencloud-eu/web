@@ -12,7 +12,8 @@ import {
   ResourceTransfer,
   TransferType,
   useGetMatchingSpace,
-  usePasteWorker
+  usePasteWorker,
+  useResourcesStore
 } from '@opencloud-eu/web-pkg'
 import { useFileActionsPaste } from '../../../../../src/composables/actions/files'
 
@@ -61,6 +62,21 @@ describe('paste', () => {
     await workerCallback({ successful: [copied], failed: [] })
 
     expect(showResultMessage).toHaveBeenCalledWith([], [copied], TransferType.COPY)
+  })
+  it('marks resources as loading until the pasted resources are in the store', async () => {
+    const pasted = mock<Resource>({ id: 'pasted', path: '/b/file.txt' })
+    let loadingDuringFetch: boolean
+    const { mocks, workerCallback } = await paste({ transferType: TransferType.COPY })
+    mocks.$clientService.webdav.getFileInfo.mockImplementation(() => {
+      loadingDuringFetch = useResourcesStore().resourcesLoading
+      return Promise.resolve(pasted)
+    })
+    await workerCallback({ successful: [pasted], failed: [] })
+
+    const resourcesStore = useResourcesStore()
+    expect(loadingDuringFetch).toBe(true)
+    expect(resourcesStore.resourcesLoading).toBe(false)
+    expect(resourcesStore.resources).toEqual([pasted])
   })
 })
 

@@ -77,38 +77,51 @@ export function useFileActionsDuplicate() {
       }
     }
 
-    await Promise.all(
-      duplicationTargets.map(({ source, path }) =>
-        duplicateQueue.add(async () => {
-          try {
-            await clientService.webdav.copyFiles(space, source, space, { path })
-          } catch (error) {
-            console.error(error)
-            errors.push(error as Error)
-            return
-          }
+    let isTrackingLoad = false
+    try {
+      await Promise.all(
+        duplicationTargets.map(({ source, path }) =>
+          duplicateQueue.add(async () => {
+            try {
+              await clientService.webdav.copyFiles(space, source, space, { path })
+            } catch (error) {
+              console.error(error)
+              errors.push(error as Error)
+              return
+            }
 
-          try {
-            duplicatedResources.push(await clientService.webdav.getFileInfo(space, { path }))
-          } catch (error) {
-            // copy succeeded, only the file list update is skipped
-            console.error(error)
-          }
+            if (!isTrackingLoad) {
+              // SSE file events wait for running loads, the responses may predate them
+              resourcesStore.startResourcesLoading()
+              isTrackingLoad = true
+            }
+
+            try {
+              duplicatedResources.push(await clientService.webdav.getFileInfo(space, { path }))
+            } catch (error) {
+              // copy succeeded, only the file list update is skipped
+              console.error(error)
+            }
+          })
+        )
+      )
+
+      if (isShareSpaceResource(space)) {
+        duplicatedResources.forEach((resource) => {
+          resource.remoteItemId = space.id
         })
-      )
-    )
+      }
 
-    if (isShareSpaceResource(space)) {
-      duplicatedResources.forEach((resource) => {
-        resource.remoteItemId = space.id
-      })
-    }
-
-    if (duplicatedResources.length && originalCurrentFolderId === unref(currentFolder)?.id) {
-      const currentFolderPath = unref(currentFolder)?.path
-      resourcesStore.upsertResources(
-        duplicatedResources.filter((resource) => dirname(resource.path) === currentFolderPath)
-      )
+      if (duplicatedResources.length && originalCurrentFolderId === unref(currentFolder)?.id) {
+        const currentFolderPath = unref(currentFolder)?.path
+        resourcesStore.upsertResources(
+          duplicatedResources.filter((resource) => dirname(resource.path) === currentFolderPath)
+        )
+      }
+    } finally {
+      if (isTrackingLoad) {
+        resourcesStore.finishResourcesLoading()
+      }
     }
 
     if (errors.length) {

@@ -11,7 +11,8 @@ import {
   ResourceTransfer,
   useGetMatchingSpace,
   useModals,
-  usePasteWorker
+  usePasteWorker,
+  useResourcesStore
 } from '@opencloud-eu/web-pkg'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
@@ -71,6 +72,55 @@ describe('copy', () => {
           expect.anything()
         )
         expect(startWorker).toHaveBeenCalled()
+      })
+
+      it('marks resources as loading until the copied resources are in the store', async () => {
+        const currentFolder = { ...mock<Resource>(), id: 'cf-1', path: '/target' } as Resource
+        const sourceResource = {
+          ...mock<Resource>(),
+          id: 'source',
+          path: '/a/file.txt'
+        } as Resource
+        const copiedResource = mock<Resource>({ id: 'copy', path: '/target/file.txt' })
+        let workerCallback: (result: { successful: Resource[]; failed: unknown[] }) => Promise<void>
+        const startWorker = vi.fn((_, callback) => {
+          workerCallback = callback
+        }) as unknown as StartWorker
+
+        vi.mocked(ResourceTransfer).mockImplementation(
+          class {
+            getTransferData = vi.fn().mockResolvedValue([{}])
+            showResultMessage = vi.fn()
+          } as unknown as typeof ResourceTransfer
+        )
+
+        let callbackFn: (resources: Resource[]) => Promise<void>
+        const { mocks } = getWrapper({
+          currentFolder,
+          startWorker,
+          setup: ({ actions }) => {
+            const { dispatchModal } = useModals()
+            unref(actions)[0].handler({
+              space: mock<SpaceResource>(),
+              resources: [sourceResource]
+            })
+            callbackFn = vi.mocked(dispatchModal).mock.calls[0][0].customComponentAttrs()
+              .callbackFn as typeof callbackFn
+          }
+        })
+        mocks.$clientService.webdav.getFileInfo.mockResolvedValue(copiedResource)
+
+        await callbackFn([currentFolder])
+        await workerCallback({ successful: [sourceResource], failed: [] })
+
+        const resourcesStore = useResourcesStore()
+        const [start] = vi.mocked(resourcesStore.startResourcesLoading).mock.invocationCallOrder
+        const [load] = mocks.$clientService.webdav.getFileInfo.mock.invocationCallOrder
+        const [upsert] = vi.mocked(resourcesStore.upsertResources).mock.invocationCallOrder
+        const [finish] = vi.mocked(resourcesStore.finishResourcesLoading).mock.invocationCallOrder
+        expect(start).toBeLessThan(load)
+        expect(upsert).toBeLessThan(finish)
+        expect(resourcesStore.upsertResources).toHaveBeenCalledWith([copiedResource])
       })
     })
 

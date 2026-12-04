@@ -134,29 +134,35 @@ export const useFileUpload = (space: Ref<SpaceResource>) => {
       return
     }
 
-    const topLevelNames = listFolder ? undefined : getTopLevelNames(files, folder)
-    let resources: Resource[]
-    // loading each item only pays off if the folder holds many more items than were uploaded
-    if (
-      !topLevelNames ||
-      topLevelNames.length > TARGETED_REFRESH_MAX_ITEMS ||
-      topLevelNames.length >= resourcesStore.resources.length
-    ) {
-      resources = (await clientService.webdav.listFiles(unref(space), { path: folder.path }))
-        .children
-    } else {
-      resources = await loadResources(topLevelNames, folder)
-    }
+    // SSE file events wait for running loads, the response may predate them
+    resourcesStore.startResourcesLoading()
+    try {
+      const topLevelNames = listFolder ? undefined : getTopLevelNames(files, folder)
+      let resources: Resource[]
+      // loading each item only pays off if the folder holds many more items than were uploaded
+      if (
+        !topLevelNames ||
+        topLevelNames.length > TARGETED_REFRESH_MAX_ITEMS ||
+        topLevelNames.length >= resourcesStore.resources.length
+      ) {
+        resources = (await clientService.webdav.listFiles(unref(space), { path: folder.path }))
+          .children
+      } else {
+        resources = await loadResources(topLevelNames, folder)
+      }
 
-    if (isShareSpaceResource(unref(space))) {
-      // TODO: remove when server returns share id for federated shares in propfind response
-      resources.forEach((r) => (r.remoteItemId = unref(space).id))
-    }
+      if (isShareSpaceResource(unref(space))) {
+        // TODO: remove when server returns share id for federated shares in propfind response
+        resources.forEach((r) => (r.remoteItemId = unref(space).id))
+      }
 
-    const existingEtags = new Map(resourcesStore.resources.map((r) => [r.id, r.etag]))
-    const changedResources = resources.filter((r) => existingEtags.get(r.id) !== r.etag)
-    if (changedResources.length) {
-      resourcesStore.upsertResources(changedResources)
+      const existingEtags = new Map(resourcesStore.resources.map((r) => [r.id, r.etag]))
+      const changedResources = resources.filter((r) => existingEtags.get(r.id) !== r.etag)
+      if (changedResources.length) {
+        resourcesStore.upsertResources(changedResources)
+      }
+    } finally {
+      resourcesStore.finishResourcesLoading()
     }
   }
 
