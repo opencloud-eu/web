@@ -66,7 +66,6 @@ import {
 import { useIsMobile } from '../../composables'
 import OcMobileDrop from './OcMobileDrop.vue'
 import OcCard from '../OcCard/OcCard.vue'
-import { useEventListeners } from './useEventListeners'
 import {
   hideAncestorDrops,
   isInDropChain,
@@ -74,7 +73,7 @@ import {
   unregisterOpenDrop
 } from './dropRegistry'
 import { getFocusableItems } from '../../helpers/getFocusableElements'
-import { useTimeoutFn } from '@vueuse/core'
+import { useEventListener, useMounted, useTimeoutFn } from '@vueuse/core'
 
 export interface Props {
   /**
@@ -189,9 +188,10 @@ defineSlots<Slots>()
 defineOptions({ inheritAttrs: false })
 
 const attrs = useAttrs()
-const { registerEventListener, unregisterEventListeners } = useEventListeners()
 const { isMobile } = useIsMobile()
+const isMounted = useMounted()
 const isOpen = ref(false)
+let openDropListeners: AbortController | null = null
 
 const useBottomDrawer = computed(() => unref(isMobile) && !enforceDropOnMobile)
 const bottomDrawerRef = useTemplateRef<typeof OcMobileDrop>('bottomDrawerRef')
@@ -369,24 +369,29 @@ const showDrop = async ({
   emit('showDrop')
 
   registerOpenDrop(unref(drop), { getAnchor: getAnchorElement, hide: hideDrop })
+  listenWhileOpen(unref(drop))
+}
 
-  registerEventListener(document, 'click', handleDropClickOutside, 'document', {
-    capture: true
-  })
-  registerEventListener(document, 'contextmenu', handleDropClickOutside, 'document', {
-    capture: true
-  })
-  registerEventListener(unref(drop), 'keydown', handleDropKeydown, 'drop')
-
+const listenWhileOpen = (dropEl: HTMLElement) => {
+  stopListening()
+  openDropListeners = new AbortController()
+  const { signal } = openDropListeners
+  document.addEventListener('click', handleDropClickOutside, { capture: true, signal })
+  document.addEventListener('contextmenu', handleDropClickOutside, { capture: true, signal })
+  dropEl.addEventListener('keydown', handleDropKeydown, { signal })
   if (!isMenu) {
     // when the drop is not a menu, we need to close it when the user leaves the drop after tabbing through it
-    registerEventListener(unref(drop), 'focusout', handleDropFocusOut, 'drop')
+    dropEl.addEventListener('focusout', handleDropFocusOut, { signal })
   }
-
   if (mode === 'hover') {
-    registerEventListener(unref(drop), 'mouseenter', handleDropMouseEnter, 'drop')
-    registerEventListener(unref(drop), 'mouseleave', handleDropMouseLeave, 'drop')
+    dropEl.addEventListener('mouseenter', handleDropMouseEnter, { signal })
+    dropEl.addEventListener('mouseleave', handleDropMouseLeave, { signal })
   }
+}
+
+const stopListening = () => {
+  openDropListeners?.abort()
+  openDropListeners = null
 }
 
 const hideDrop = () => {
@@ -395,7 +400,7 @@ const hideDrop = () => {
   if (unref(drop)) {
     unregisterOpenDrop(unref(drop))
   }
-  unregisterEventListeners(['drop', 'document'])
+  stopListening()
   activeAnchorElement = null
   isOpen.value = false
   unref(anchor)?.setAttribute('aria-expanded', 'false')
@@ -568,38 +573,38 @@ const onDropHide = () => {
   emit('hideDrop')
 }
 
-const setupAnchorEvents = () => {
-  const anchorEl = unref(anchor)
-  if (!anchorEl || unref(useBottomDrawer)) {
-    return
+// the anchor is looked up in the DOM, which is only complete once the drop is mounted
+const anchorListenerTarget = computed(() => {
+  if (!unref(isMounted) || unref(useBottomDrawer) || mode === 'manual') {
+    return null
   }
-
-  switch (mode) {
-    case 'click':
-      registerEventListener(anchorEl, 'click', handleAnchorClick, 'anchor')
-      registerEventListener(anchorEl, 'keydown', handleAnchorKeydown, 'anchor')
-      break
-    case 'hover':
-      registerEventListener(anchorEl, 'keydown', handleAnchorKeydown, 'anchor')
-      registerEventListener(anchorEl, 'mouseenter', handleAnchorMouseEnter, 'anchor')
-      registerEventListener(anchorEl, 'mouseleave', handleAnchorMouseLeave, 'anchor')
-      break
-    case 'manual':
-      break
-  }
-}
+  return unref(anchor)
+})
+useEventListener(anchorListenerTarget, 'keydown', handleAnchorKeydown)
+useEventListener(
+  () => (mode === 'click' ? unref(anchorListenerTarget) : null),
+  'click',
+  handleAnchorClick
+)
+useEventListener(
+  () => (mode === 'hover' ? unref(anchorListenerTarget) : null),
+  'mouseenter',
+  handleAnchorMouseEnter
+)
+useEventListener(
+  () => (mode === 'hover' ? unref(anchorListenerTarget) : null),
+  'mouseleave',
+  handleAnchorMouseLeave
+)
 
 watch(useBottomDrawer, () => {
   setupAriaAttributes()
   if (unref(useBottomDrawer)) {
-    unregisterEventListeners()
-  } else {
-    setupAnchorEvents()
+    stopListening()
   }
 })
 
 onMounted(() => {
-  setupAnchorEvents()
   setupAriaAttributes()
 })
 
@@ -607,7 +612,7 @@ onBeforeUnmount(() => {
   if (unref(drop)) {
     unregisterOpenDrop(unref(drop))
   }
-  unregisterEventListeners()
+  stopListening()
   activeAnchorElement = null
 
   unref(anchor)?.removeAttribute('aria-expanded')
