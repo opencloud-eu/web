@@ -1,4 +1,10 @@
-import { buildSpace, getSpaceManagers, SpaceResource } from '../../../../src/helpers/space'
+import {
+  buildPublicSpaceResource,
+  buildSpace,
+  getSpaceManagers,
+  SpaceResource
+} from '../../../../src/helpers/space'
+import { DavProperty } from '../../../../src/webdav/constants'
 import { mock } from 'vitest-mock-extended'
 import { Ability, GraphSharePermission } from '@opencloud-eu/web-client'
 import { Drive, Permission, User } from '@opencloud-eu/web-client/graph/generated'
@@ -346,5 +352,28 @@ describe('getSpaceManagers', () => {
       // the permissions of the space itself are not reordered
       expect(space.root.permissions.map(({ id }) => id)).toEqual(serverOrder)
     }
+  })
+})
+
+describe('buildPublicSpaceResource', () => {
+  it('maps the owner and their display name of a public link', () => {
+    const space = buildPublicSpaceResource({
+      id: 'token',
+      publicLinkType: 'public-link',
+      props: {
+        [DavProperty.PublicLinkShareOwner]: 'einstein',
+        [DavProperty.OwnerDisplayName]: 'Albert Einstein'
+      }
+    })
+    expect(space.publicLinkShareOwner).toBe('einstein')
+    expect(space.publicLinkShareOwnerDisplayName).toBe('Albert Einstein')
+  })
+  it('leaves the display name out when the server does not return it', () => {
+    const space = buildPublicSpaceResource({
+      id: 'token',
+      publicLinkType: 'public-link',
+      props: { [DavProperty.PublicLinkShareOwner]: 'einstein' }
+    })
+    expect(space).not.toHaveProperty('publicLinkShareOwnerDisplayName')
   })
 })

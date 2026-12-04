@@ -94,6 +94,8 @@ export function buildPublicSpaceResource(
   const publicLinkExpiration = data.props?.[DavProperty.PublicLinkExpiration]
   const publicLinkShareDate = data.props?.[DavProperty.PublicLinkShareDate]
   const publicLinkShareOwner = data.props?.[DavProperty.PublicLinkShareOwner]
+  // with public link auth the server returns the link creator's display name here
+  const publicLinkShareOwnerDisplayName = data.props?.[DavProperty.OwnerDisplayName]
   const publicLinkType = data.publicLinkType
 
   let driveAlias: string
@@ -121,6 +123,7 @@ export function buildPublicSpaceResource(
       ...(publicLinkExpiration && { publicLinkExpiration }),
       ...(publicLinkShareDate && { publicLinkShareDate }),
       ...(publicLinkShareOwner && { publicLinkShareOwner }),
+      ...(publicLinkShareOwnerDisplayName && { publicLinkShareOwnerDisplayName }),
       publicLinkType
     }
   )

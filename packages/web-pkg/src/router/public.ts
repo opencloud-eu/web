@@ -48,7 +48,8 @@ export const buildRoutes = (components: RouteComponents): RouteRecordRaw[] => [
         component: components.FilesDrop,
         meta: {
           authContext: 'publicLink',
-          title: $gettext('Public file upload')
+          title: $gettext('Public file upload'),
+          hasSideBar: false
         }
       }
     ]

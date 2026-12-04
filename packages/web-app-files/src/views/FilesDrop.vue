@@ -270,7 +270,9 @@ watch(loading, async (newLoadValue) => {
 })
 
 const pageTitle = computed(() => $gettext(unref(route).meta.title as string))
-const shareOwner = computed(() => unref(share)?.publicLinkShareOwner || '')
+const shareOwner = computed(
+  () => unref(share)?.publicLinkShareOwnerDisplayName || unref(share)?.publicLinkShareOwner || ''
+)
 const titleParts = computed(() => $gettext('Upload files for %{owner}').split('%{owner}'))
 
 const successTitle = computed(() =>
