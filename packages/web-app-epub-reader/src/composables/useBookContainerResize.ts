@@ -1,6 +1,7 @@
 import { Location, Rendition } from 'epubjs'
 import { throttle } from 'lodash-es'
-import { onBeforeUnmount, Ref, unref, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import { computed, onBeforeUnmount, Ref, unref, watch } from 'vue'
 
 const THROTTLE_MS = 50
 
@@ -24,31 +25,23 @@ export function useBookContainerResize({
   location,
   container
 }: BookContainerResizeOptions) {
-  let observer: ResizeObserver | undefined
-
   const resizeRendition = throttle(() => {
     // Without a size, epub.js re-measures the container like on window resize (the typings
     // wrongly mark both arguments as required). It's a no-op if the size didn't change.
     unref(rendition)?.resize(undefined, undefined)
   }, THROTTLE_MS)
 
-  function stop() {
-    resizeRendition.cancel()
-    observer?.disconnect()
-    observer = undefined
-  }
+  const target = computed(() =>
+    unref(rendition) && unref(location) ? unref(container) : undefined
+  )
 
-  watch([rendition, location, container], ([currentRendition, currentLocation, element]) => {
-    if (!currentRendition || !currentLocation || !element) {
-      stop()
-      return
+  useResizeObserver(target, () => resizeRendition())
+
+  watch(target, (element) => {
+    if (!element) {
+      resizeRendition.cancel()
     }
-    if (observer) {
-      return
-    }
-    observer = new ResizeObserver(() => resizeRendition())
-    observer.observe(element)
   })
 
-  onBeforeUnmount(stop)
+  onBeforeUnmount(() => resizeRendition.cancel())
 }
