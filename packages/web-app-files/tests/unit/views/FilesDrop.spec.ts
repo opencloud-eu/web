@@ -10,7 +10,7 @@ import {
 import { flushPromises } from '@vue/test-utils'
 import { mock, mockDeep } from 'vitest-mock-extended'
 import { AppLoadingSpinner, ClientService, useGetMatchingSpace } from '@opencloud-eu/web-pkg'
-import { SpaceResource } from '@opencloud-eu/web-client'
+import { PublicSpaceResource, SharePermissionBit, SpaceResource } from '@opencloud-eu/web-client'
 import { ListFilesResult } from '@opencloud-eu/web-client/webdav'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
@@ -30,6 +30,24 @@ describe('FilesDrop view', () => {
       await wrapper.vm.$nextTick()
       expect(wrapper.findComponent(AppLoadingSpinner).exists()).toBeFalsy()
       expect(wrapper.find('resource-upload-stub').exists()).toBeTruthy()
+    })
+  })
+
+  describe('share owner', () => {
+    it('shows the display name of the owner', async () => {
+      const { wrapper } = getMountedWrapper({
+        share: {
+          publicLinkShareOwner: 'einstein',
+          publicLinkShareOwnerDisplayName: 'Albert Einstein'
+        }
+      })
+      await flushPromises()
+      expect(wrapper.find('h2').text()).toBe('Upload files for Albert Einstein')
+    })
+    it('falls back to the username without a display name', async () => {
+      const { wrapper } = getMountedWrapper({ share: { publicLinkShareOwner: 'einstein' } })
+      await flushPromises()
+      expect(wrapper.find('h2').text()).toBe('Upload files for einstein')
     })
   })
 
@@ -83,11 +101,13 @@ describe('FilesDrop view', () => {
 function getMountedWrapper({
   listFilesError,
   userContextReady = false,
-  internalSpace
+  internalSpace,
+  share
 }: {
   listFilesError?: unknown
   userContextReady?: boolean
   internalSpace?: SpaceResource
+  share?: Partial<PublicSpaceResource>
 } = {}) {
   vi.mocked(useGetMatchingSpace).mockImplementation(() =>
     useGetMatchingSpaceMock({ getInternalSpace: () => internalSpace })
@@ -96,6 +116,13 @@ function getMountedWrapper({
   $clientService.webdav.getPathForFileId.mockResolvedValue('/folder')
   if (listFilesError) {
     $clientService.webdav.listFiles.mockRejectedValue(listFilesError)
+  } else if (share) {
+    const resource = { publicLinkPermission: SharePermissionBit.Create, ...share }
+    // plain object: a mock would answer missing props with mock functions
+    $clientService.webdav.listFiles.mockResolvedValue({
+      resource: resource as PublicSpaceResource,
+      children: []
+    })
   } else {
     $clientService.webdav.listFiles.mockResolvedValue(mock<ListFilesResult>())
   }
