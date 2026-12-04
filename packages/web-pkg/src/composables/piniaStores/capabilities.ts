@@ -82,7 +82,6 @@ export const useCapabilityStore = defineStore('capabilities', () => {
   const personalDataExport = computed(() => unref(capabilities).graph['personal-data-export'])
   const status = computed(() => unref(capabilities).core.status)
 
-  const davReports = computed(() => unref(capabilities).dav.reports)
   const davTrashbin = computed(() => unref(capabilities).dav.trashbin)
 
   const spacesMaxQuota = computed(() => unref(capabilities).spaces.max_quota)
@@ -160,7 +159,6 @@ export const useCapabilityStore = defineStore('capabilities', () => {
     supportSSE,
     supportRadicale,
     personalDataExport,
-    davReports,
     davTrashbin,
     spacesMaxQuota,
     spacesDefaultQuota,
