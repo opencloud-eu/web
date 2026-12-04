@@ -104,6 +104,7 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update devdependencies (non-major) [[#4716](https://github.com/opencloud-eu/web/pull/4716)]
 - chore(deps): update devdependencies (non-major) [[#4681](https://github.com/opencloud-eu/web/pull/4681)]
 - chore(deps): update dependency @vitejs/plugin-vue to v6.1.1 [[#4676](https://github.com/opencloud-eu/web/pull/4676)]
 - fix(deps): update dependency vue-router to v5.6.1 [[#4687](https://github.com/opencloud-eu/web/pull/4687)]
