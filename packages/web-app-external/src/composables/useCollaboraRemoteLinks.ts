@@ -43,7 +43,7 @@ export function useCollaboraRemoteLinks({
     const { Nonce, Endpoint, PersistentLink } = values
 
     // the endpoint receives an access token, only send it to the Collabora server that asked
-    if (typeof Nonce !== 'string' || new URL(Endpoint).origin !== origin) {
+    if (!Nonce || new URL(Endpoint).origin !== origin) {
       console.error('UI_GetPermanentLink: missing Nonce or Endpoint not on the Collabora origin')
       return
     }
@@ -87,6 +87,7 @@ export function useCollaboraRemoteLinks({
       const response = await fetch(Endpoint, {
         method: 'POST',
         credentials: 'omit',
+        redirect: 'error',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           Nonce,
@@ -96,9 +97,7 @@ export function useCollaboraRemoteLinks({
               AccessToken: accessToken,
               BaseFileName: picked.name,
               ...(picked.mdate && { LastModifiedTime: toWopiTime(picked.mdate) }),
-              // files shared with the user have a share jail id, the persistent
-              // link needs the real id that resolves for every user
-              PersistentLink: PersistentLink ?? picked.remoteItemId ?? picked.fileId
+              PersistentLink: PersistentLink ?? picked.fileId
             }
           ]
         })

@@ -85,6 +85,7 @@ describe('useCollaboraRemoteLinks', () => {
     expect(init).toMatchObject({
       method: 'POST',
       credentials: 'omit',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/json' }
     })
     expect(JSON.parse(init.body)).toEqual({
@@ -101,14 +102,14 @@ describe('useCollaboraRemoteLinks', () => {
     })
   })
 
-  it('uses the real id of a file shared with the user as PersistentLink', async () => {
+  it('uses the file id, not the id of a shared parent folder, as PersistentLink', async () => {
     await pickFile({}, {
       ...pickedFile,
-      fileId: 'share-jail$share-jail!share-id',
-      remoteItemId: 'storage$space!shared'
+      fileId: 'storage$space!in-shared-folder',
+      remoteItemId: 'storage$space!shared-folder'
     } as Resource)
     const body = JSON.parse(fetchMock.mock.calls[0][1].body)
-    expect(body.Links[0].PersistentLink).toBe('storage$space!shared')
+    expect(body.Links[0].PersistentLink).toBe('storage$space!in-shared-folder')
   })
 
   it('reuses the given PersistentLink when locating a missing source', async () => {
@@ -123,6 +124,12 @@ describe('useCollaboraRemoteLinks', () => {
       { Nonce: 'n', Endpoint: 'https://other.opencloud.test/cool/links' },
       collaboraOrigin
     )
+    expect(useModals().dispatchModal).not.toHaveBeenCalled()
+  })
+
+  it('ignores a request without a Nonce', () => {
+    const { instance } = getWrapper()
+    instance.handleUiGetPermanentLink({ Nonce: '', Endpoint: endpoint }, collaboraOrigin)
     expect(useModals().dispatchModal).not.toHaveBeenCalled()
   })
 
