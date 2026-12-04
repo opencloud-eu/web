@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@AlexAndBear, @JammingBen, @butonic, @dschmidt, @eriktews, @flash7777, @kulmann, @tammi-23, @treee111, @v-scharf, @xhzeem
+@AlexAndBear, @JammingBen, @butonic, @dschmidt, @eriktews, @flash7777, @kulmann, @tammi-23, @timseiband, @treee111, @v-scharf, @xhzeem
 
 ### 💥 Breaking changes
 
