@@ -64,7 +64,10 @@ export const searchResourceGlobalSearch = async (
   }
 
   const waitResponse = page.waitForResponse(
-    (resp) => resp.status() === 207 && resp.request().method() === 'REPORT'
+    (resp) =>
+      resp.url().includes('/graph/v1beta1/search/query') &&
+      resp.status() === 200 &&
+      resp.request().method() === 'POST'
   )
 
   if (keyboardShortcut) {

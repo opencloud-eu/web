@@ -77,13 +77,17 @@ describe('useAppFolderHandling', () => {
         fileResource: mock<Resource>(),
         contextRouteQuery: { term: 'zq', q_mediaType: 'image', q_lastModified: 'today' }
       })
-      mocks.$clientService.webdav.search.mockResolvedValue({ resources: [], totalResults: 0 })
+      mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue({
+        resources: [],
+        totalResults: 0
+      })
       await mocks.instance.loadFolderForFileContext(
         mock<FileContext>({ routeName: 'files-common-search' })
       )
 
-      expect(mocks.$clientService.webdav.search).toHaveBeenCalledWith(
+      expect(mocks.$clientService.graphAuthenticated.search.queryResources).toHaveBeenCalledWith(
         'name:"*zq*" AND mtime:today AND mediatype:("image")',
+        expect.anything(),
         expect.anything()
       )
     })
@@ -93,13 +97,17 @@ describe('useAppFolderHandling', () => {
         fileResource: mock<Resource>(),
         contextRouteQuery: { q_tags: 'work' }
       })
-      mocks.$clientService.webdav.search.mockResolvedValue({ resources: [], totalResults: 0 })
+      mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue({
+        resources: [],
+        totalResults: 0
+      })
       await mocks.instance.loadFolderForFileContext(
         mock<FileContext>({ routeName: 'files-common-search' })
       )
 
-      expect(mocks.$clientService.webdav.search).toHaveBeenCalledWith(
+      expect(mocks.$clientService.graphAuthenticated.search.queryResources).toHaveBeenCalledWith(
         'tag:("work")',
+        expect.anything(),
         expect.anything()
       )
       expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()

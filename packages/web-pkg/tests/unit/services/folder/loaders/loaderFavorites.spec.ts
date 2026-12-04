@@ -17,18 +17,23 @@ import {
 describe('FolderLoaderFavorites', () => {
   it('only searches for favorites without filters', async () => {
     const { search } = await loadFavorites({})
-    expect(search).toHaveBeenCalledWith('is:favorite', expect.anything())
+    expect(search).toHaveBeenCalledWith('is:favorite', expect.anything(), expect.anything())
   })
   it('filters by tags', async () => {
     const { search } = await loadFavorites({ q_tags: 'work+private' })
     expect(search).toHaveBeenCalledWith(
       'tag:("work" OR "private") AND is:favorite',
+      expect.anything(),
       expect.anything()
     )
   })
   it('doubles quotes in tag filters', async () => {
     const { search } = await loadFavorites({ q_tags: 'a"b+c' })
-    expect(search).toHaveBeenCalledWith('tag:("a""b" OR "c") AND is:favorite', expect.anything())
+    expect(search).toHaveBeenCalledWith(
+      'tag:("a""b" OR "c") AND is:favorite',
+      expect.anything(),
+      expect.anything()
+    )
   })
   it('combines the tag filter with the other filters', async () => {
     const { search } = await loadFavorites({
@@ -38,6 +43,7 @@ describe('FolderLoaderFavorites', () => {
     })
     expect(search).toHaveBeenCalledWith(
       'mtime:today AND mediatype:("image") AND tag:("work") AND is:favorite',
+      expect.anything(),
       expect.anything()
     )
   })
@@ -51,6 +57,7 @@ describe('FolderLoaderFavorites', () => {
     )
     expect(search).toHaveBeenCalledWith(
       'mediatype:("image") AND tag:("work") AND is:favorite',
+      expect.anything(),
       expect.anything()
     )
   })
@@ -84,7 +91,7 @@ async function loadFavorites(
   const mocks = defaultComponentMocks({
     currentRoute: { name: routeName, query } as unknown as RouteLocation
   })
-  mocks.$clientService.webdav.search.mockResolvedValue({
+  mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue({
     resources: resources as SearchResource[],
     totalResults: resources.length
   })
@@ -115,5 +122,9 @@ async function loadFavorites(
   )
 
   await task.perform(new AbortController().signal)
-  return { search: mocks.$clientService.webdav.search, resourcesStore, spacesStore }
+  return {
+    search: mocks.$clientService.graphAuthenticated.search.queryResources,
+    resourcesStore,
+    spacesStore
+  }
 }

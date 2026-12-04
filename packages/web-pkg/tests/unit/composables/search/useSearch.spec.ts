@@ -13,10 +13,10 @@ describe('useSearch', () => {
 
       const wrapper = createWrapper({ resources: files })
 
-      const noTermResult = await wrapper.vm.search('')
+      const noTermResult = await wrapper.vm.search('', 10)
       expect(noTermResult).toEqual({ totalResults: null, values: [] })
 
-      const withTermResult = await wrapper.vm.search('foo')
+      const withTermResult = await wrapper.vm.search('foo', 10)
       expect(withTermResult.values.map((r) => r.data)).toMatchObject(files)
     })
     it('properly returns space resources', async () => {
@@ -24,7 +24,7 @@ describe('useSearch', () => {
 
       const wrapper = createWrapper({ resources: files })
 
-      const withTerm = await wrapper.vm.search('foo')
+      const withTerm = await wrapper.vm.search('foo', 10)
       expect(withTerm.values.map((r) => r.data)[0].id).toEqual('2')
     })
     describe('hidden files', () => {
@@ -35,7 +35,7 @@ describe('useSearch', () => {
 
       it('filters hidden results by default if hidden files are not shown', async () => {
         const wrapper = createWrapper({ resources: files, areHiddenFilesShown: false })
-        const result = await wrapper.vm.search('foo')
+        const result = await wrapper.vm.search('foo', 10)
         expect(result.values.map((r) => r.id)).toEqual(['foo'])
       })
       it('keeps hidden results if requested even if hidden files are not shown', async () => {
@@ -142,7 +142,7 @@ const createWrapper = ({
     }
   } satisfies Partial<CapabilityStore['capabilities']>
 
-  mocks.$clientService.webdav.search.mockResolvedValue({
+  mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue({
     resources,
     totalResults: resources.length
   })

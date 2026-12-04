@@ -45,6 +45,7 @@ export interface WebDAV {
   listFileVersions: ReturnType<typeof ListFileVersionsFactory>['listFileVersions']
   restoreFileVersion: ReturnType<typeof RestoreFileVersionFactory>['restoreFileVersion']
   clearTrashBin: ReturnType<typeof ClearTrashBinFactory>['clearTrashBin']
+  /** @deprecated use `graph.search.queryResources` */
   search: ReturnType<typeof SearchFactory>['search']
   setFavorite: ReturnType<typeof SetFavoriteFactory>['setFavorite']
   setProperties: ReturnType<typeof SetPropertiesFactory>['setProperties']

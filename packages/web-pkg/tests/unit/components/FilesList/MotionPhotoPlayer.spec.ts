@@ -141,7 +141,10 @@ describe('MotionPhotoPlayer', () => {
     it('greys the badge out and explains when the paired video cannot be found', async () => {
       const still = livePhotoStill('player-missing')
       const { wrapper, mocks } = getWrapper({ resource: still, resources: [still] })
-      mocks.$clientService.webdav.search.mockResolvedValue({ resources: [], totalResults: 0 })
+      mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue({
+        resources: [],
+        totalResults: 0
+      })
 
       await wrapper.find('.motion-photo-badge').trigger('click')
       await flushPromises()
