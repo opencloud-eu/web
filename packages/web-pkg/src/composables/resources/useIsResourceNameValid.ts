@@ -4,6 +4,9 @@ import { RESOURCE_NAME_MAX_BYTES } from '../../constants'
 import { useExtensionRegistry, useResourcesStore } from '../piniaStores'
 import { getTextByteSize, getVaultNameMaxBytes } from '../../helpers'
 
+// U+202E reverses the displayed text, e.g. to disguise a file extension
+const RIGHT_TO_LEFT_OVERRIDE = '\u202E'
+
 export const useIsResourceNameValid = () => {
   const { $gettext } = useGettext()
   const resourcesStore = useResourcesStore()
@@ -25,6 +28,13 @@ export const useIsResourceNameValid = () => {
 
     if (/[\\]/.test(newName)) {
       return { isValid: false, error: $gettext('The name cannot contain "\\"') }
+    }
+
+    if (newName.includes(RIGHT_TO_LEFT_OVERRIDE)) {
+      return {
+        isValid: false,
+        error: $gettext('The name cannot contain a character that reverses the text direction')
+      }
     }
 
     if (newName === '.') {
@@ -87,6 +97,15 @@ export const useIsResourceNameValid = () => {
       return {
         isValid: false,
         error: $gettext('The Space name cannot start or end with whitespace')
+      }
+    }
+
+    if (newName.includes(RIGHT_TO_LEFT_OVERRIDE)) {
+      return {
+        isValid: false,
+        error: $gettext(
+          'The Space name cannot contain a character that reverses the text direction'
+        )
       }
     }
 
