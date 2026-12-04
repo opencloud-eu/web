@@ -17,7 +17,9 @@ import {
   ResourceTable,
   ResourceTiles,
   useExtensionRegistry,
-  useMessages
+  useMessages,
+  useResourcesStore,
+  useSpacesStore
 } from '@opencloud-eu/web-pkg'
 import { SortDir } from '@opencloud-eu/design-system/helpers'
 import { flushPromises } from '@vue/test-utils'
@@ -82,6 +84,38 @@ describe('TrashOverview', () => {
       query: { fileId: spaceMocks[0].fileId }
     })
     expect(mocks.$router.push).not.toHaveBeenCalled()
+  })
+  it('does not add a disabled personal space to the spaces store', async () => {
+    const disabledPersonalSpace = { ...spaceMocks[0], disabled: true } as SpaceResource
+    getWrapper({
+      spaces: [spaceMocks[1], spaceMocks[2]],
+      listMyDrives: () => Promise.resolve([disabledPersonalSpace, spaceMocks[1], spaceMocks[2]])
+    })
+    await flushPromises()
+    const { upsertSpace } = useSpacesStore()
+    expect(upsertSpace).toHaveBeenCalledTimes(2)
+    expect(upsertSpace).not.toHaveBeenCalledWith(disabledPersonalSpace)
+  })
+  it('removes a personal space from the spaces store that got disabled after it was loaded', async () => {
+    const disabledPersonalSpace = { ...spaceMocks[0], disabled: true } as SpaceResource
+    getWrapper({
+      spaces: [spaceMocks[0], spaceMocks[1]],
+      listMyDrives: () => Promise.resolve([disabledPersonalSpace, spaceMocks[1]])
+    })
+    await flushPromises()
+    const { removeSpace } = useSpacesStore()
+    expect(removeSpace).toHaveBeenCalledTimes(1)
+    expect(removeSpace).toHaveBeenCalledWith(disabledPersonalSpace, { deleted: false })
+  })
+  it('does not list a disabled personal space', async () => {
+    const spaces = [{ ...spaceMocks[0], disabled: true } as SpaceResource, spaceMocks[1]]
+    getWrapper({ spaces, listMyDrives: () => Promise.resolve(spaces) })
+    await flushPromises()
+    const { initResourceList } = useResourcesStore()
+    expect(initResourceList).toHaveBeenCalledWith({
+      currentFolder: null,
+      resources: [spaceMocks[1]]
+    })
   })
   describe('failed load', () => {
     beforeEach(() => {

@@ -330,7 +330,7 @@ describe('spaces', () => {
   describe('method "loadSpaces"', () => {
     it('correctly loads personal and project spaces', async () => {
       const { instance } = getWrapper()
-      const spaces = [mock<SpaceResource>({ id: '1' })]
+      const spaces = [mock<SpaceResource>({ id: '1', disabled: false })]
       const graphClient = mockDeep<Graph>()
       graphClient.drives.listMyDrives.mockResolvedValue(spaces)
       await instance.loadSpaces({ graphClient })
@@ -354,6 +354,22 @@ describe('spaces', () => {
       )
       expect(instance.spaces.length).toBe(2)
       expect(instance.spacesLoading).toBeFalsy()
+    })
+    it('omits disabled personal spaces but keeps disabled project spaces', async () => {
+      const { instance } = getWrapper()
+      const graphClient = mockDeep<Graph>()
+      graphClient.drives.listMyDrives.mockImplementation(({ filter }) => {
+        if (filter === 'driveType eq personal') {
+          return Promise.resolve([mock<SpaceResource>({ id: 'personal', disabled: true })])
+        }
+        return Promise.resolve([
+          mock<SpaceResource>({ id: 'project-enabled', disabled: false }),
+          mock<SpaceResource>({ id: 'project-disabled', disabled: true })
+        ])
+      })
+      await instance.loadSpaces({ graphClient })
+
+      expect(instance.spaces.map(({ id }) => id)).toEqual(['project-enabled', 'project-disabled'])
     })
   })
   describe('method "loadMountPoints"', () => {

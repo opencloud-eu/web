@@ -195,7 +195,7 @@ const { loadPreview, dropPreview } = useLoadPreview(viewMode)
 const spaces = computed(() =>
   spacesStore.spaces.filter(
     (s: SpaceResource) =>
-      (isPersonalSpaceResource(s) && s.isOwner(userStore.user)) ||
+      (isPersonalSpaceResource(s) && s.isOwner(userStore.user) && !s.disabled) ||
       (isProjectSpaceResource(s) && !s.disabled)
   )
 )
@@ -220,10 +220,16 @@ const loadResourcesTask = useTask(function* (signal) {
     return
   }
 
+  // a disabled personal space must not stay in or get back into the spaces store, see loadSpaces
+  fetchedSpaces
+    .filter((fetchedSpace) => isPersonalSpaceResource(fetchedSpace) && fetchedSpace.disabled)
+    .forEach((disabledSpace) => spacesStore.removeSpace(disabledSpace, { deleted: false }))
+
   const reloadedSpaces = fetchedSpaces
     .filter(
       (fetchedSpace) =>
-        isPersonalSpaceResource(fetchedSpace) || isProjectSpaceResource(fetchedSpace)
+        (isPersonalSpaceResource(fetchedSpace) && !fetchedSpace.disabled) ||
+        isProjectSpaceResource(fetchedSpace)
     )
     .map((fetchedSpace) => {
       if (isPersonalSpaceResource(fetchedSpace)) {
