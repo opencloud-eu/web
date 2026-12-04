@@ -42,7 +42,7 @@ const announceRoutes = (applicationId: string, router: Router, routes: RouteReco
 
       if (route.children) {
         route.children = route.children.map((childRoute) => {
-          if (!isObject(applicationRoute)) {
+          if (!isObject(childRoute)) {
             throw new ApiError("route children can't be blank", applicationRoute, childRoute)
           }
 
