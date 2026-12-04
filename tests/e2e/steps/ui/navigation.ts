@@ -42,9 +42,9 @@ Then(
           await Promise.all([
             page.waitForResponse(
               (resp) =>
-                resp.url().includes('/dav/spaces') &&
-                resp.status() === 207 &&
-                resp.request().method() === 'REPORT'
+                resp.url().includes('/graph/v1beta1/search/query') &&
+                resp.status() === 200 &&
+                resp.request().method() === 'POST'
             ),
             page.reload()
           ])

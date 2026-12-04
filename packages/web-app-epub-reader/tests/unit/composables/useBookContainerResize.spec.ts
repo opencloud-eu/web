@@ -5,14 +5,26 @@ import { createLocation, createRenditionMock, mountComposable } from '../mocks'
 
 class ResizeObserverMock {
   static instances: ResizeObserverMock[] = []
-  observe = vi.fn()
-  unobserve = vi.fn()
-  disconnect = vi.fn()
+  elements = new Set<Element>()
   constructor(public callback: ResizeObserverCallback) {
     ResizeObserverMock.instances.push(this)
   }
-  triggerResize() {
-    this.callback([], this as unknown as ResizeObserver)
+  observe(element: Element) {
+    this.elements.add(element)
+  }
+  unobserve(element: Element) {
+    this.elements.delete(element)
+  }
+  disconnect() {
+    this.elements.clear()
+  }
+}
+
+function resizeElement(element: Element) {
+  for (const observer of ResizeObserverMock.instances) {
+    if (observer.elements.has(element)) {
+      observer.callback([], observer as unknown as ResizeObserver)
+    }
   }
 }
 
@@ -36,63 +48,61 @@ describe('useBookContainerResize', () => {
     vi.useRealTimers()
   })
 
-  it('observes the container once the first page is displayed', async () => {
-    const { location, container } = setup()
-    expect(ResizeObserverMock.instances).toHaveLength(0)
+  it('relayouts the book on container resizes only once the first page is displayed', async () => {
+    const { rendition, location, container } = setup()
+    await nextTick()
+    resizeElement(container.value)
+    expect(rendition.value.resize).not.toHaveBeenCalled()
 
     location.value = createLocation()
     await nextTick()
+    resizeElement(container.value)
 
-    expect(ResizeObserverMock.instances).toHaveLength(1)
-    expect(ResizeObserverMock.instances[0].observe).toHaveBeenCalledWith(container.value)
-
-    location.value = createLocation({ cfi: 'next' })
-    await nextTick()
-    expect(ResizeObserverMock.instances).toHaveLength(1)
+    expect(rendition.value.resize).toHaveBeenCalledTimes(1)
+    expect(rendition.value.resize).toHaveBeenCalledWith(undefined, undefined)
   })
 
   it('relayouts the book right away and throttles further resizes', async () => {
-    const { rendition, location } = setup()
+    const { rendition, location, container } = setup()
     location.value = createLocation()
     await nextTick()
-    const [observer] = ResizeObserverMock.instances
 
-    observer.triggerResize()
+    resizeElement(container.value)
     expect(rendition.value.resize).toHaveBeenCalledTimes(1)
-    expect(rendition.value.resize).toHaveBeenCalledWith(undefined, undefined)
 
-    observer.triggerResize()
+    resizeElement(container.value)
     expect(rendition.value.resize).toHaveBeenCalledTimes(1)
 
     vi.runAllTimers()
     expect(rendition.value.resize).toHaveBeenCalledTimes(2)
   })
 
-  it('stops observing when the rendition goes away', async () => {
-    const { rendition, location } = setup()
+  it('stops relayouting and drops a pending relayout when the location goes away', async () => {
+    const { rendition, location, container } = setup()
     location.value = createLocation()
     await nextTick()
-    const [observer] = ResizeObserverMock.instances
-    const previousRendition = rendition.value
-    observer.triggerResize()
-    observer.triggerResize()
+    resizeElement(container.value)
+    resizeElement(container.value)
 
-    rendition.value = undefined
     location.value = undefined
     await nextTick()
     vi.runAllTimers()
+    resizeElement(container.value)
+    vi.runAllTimers()
 
-    expect(observer.disconnect).toHaveBeenCalled()
-    expect(previousRendition.resize).toHaveBeenCalledTimes(1)
+    expect(rendition.value.resize).toHaveBeenCalledTimes(1)
   })
 
-  it('disconnects on unmount', async () => {
-    const { location, wrapper } = setup()
+  it('drops a pending relayout on unmount', async () => {
+    const { rendition, location, container, wrapper } = setup()
     location.value = createLocation()
     await nextTick()
+    resizeElement(container.value)
+    resizeElement(container.value)
 
     wrapper.unmount()
+    vi.runAllTimers()
 
-    expect(ResizeObserverMock.instances[0].disconnect).toHaveBeenCalled()
+    expect(rendition.value.resize).toHaveBeenCalledTimes(1)
   })
 })

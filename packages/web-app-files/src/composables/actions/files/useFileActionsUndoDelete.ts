@@ -28,7 +28,7 @@ type UndoActionOptions = FileActionOptions & { callback?: () => void }
 export const useFileActionsUndoDelete = () => {
   const { $gettext } = useGettext()
   const { showErrorMessage } = useMessages()
-  const { webdav } = useClientService()
+  const { webdav, graphAuthenticated } = useClientService()
   const capabilityStore = useCapabilityStore()
   const resourcesStore = useResourcesStore()
   const { currentFolder } = storeToRefs(resourcesStore)
@@ -41,9 +41,10 @@ export const useFileActionsUndoDelete = () => {
       const isFavoritesLocation = isLocationCommonActive(router, 'files-common-favorites')
 
       if (isFavoritesLocation) {
-        const { resources: children } = await webdav.search('is:favorite', {
-          searchLimit: null
-        })
+        const { resources: children } = await graphAuthenticated.search.queryResources(
+          'is:favorite',
+          { limit: 'all' }
+        )
 
         resourcesStore.upsertResources(
           children.filter(({ id }) => resources.some((s) => s.id === transformToTrashId(id)))

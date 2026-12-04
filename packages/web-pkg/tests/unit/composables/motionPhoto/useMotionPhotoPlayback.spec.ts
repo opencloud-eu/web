@@ -3,13 +3,14 @@ import { flushPromises } from '@vue/test-utils'
 import { MaybeRefOrGetter, ref, toValue } from 'vue'
 import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
-import type { GetFileContentsResponse, WebDAV } from '@opencloud-eu/web-client/webdav'
+import type { GetFileContentsResponse } from '@opencloud-eu/web-client/webdav'
+import type { Graph } from '@opencloud-eu/web-client/graph'
 import {
   HOVER_INTENT_DELAY_MS,
   useMotionPhotoPlayback
 } from '../../../../src/composables/motionPhoto/useMotionPhotoPlayback'
 
-type SearchResult = Awaited<ReturnType<WebDAV['search']>>
+type SearchResult = Awaited<ReturnType<Graph['search']['queryResources']>>
 
 const mp4Body = () => new Blob([new Uint8Array(80)])
 const space = mock<SpaceResource>()
@@ -290,7 +291,9 @@ describe('useMotionPhotoPlayback', () => {
       try {
         const still = buildLivePhotoStill('playback-missing')
         const { instance, mocks } = getWrapper(still, { resources: [still] })
-        mocks.$clientService.webdav.search.mockResolvedValue(searchResult([still]))
+        mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue(
+          searchResult([still])
+        )
 
         expect(instance.canPlay.value).toBe(true)
         await instance.play()
@@ -298,12 +301,14 @@ describe('useMotionPhotoPlayback', () => {
         expect(instance.canPlay.value).toBe(false)
 
         await instance.play()
-        expect(mocks.$clientService.webdav.search).toHaveBeenCalledTimes(1)
+        expect(mocks.$clientService.graphAuthenticated.search.queryResources).toHaveBeenCalledTimes(
+          1
+        )
 
         await vi.advanceTimersByTimeAsync(30_000)
         expect(instance.canPlay.value).toBe(true)
 
-        mocks.$clientService.webdav.search.mockResolvedValue(
+        mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue(
           searchResult([buildLivePhotoVideo('playback-missing')])
         )
         mocks.$clientService.webdav.getFileContents.mockResolvedValue({
@@ -311,7 +316,9 @@ describe('useMotionPhotoPlayback', () => {
           body: mp4Body()
         })
         await instance.play()
-        expect(mocks.$clientService.webdav.search).toHaveBeenCalledTimes(2)
+        expect(mocks.$clientService.graphAuthenticated.search.queryResources).toHaveBeenCalledTimes(
+          2
+        )
         expect(instance.isPlaying.value).toBe(true)
       } finally {
         vi.useRealTimers()
@@ -321,13 +328,15 @@ describe('useMotionPhotoPlayback', () => {
     it('keeps its verdict to itself, another player of the same live photo looks the video up on its own', async () => {
       const still = buildLivePhotoStill('playback-own-state')
       const first = getWrapper(still, { resources: [still] })
-      first.mocks.$clientService.webdav.search.mockResolvedValue(searchResult([]))
+      first.mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue(
+        searchResult([])
+      )
       await first.instance.play()
       expect(first.instance.canPlay.value).toBe(false)
 
       const second = getWrapper(still, { resources: [still] })
       expect(second.instance.canPlay.value).toBe(true)
-      second.mocks.$clientService.webdav.search.mockResolvedValue(
+      second.mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue(
         searchResult([buildLivePhotoVideo('playback-own-state')])
       )
       second.mocks.$clientService.webdav.getFileContents.mockResolvedValue({
@@ -336,7 +345,9 @@ describe('useMotionPhotoPlayback', () => {
       })
       await second.instance.play()
 
-      expect(second.mocks.$clientService.webdav.search).toHaveBeenCalledTimes(1)
+      expect(
+        second.mocks.$clientService.graphAuthenticated.search.queryResources
+      ).toHaveBeenCalledTimes(1)
       expect(second.instance.isPlaying.value).toBe(true)
       expect(first.instance.canPlay.value).toBe(false)
     })
@@ -345,7 +356,7 @@ describe('useMotionPhotoPlayback', () => {
       const still = buildLivePhotoStill('playback-forget')
       const resource = ref(still)
       const { instance, mocks } = getWrapper(resource, { resources: [still] })
-      mocks.$clientService.webdav.search.mockResolvedValue(
+      mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue(
         searchResult([buildLivePhotoVideo('playback-forget')])
       )
       mocks.$clientService.webdav.getFileContents.mockResolvedValue({
@@ -353,7 +364,7 @@ describe('useMotionPhotoPlayback', () => {
         body: mp4Body()
       })
       await instance.play()
-      expect(mocks.$clientService.webdav.search).toHaveBeenCalledTimes(1)
+      expect(mocks.$clientService.graphAuthenticated.search.queryResources).toHaveBeenCalledTimes(1)
 
       resource.value = buildResource()
       await flushPromises()
@@ -361,7 +372,7 @@ describe('useMotionPhotoPlayback', () => {
       await flushPromises()
       await instance.play()
 
-      expect(mocks.$clientService.webdav.search).toHaveBeenCalledTimes(2)
+      expect(mocks.$clientService.graphAuthenticated.search.queryResources).toHaveBeenCalledTimes(2)
     })
 
     it('leaves no timer behind when it is disposed while the video is unavailable', async () => {
@@ -369,7 +380,9 @@ describe('useMotionPhotoPlayback', () => {
       try {
         const still = buildLivePhotoStill('playback-dispose')
         const { instance, mocks, wrapper } = getWrapper(still, { resources: [still] })
-        mocks.$clientService.webdav.search.mockResolvedValue(searchResult([]))
+        mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue(
+          searchResult([])
+        )
         await instance.play()
         expect(instance.canPlay.value).toBe(false)
 
@@ -384,7 +397,7 @@ describe('useMotionPhotoPlayback', () => {
     it('looks the paired video up again after its download failed', async () => {
       const still = buildLivePhotoStill('playback-gone')
       const { instance, mocks } = getWrapper(still, { resources: [still] })
-      mocks.$clientService.webdav.search.mockResolvedValue(
+      mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue(
         searchResult([buildLivePhotoVideo('playback-gone')])
       )
       mocks.$clientService.webdav.getFileContents.mockRejectedValueOnce(new Error('not found'))
@@ -398,7 +411,7 @@ describe('useMotionPhotoPlayback', () => {
       })
       await instance.play()
 
-      expect(mocks.$clientService.webdav.search).toHaveBeenCalledTimes(2)
+      expect(mocks.$clientService.graphAuthenticated.search.queryResources).toHaveBeenCalledTimes(2)
       expect(instance.isPlaying.value).toBe(true)
     })
 
@@ -406,10 +419,11 @@ describe('useMotionPhotoPlayback', () => {
       const still = buildLivePhotoStill('playback-abort')
       const { instance, mocks } = getWrapper(still, { resources: [still] })
       const search = Promise.withResolvers<SearchResult>()
-      mocks.$clientService.webdav.search.mockReturnValue(search.promise)
+      mocks.$clientService.graphAuthenticated.search.queryResources.mockReturnValue(search.promise)
 
       const run = instance.play()
-      const { signal } = mocks.$clientService.webdav.search.mock.calls[0][1]
+      const { signal } =
+        mocks.$clientService.graphAuthenticated.search.queryResources.mock.calls[0][2]
       expect(signal.aborted).toBe(false)
       instance.stop()
       expect(signal.aborted).toBe(true)
@@ -423,7 +437,7 @@ describe('useMotionPhotoPlayback', () => {
     it('stays playable and keeps the resolved video when the download is cancelled by stop()', async () => {
       const still = buildLivePhotoStill('playback-abort-download')
       const { instance, mocks } = getWrapper(still, { resources: [still] })
-      mocks.$clientService.webdav.search.mockResolvedValue(
+      mocks.$clientService.graphAuthenticated.search.queryResources.mockResolvedValue(
         searchResult([buildLivePhotoVideo('playback-abort-download')])
       )
       const download = Promise.withResolvers<GetFileContentsResponse>()
@@ -442,13 +456,15 @@ describe('useMotionPhotoPlayback', () => {
       })
       await instance.play()
       expect(instance.isPlaying.value).toBe(true)
-      expect(mocks.$clientService.webdav.search).toHaveBeenCalledTimes(1)
+      expect(mocks.$clientService.graphAuthenticated.search.queryResources).toHaveBeenCalledTimes(1)
     })
 
     it('becomes unavailable when the search itself fails', async () => {
       const still = buildLivePhotoStill('playback-search-error')
       const { instance, mocks } = getWrapper(still, { resources: [still] })
-      mocks.$clientService.webdav.search.mockRejectedValue(new Error('search not available'))
+      mocks.$clientService.graphAuthenticated.search.queryResources.mockRejectedValue(
+        new Error('search not available')
+      )
 
       await instance.play()
 

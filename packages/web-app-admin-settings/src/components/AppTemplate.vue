@@ -13,7 +13,6 @@
           >
             <div
               id="admin-settings-app-bar"
-              ref="appBarRef"
               class="py-1 px-4 top-0 z-20 rounded-t-xl bg-role-surface"
               :class="{ sticky: isSticky }"
             >
@@ -116,11 +115,12 @@ import {
   useSideBar,
   ViewOptions
 } from '@opencloud-eu/web-pkg'
-import { computed, onBeforeUnmount, ref, unref, useTemplateRef, watch } from 'vue'
+import { computed, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { BreadcrumbItem } from '@opencloud-eu/design-system/helpers'
 import { Item } from '@opencloud-eu/web-client'
 import { storeToRefs } from 'pinia'
+import { useWindowSize } from '@vueuse/core'
 
 const {
   breadcrumbs,
@@ -162,8 +162,10 @@ useAppDefaults({ applicationId: 'admin-settings' })
 const { $gettext, $ngettext } = useGettext()
 const { isSideBarOpen } = storeToRefs(useSideBar())
 const { isSticky } = useIsTopBarSticky()
-const appBarRef = useTemplateRef<HTMLElement>('appBarRef')
-const limitedScreenSpace = ref(false)
+const { width: windowWidth } = useWindowSize()
+const limitedScreenSpace = computed(
+  () => unref(windowWidth) <= (unref(isSideBarOpen) ? 1600 : 1200)
+)
 
 const pageTitle = computed(() => breadcrumbs.at(-1)?.text || '')
 
@@ -177,28 +179,5 @@ const selectedItemsAnnouncement = computed(() => {
     batchActionItems.length,
     { amount: batchActionItems.length.toString() }
   )
-})
-
-function onResize() {
-  limitedScreenSpace.value = unref(isSideBarOpen)
-    ? window.innerWidth <= 1600
-    : window.innerWidth <= 1200
-}
-const resizeObserver = new ResizeObserver(onResize)
-
-watch(
-  appBarRef,
-  (el) => {
-    if (el) {
-      resizeObserver.observe(el)
-    }
-  },
-  { immediate: true }
-)
-
-onBeforeUnmount(() => {
-  if (unref(appBarRef)) {
-    resizeObserver.unobserve(unref(appBarRef))
-  }
 })
 </script>

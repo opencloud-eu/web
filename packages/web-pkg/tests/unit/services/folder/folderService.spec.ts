@@ -440,7 +440,7 @@ function listFiles(clientService: ClientServiceMock) {
 }
 
 function search(clientService: ClientServiceMock) {
-  return clientService.webdav.search
+  return clientService.graphAuthenticated.search.queryResources
 }
 
 function listSharedWithMe(clientService: ClientServiceMock) {

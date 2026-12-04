@@ -58,9 +58,9 @@ export const selectTagFilter = async ({
   await Promise.all([
     page.waitForResponse(
       (resp) =>
-        resp.url().includes('/dav/spaces') &&
-        resp.status() === 207 &&
-        resp.request().method() === 'REPORT'
+        resp.url().includes('/graph/v1beta1/search/query') &&
+        resp.status() === 200 &&
+        resp.request().method() === 'POST'
     ),
     tagOption.click()
   ])
@@ -77,9 +77,9 @@ export const selectMediaTypeFilter = async ({
   await Promise.all([
     page.waitForResponse(
       (resp) =>
-        resp.url().includes('/dav/spaces') &&
-        resp.status() === 207 &&
-        resp.request().method() === 'REPORT'
+        resp.url().includes('/graph/v1beta1/search/query') &&
+        resp.status() === 200 &&
+        resp.request().method() === 'POST'
     ),
     page.locator(util.format(mediaTypeFilterItem, mediaType.toLowerCase())).click()
   ])
@@ -103,9 +103,9 @@ export const selectLastModifiedFilter = async ({
   await Promise.all([
     page.waitForResponse(
       (resp) =>
-        resp.url().includes('/dav/spaces') &&
-        resp.status() === 207 &&
-        resp.request().method() === 'REPORT'
+        resp.url().includes('/graph/v1beta1/search/query') &&
+        resp.status() === 200 &&
+        resp.request().method() === 'POST'
     ),
     page.locator(util.format(lastModifiedFilterItem, lastModified)).click()
   ])

@@ -21,7 +21,7 @@ describe('files app extensions', () => {
       const mocks = defaultComponentMocks()
       const listResources = [mock<SearchResource>({ id: '1', name: 'foo' })]
       let resolveListRequest: (value: { resources: SearchResource[]; totalResults: number }) => void
-      mocks.$clientService.webdav.search
+      mocks.$clientService.graphAuthenticated.search.queryResources
         .mockImplementationOnce(() => new Promise((resolve) => (resolveListRequest = resolve)))
         .mockResolvedValue({ resources: [], totalResults: 0 })
 
