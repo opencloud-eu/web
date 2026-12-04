@@ -22,6 +22,7 @@
 
 ### 🐛 Bug Fixes
 
+- fix(preview): don't delete the file from the error page via shortcut [[#4690](https://github.com/opencloud-eu/web/pull/4690)]
 - fix: keep the document title when a navigation is cancelled [[#4688](https://github.com/opencloud-eu/web/pull/4688)]
 - fix: describe locked files as in use [[#4685](https://github.com/opencloud-eu/web/pull/4685)]
 - fix: keep inline svgs from showing a stale src [[#4684](https://github.com/opencloud-eu/web/pull/4684)]
