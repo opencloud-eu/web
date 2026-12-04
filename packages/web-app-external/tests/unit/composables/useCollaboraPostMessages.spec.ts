@@ -637,7 +637,13 @@ function getWrapper({
 
   const wrapper = getComposableWrapper(
     () => {
-      instance = useCollaboraPostMessages({ space, resource, appIframeRef, onClose })
+      instance = useCollaboraPostMessages({
+        space,
+        resource,
+        appIframeRef,
+        appName: ref('Collabora'),
+        onClose
+      })
     },
     {
       mocks,
