@@ -23,6 +23,7 @@
 
 ### 🐛 Bug Fixes
 
+- fix: reject names containing the right-to-left override character [[#4725](https://github.com/opencloud-eu/web/pull/4725)]
 - fix(web-runtime): check child routes when apps announce their routes [[#4718](https://github.com/opencloud-eu/web/pull/4718)]
 - fix(ocm): stop polling for connections when the view is left while loading [[#4719](https://github.com/opencloud-eu/web/pull/4719)]
 - fix: show owner display name on public upload page [[#4724](https://github.com/opencloud-eu/web/pull/4724)]
