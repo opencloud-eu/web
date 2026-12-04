@@ -1,6 +1,7 @@
 import PQueue from 'p-queue'
 import {
   Resource,
+  SpaceResource,
   dirname,
   isProjectSpaceResource,
   isShareSpaceResource,
@@ -33,6 +34,35 @@ export function useFileActionsDuplicate() {
   const { showMessage, showErrorMessage } = useMessages()
   const { $gettext, $ngettext } = useGettext()
 
+  async function addDuplicateToFolder(
+    space: SpaceResource,
+    path: string,
+    originalCurrentFolderId: string
+  ) {
+    // SSE file events wait for running loads, the response may predate them
+    resourcesStore.startResourcesLoading()
+    try {
+      const duplicate = await clientService.webdav.getFileInfo(space, { path })
+      if (isShareSpaceResource(space)) {
+        duplicate.remoteItemId = space.id
+      }
+
+      const folder = unref(currentFolder)
+      if (
+        folder &&
+        folder.id === originalCurrentFolderId &&
+        dirname(duplicate.path) === folder.path
+      ) {
+        resourcesStore.upsertResource(duplicate)
+      }
+    } catch (error) {
+      // copy succeeded, only the file list update is skipped
+      console.error(error)
+    } finally {
+      resourcesStore.finishResourcesLoading()
+    }
+  }
+
   async function duplicateFiles({ space, resources = [] }: FileActionOptions) {
     if (!resources.length) {
       return
@@ -42,7 +72,6 @@ export function useFileActionsDuplicate() {
       concurrency: configStore.options.concurrentRequests.resourceBatchActions
     })
     const errors: Error[] = []
-    const duplicatedResources: Resource[] = []
     const existingResourcesByPath = new Map<string, Resource[]>()
     const originalCurrentFolderId = unref(currentFolder)?.id
 
@@ -77,52 +106,21 @@ export function useFileActionsDuplicate() {
       }
     }
 
-    let isTrackingLoad = false
-    try {
-      await Promise.all(
-        duplicationTargets.map(({ source, path }) =>
-          duplicateQueue.add(async () => {
-            try {
-              await clientService.webdav.copyFiles(space, source, space, { path })
-            } catch (error) {
-              console.error(error)
-              errors.push(error as Error)
-              return
-            }
+    await Promise.all(
+      duplicationTargets.map(({ source, path }) =>
+        duplicateQueue.add(async () => {
+          try {
+            await clientService.webdav.copyFiles(space, source, space, { path })
+          } catch (error) {
+            console.error(error)
+            errors.push(error as Error)
+            return
+          }
 
-            if (!isTrackingLoad) {
-              // SSE file events wait for running loads, the responses may predate them
-              resourcesStore.startResourcesLoading()
-              isTrackingLoad = true
-            }
-
-            try {
-              duplicatedResources.push(await clientService.webdav.getFileInfo(space, { path }))
-            } catch (error) {
-              // copy succeeded, only the file list update is skipped
-              console.error(error)
-            }
-          })
-        )
-      )
-
-      if (isShareSpaceResource(space)) {
-        duplicatedResources.forEach((resource) => {
-          resource.remoteItemId = space.id
+          await addDuplicateToFolder(space, path, originalCurrentFolderId)
         })
-      }
-
-      if (duplicatedResources.length && originalCurrentFolderId === unref(currentFolder)?.id) {
-        const currentFolderPath = unref(currentFolder)?.path
-        resourcesStore.upsertResources(
-          duplicatedResources.filter((resource) => dirname(resource.path) === currentFolderPath)
-        )
-      }
-    } finally {
-      if (isTrackingLoad) {
-        resourcesStore.finishResourcesLoading()
-      }
-    }
+      )
+    )
 
     if (errors.length) {
       showErrorMessage({
