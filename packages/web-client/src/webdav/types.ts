@@ -13,7 +13,6 @@ import { RestoreFileFactory } from './restoreFile'
 import { ListFileVersionsFactory } from './listFileVersions'
 import { RestoreFileVersionFactory } from './restoreFileVersion'
 import { ClearTrashBinFactory } from './clearTrashBin'
-import { SearchFactory } from './search'
 import { GetPathForFileIdFactory } from './getPathForFileId'
 import { SetFavoriteFactory } from './setFavorite'
 import { SetPropertiesFactory } from './setProperties'
@@ -45,8 +44,6 @@ export interface WebDAV {
   listFileVersions: ReturnType<typeof ListFileVersionsFactory>['listFileVersions']
   restoreFileVersion: ReturnType<typeof RestoreFileVersionFactory>['restoreFileVersion']
   clearTrashBin: ReturnType<typeof ClearTrashBinFactory>['clearTrashBin']
-  /** @deprecated use `graph.search.queryResources` */
-  search: ReturnType<typeof SearchFactory>['search']
   setFavorite: ReturnType<typeof SetFavoriteFactory>['setFavorite']
   setProperties: ReturnType<typeof SetPropertiesFactory>['setProperties']
 
