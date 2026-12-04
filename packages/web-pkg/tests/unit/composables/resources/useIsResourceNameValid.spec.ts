@@ -106,6 +106,11 @@ describe('useIsResourceNameValid', () => {
       },
       {
         currentName: 'currentName',
+        newName: 'invoice\u202Efdp.exe',
+        message: 'The name cannot contain a character that reverses the text direction'
+      },
+      {
+        currentName: 'currentName',
         newName: '.',
         message: 'The name cannot be equal to "."'
       },
@@ -276,6 +281,10 @@ describe('useIsResourceNameValid', () => {
       {
         newName: 'l'.repeat(RESOURCE_NAME_MAX_BYTES + 1),
         message: 'The Space name is too long'
+      },
+      {
+        newName: 'Space\u202Eeman',
+        message: 'The Space name cannot contain a character that reverses the text direction'
       }
     ])('should detect name errors and display error messages accordingly %$', (inputData) => {
       getWrapper({
