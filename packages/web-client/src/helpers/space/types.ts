@@ -91,6 +91,7 @@ export interface PublicSpaceResource extends SpaceResource {
   publicLinkExpiration?: string
   publicLinkShareDate?: string
   publicLinkShareOwner?: string
+  publicLinkShareOwnerDisplayName?: string
   publicLinkType?: PublicLinkType
 }
 export const isPublicSpaceResource = (resource: Resource): resource is PublicSpaceResource => {
