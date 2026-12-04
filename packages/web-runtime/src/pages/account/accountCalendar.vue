@@ -104,6 +104,7 @@ import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref, unref, useTemplateRef } from 'vue'
 import { urlJoin } from '@opencloud-eu/web-client'
 import { useTask } from 'vue-concurrency'
+import { useClipboard } from '@vueuse/core'
 
 const { $gettext } = useGettext()
 const userStore = useUserStore()
@@ -112,11 +113,11 @@ const { serverUrl } = storeToRefs(useConfigStore())
 const clientService = useClientService()
 
 const isCalDavAvailable = ref(false)
-const copiedIcon = 'check'
-const copyIcon = 'file-copy'
+const { copy: copyCalDavUrl, copied: calDavUrlCopied } = useClipboard({ legacy: true })
+const { copy: copyCalDavUsername, copied: calDavUsernameCopied } = useClipboard({ legacy: true })
 
-const copyCalDavUrlIcon = ref(copyIcon)
-const copyCalDavUsernameIcon = ref(copyIcon)
+const copyCalDavUrlIcon = computed(() => (unref(calDavUrlCopied) ? 'check' : 'file-copy'))
+const copyCalDavUsernameIcon = computed(() => (unref(calDavUsernameCopied) ? 'check' : 'file-copy'))
 const copiedAnnouncer = useTemplateRef('copiedAnnouncer')
 
 const isCalDavLoading = computed(
@@ -127,18 +128,20 @@ function announceCopied() {
   unref(copiedAnnouncer)?.announce($gettext('Copied to clipboard!'))
 }
 
-const copyCalDavUrlToClipboard = () => {
-  navigator.clipboard.writeText(unref(serverUrl))
-  copyCalDavUrlIcon.value = copiedIcon
+async function copyCalDavUrlToClipboard() {
+  await copyCalDavUrl(unref(serverUrl))
+  if (!unref(calDavUrlCopied)) {
+    return
+  }
   announceCopied()
-  setTimeout(() => (copyCalDavUrlIcon.value = copyIcon), 1500)
 }
 
-const copyCalDavUsernameToClipboard = () => {
-  navigator.clipboard.writeText(user.value.onPremisesSamAccountName)
-  copyCalDavUsernameIcon.value = copiedIcon
+async function copyCalDavUsernameToClipboard() {
+  await copyCalDavUsername(unref(user).onPremisesSamAccountName)
+  if (!unref(calDavUsernameCopied)) {
+    return
+  }
   announceCopied()
-  setTimeout(() => (copyCalDavUsernameIcon.value = copyIcon), 1500)
 }
 
 const loadCalDavTask = useTask(function* () {

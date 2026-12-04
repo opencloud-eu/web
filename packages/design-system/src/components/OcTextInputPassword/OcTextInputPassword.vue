@@ -94,6 +94,7 @@ import OcIcon from '../OcIcon/OcIcon.vue'
 import OcButton from '../OcButton/OcButton.vue'
 import OcHiddenAnnouncer from '../OcHiddenAnnouncer/OcHiddenAnnouncer.vue'
 import { useGettext } from 'vue3-gettext'
+import { useClipboard } from '@vueuse/core'
 import { PasswordPolicy, PasswordPolicyRule } from '../../helpers'
 
 export interface Props {
@@ -125,8 +126,8 @@ const copyPasswordAnnouncer = useTemplateRef('copyPasswordAnnouncer')
 const { $gettext } = useGettext()
 const password = ref(value)
 const showPassword = ref(false)
-const copyPasswordIconInitial = 'file-copy'
-const copyPasswordIcon = ref(copyPasswordIconInitial)
+const { copy, copied } = useClipboard({ legacy: true })
+const copyPasswordIcon = computed(() => (unref(copied) ? 'check' : 'file-copy'))
 const hasFocus = ref(false)
 
 const showPasswordPolicyInformation = computed(() => {
@@ -170,11 +171,12 @@ const getPasswordPolicyRuleMessage = (rule: PasswordPolicyRule) => {
   return $gettext(rule.message, paramObj)
 }
 
-const copyPasswordToClipboard = () => {
-  navigator.clipboard.writeText(unref(password))
-  copyPasswordIcon.value = 'check'
+async function copyPasswordToClipboard() {
+  await copy(unref(password))
+  if (!unref(copied)) {
+    return
+  }
   unref(copyPasswordAnnouncer)?.announce($gettext('Copied to clipboard!'))
-  setTimeout(() => (copyPasswordIcon.value = copyPasswordIconInitial), 1500)
 }
 
 const generatePassword = () => {
