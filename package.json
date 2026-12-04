@@ -53,7 +53,7 @@
     "eslint": "10.16.0",
     "franc-min": "^6.2.0",
     "happy-dom": "21.0.4",
-    "knip": "6.50.0",
+    "knip": "6.51.1",
     "license-checker-rseidelsohn": "5.0.1",
     "node-fetch": "3.3.2",
     "playwright": "^1.61.1",
