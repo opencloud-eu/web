@@ -187,6 +187,25 @@ describe('useFileUpload', () => {
 
       expect(resourcesStore.upsertResources).not.toHaveBeenCalled()
       expect(consoleErrorSpy).toHaveBeenCalledWith(error)
+      expect(resourcesStore.finishResourcesLoading).toHaveBeenCalledOnce()
+    })
+
+    it('marks resources as loading until the refreshed resources are in the store', async () => {
+      const replaced = { id: 'file', path: '/folder/file.txt', etag: 'new' } as Resource
+      const { mocks, resourcesStore, completeUpload } = setup({
+        space,
+        existing: [{ id: 'file', path: '/folder/file.txt', etag: 'old' } as Resource]
+      })
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(replaced)
+
+      await completeUpload(uploadResult([uploadedFile('file.txt')]))
+
+      const [start] = vi.mocked(resourcesStore.startResourcesLoading).mock.invocationCallOrder
+      const [load] = mocks.$clientService.webdav.getFileInfo.mock.invocationCallOrder
+      const [upsert] = vi.mocked(resourcesStore.upsertResources).mock.invocationCallOrder
+      const [finish] = vi.mocked(resourcesStore.finishResourcesLoading).mock.invocationCallOrder
+      expect(start).toBeLessThan(load)
+      expect(upsert).toBeLessThan(finish)
     })
   })
 

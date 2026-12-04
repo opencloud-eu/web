@@ -11,7 +11,8 @@ import {
   ResourceTransfer,
   TransferType,
   useGetMatchingSpace,
-  usePasteWorker
+  usePasteWorker,
+  useResourcesStore
 } from '@opencloud-eu/web-pkg'
 import { useFileActionsPaste } from '../../../../../src/composables/actions/files'
 
@@ -32,6 +33,21 @@ describe('paste', () => {
   it('reports a copy when a cut resource is copied into another space', async () => {
     await pasteWithTransferType(TransferType.COPY)
     expect(showResultMessage).toHaveBeenCalledWith([], [], TransferType.COPY)
+  })
+  it('marks resources as loading until the pasted resources are in the store', async () => {
+    const pasted = mock<Resource>({ id: 'pasted', path: '/b/file.txt' })
+    let loadingDuringFetch: boolean
+    await pasteWithTransferType(TransferType.COPY, [pasted], ({ mocks }) => {
+      mocks.$clientService.webdav.getFileInfo.mockImplementation(() => {
+        loadingDuringFetch = useResourcesStore().resourcesLoading
+        return Promise.resolve(pasted)
+      })
+    })
+
+    const resourcesStore = useResourcesStore()
+    expect(loadingDuringFetch).toBe(true)
+    expect(resourcesStore.resourcesLoading).toBe(false)
+    expect(resourcesStore.resources).toEqual([pasted])
   })
 })
 
@@ -64,9 +80,13 @@ function getCurrentFolder(canCreate: boolean) {
   return mock<Resource>({ id: 'cf-1', path: '/b', isInVault: false, canCreate: () => canCreate })
 }
 
-async function pasteWithTransferType(transferType: TransferType) {
+async function pasteWithTransferType(
+  transferType: TransferType,
+  successful: Resource[] = [],
+  prepare?: (wrapper: ReturnType<typeof getWrapper>) => void
+) {
   const space = mock<SpaceResource>({ id: 'space-1' })
-  let workerCallback: (result: { successful: Resource[]; failed: unknown[] }) => void
+  let workerCallback: (result: { successful: Resource[]; failed: unknown[] }) => Promise<void>
   vi.mocked(usePasteWorker).mockReturnValue({
     startWorker: vi.fn((_, callback) => {
       workerCallback = callback
@@ -83,10 +103,11 @@ async function pasteWithTransferType(transferType: TransferType) {
   )
 
   const resource = mock<Resource>({ id: 'r1', storageId: 'space-1', path: '/a/file.txt' })
-  const { actions } = getWrapper()
-  await unref(actions)[0].handler({ space, resources: [resource] })
+  const wrapper = getWrapper()
+  prepare?.(wrapper)
+  await unref(wrapper.actions)[0].handler({ space, resources: [resource] })
 
-  workerCallback({ successful: [], failed: [] })
+  await workerCallback({ successful, failed: [] })
 }
 
 function getWrapper({
@@ -121,5 +142,5 @@ function getWrapper({
       }
     }
   )
-  return instance
+  return { ...instance, mocks }
 }
