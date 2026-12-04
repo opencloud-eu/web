@@ -233,7 +233,11 @@ export const useSpacesStore = defineStore('spaces', () => {
         getSpacesByType({ graphClient, driveType: 'project' })
       ])
 
-      addSpaces([...personalSpaces, ...projectSpaces])
+      // a disabled personal space can't be accessed by its owner, so it's treated as non-existent.
+      // disabled project spaces stay, they're listed and can be restored by space managers.
+      const enabledPersonalSpaces = personalSpaces.filter(({ disabled }) => !disabled)
+
+      addSpaces([...enabledPersonalSpaces, ...projectSpaces])
     } finally {
       spacesLoading.value = false
     }
