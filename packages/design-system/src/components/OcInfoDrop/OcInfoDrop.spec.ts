@@ -120,6 +120,7 @@ describe('OcInfoDrop', () => {
           attachTo: document.body
         }
       )
+      await flushPromises()
       const toggle = document.querySelector<HTMLElement>('#toggle')
       toggle.focus()
       toggle.click()

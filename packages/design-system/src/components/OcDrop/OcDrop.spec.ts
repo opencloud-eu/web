@@ -91,6 +91,7 @@ describe('OcDrop', () => {
         vi.useFakeTimers()
         vi.mocked(computePosition).mockResolvedValue({ x: 0, y: 0 } as ComputePositionReturn)
         const { wrapper } = dom({ mode: 'click' })
+        await nextTick()
         await wrapper.find('#trigger').trigger('click')
         vi.runAllTimers()
         await flushPromises()
@@ -100,6 +101,7 @@ describe('OcDrop', () => {
         vi.useFakeTimers()
         vi.mocked(computePosition).mockResolvedValue({ x: 0, y: 0 } as ComputePositionReturn)
         const { wrapper } = dom({ mode: 'hover' })
+        await nextTick()
         const trigger = wrapper.find('#trigger')
 
         await trigger.trigger('mouseenter')
@@ -116,6 +118,7 @@ describe('OcDrop', () => {
         vi.useFakeTimers()
         vi.mocked(computePosition).mockResolvedValue({ x: 0, y: 0 } as ComputePositionReturn)
         const { wrapper } = dom({ mode: 'manual' })
+        await nextTick()
         await wrapper.find('#trigger').trigger('click')
         vi.runAllTimers()
         await flushPromises()
@@ -206,6 +209,7 @@ describe('OcDrop', () => {
       }
     )
 
+    await nextTick()
     const trigger = document.querySelector<HTMLElement>('#trigger')
     trigger.click()
     await flushPromises()
@@ -218,6 +222,119 @@ describe('OcDrop', () => {
     expect(document.activeElement).toBe(trigger)
 
     wrapper.unmount()
+  })
+
+  it('emits hideDrop once when a drop that is no menu gets closed via escape', async () => {
+    vi.useFakeTimers()
+    vi.mocked(computePosition).mockResolvedValue({ x: 0, y: 0 } as ComputePositionReturn)
+    document.body.innerHTML = ''
+    const onHideDrop = vi.fn()
+    const wrapper = mount(
+      {
+        template:
+          '<div><button id="trigger">trigger</button><oc-drop toggle="#trigger" mode="click" :is-menu="false" @hide-drop="onHideDrop"><button id="item">item</button></oc-drop></div>',
+        components: { 'oc-drop': Drop },
+        setup: () => ({ onHideDrop })
+      },
+      {
+        global: { plugins: defaultPlugins(), stubs: { OcMobileDrop: true } },
+        attachTo: document.body
+      }
+    )
+    await nextTick()
+
+    const trigger = document.querySelector<HTMLElement>('#trigger')
+    trigger.click()
+    await nextTick()
+    vi.runAllTimers()
+    await flushPromises()
+
+    const item = document.querySelector<HTMLElement>('#item')
+    item.focus()
+    item.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }))
+    await flushPromises()
+
+    expect(onHideDrop).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(trigger)
+
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
+  it('stops listening for outside clicks right when the drop gets hidden', async () => {
+    vi.useFakeTimers()
+    vi.mocked(computePosition).mockResolvedValue({ x: 0, y: 0 } as ComputePositionReturn)
+    document.body.innerHTML = ''
+    const onHideDrop = vi.fn()
+    const wrapper = mount(
+      {
+        template:
+          '<div><button id="trigger">trigger</button><button id="outside">outside</button><oc-drop ref="dropRef" toggle="#trigger" mode="click" @hide-drop="onHideDrop"><span>content</span></oc-drop></div>',
+        components: { 'oc-drop': Drop },
+        setup: () => ({ onHideDrop })
+      },
+      {
+        global: { plugins: defaultPlugins(), stubs: { OcMobileDrop: true } },
+        attachTo: document.body
+      }
+    )
+    await nextTick()
+
+    document.querySelector<HTMLElement>('#trigger').click()
+    await nextTick()
+    vi.runAllTimers()
+    await flushPromises()
+
+    const dropRef = wrapper.vm.$refs.dropRef as InstanceType<typeof Drop>
+    dropRef.hide()
+    document.querySelector<HTMLElement>('#outside').click()
+    vi.runAllTimers()
+    await flushPromises()
+
+    expect(onHideDrop).toHaveBeenCalledTimes(1)
+
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
+  it('removes all document listeners on hide after the trigger got activated several times at once', async () => {
+    vi.useFakeTimers()
+    vi.mocked(computePosition).mockResolvedValue({ x: 0, y: 0 } as ComputePositionReturn)
+    document.body.innerHTML = ''
+    const addEventListener = vi.spyOn(document, 'addEventListener')
+    const wrapper = mount(
+      {
+        template:
+          '<div><button id="trigger">trigger</button><oc-drop ref="dropRef" toggle="#trigger" mode="click"><span>content</span></oc-drop></div>',
+        components: { 'oc-drop': Drop }
+      },
+      {
+        global: { plugins: defaultPlugins(), stubs: { OcMobileDrop: true } },
+        attachTo: document.body
+      }
+    )
+    await nextTick()
+
+    const trigger = document.querySelector<HTMLElement>('#trigger')
+    trigger.click()
+    trigger.click()
+    trigger.click()
+    await nextTick()
+    vi.runAllTimers()
+    await flushPromises()
+
+    const dropRef = wrapper.vm.$refs.dropRef as InstanceType<typeof Drop>
+    dropRef.hide()
+
+    const signals = addEventListener.mock.calls
+      .filter(([type]) => type === 'click' || type === 'contextmenu')
+      .map(([, , options]) => (options as AddEventListenerOptions).signal)
+    expect(signals.length).toBeGreaterThan(2)
+    expect(signals.every((signal) => signal.aborted)).toBe(true)
+
+    addEventListener.mockRestore()
+    wrapper.unmount()
+    vi.useRealTimers()
   })
 
   describe('Component "OcMobileDrop"', () => {
