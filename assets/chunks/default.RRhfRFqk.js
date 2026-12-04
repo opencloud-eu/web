@@ -1,0 +1,1 @@
+import{Ft as e,an as t,dt as n,jt as r,yt as i}from"./framework.BodFjYDf.js";var a=i({__name:`default`,setup(i){let a=t(10),o=e=>{a.value=e};return(t,i)=>{let s=e(`oc-page-size`);return r(),n(s,{label:`Items per page`,options:[10,20,50],selected:a.value,onChange:o},null,8,[`selected`])}}});export{a as default};

@@ -1,0 +1,1 @@
+import{Ft as e,an as t,dt as n,jt as r,pn as i,yt as a}from"./framework.BodFjYDf.js";var o=a({__name:`toggle`,setup(a){let o=t(!1),s=()=>{o.value=!i(o)};return(t,i)=>{let a=e(`oc-filter-chip`);return r(),n(a,{"filter-label":`Toggle filter`,"is-toggle":!0,"is-toggle-active":o.value,onToggleFilter:s,onClearFilter:s},null,8,[`is-toggle-active`])}}});export{o as default};

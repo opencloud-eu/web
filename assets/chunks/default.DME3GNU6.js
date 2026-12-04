@@ -1,0 +1,1 @@
+import{Ft as e,_n as t,_t as n,an as r,jt as i,ot as a,pt as o,ut as s,yt as c}from"./framework.BodFjYDf.js";var l=c({__name:`default`,setup(c){let l=r(),u=e=>{l.value=e};return(r,c)=>{let d=e(`oc-emoji-picker`);return i(),o(a,null,[n(d,{onEmojiSelect:u}),s(`p`,null,`Selected emoji: `+t(l.value),1)],64)}}});export{l as default};
