@@ -215,6 +215,39 @@ describe('duplicate', () => {
       const { showErrorMessage, showMessage } = useMessages()
       expect(showErrorMessage).toHaveBeenCalledTimes(1)
       expect(showMessage).not.toHaveBeenCalled()
+      const { startResourcesLoading, finishResourcesLoading } = useResourcesStore()
+      expect(startResourcesLoading).not.toHaveBeenCalled()
+      expect(finishResourcesLoading).not.toHaveBeenCalled()
+    })
+
+    it('marks resources as loading from the first fetch until the duplicates are in the store', async () => {
+      const { instance, mocks } = getWrapper()
+      const { space, $clientService: clientService } = mocks
+      clientService.webdav.listFiles.mockResolvedValue({
+        resource: mock<Resource>({ id: 'folder-1', path: '/folder' }),
+        children: [
+          mock<Resource>({ name: 'Report.txt', extension: 'txt' }),
+          mock<Resource>({ name: 'Notes.txt', extension: 'txt' })
+        ]
+      })
+      clientService.webdav.getFileInfo.mockImplementation((_, { path }) =>
+        Promise.resolve(mock<Resource>({ path }))
+      )
+
+      await instance.duplicateFiles({
+        space,
+        resources: [getSourceResource(), getSourceResource('Notes.txt')]
+      })
+
+      const { startResourcesLoading, finishResourcesLoading, upsertResources } = useResourcesStore()
+      expect(startResourcesLoading).toHaveBeenCalledOnce()
+      expect(finishResourcesLoading).toHaveBeenCalledOnce()
+      const [start] = vi.mocked(startResourcesLoading).mock.invocationCallOrder
+      const [firstLoad] = clientService.webdav.getFileInfo.mock.invocationCallOrder
+      const [upsert] = vi.mocked(upsertResources).mock.invocationCallOrder
+      const [finish] = vi.mocked(finishResourcesLoading).mock.invocationCallOrder
+      expect(start).toBeLessThan(firstLoad)
+      expect(upsert).toBeLessThan(finish)
     })
 
     it('shows an error message if listing the parent folder fails', async () => {

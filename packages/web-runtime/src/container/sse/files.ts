@@ -95,8 +95,8 @@ async function loadShareResource(
 }
 
 /**
- * A running folder load replaces the resource list, possibly with a state from before the event.
- * Hence events need to be applied after it has finished.
+ * Running resource loads (folder loads, refreshes after upload, copy, paste or duplicate) may write
+ * a state from before the event. Hence events need to be applied after they have finished.
  */
 function waitForResourcesLoad(resourcesStore: SSEEventOptions['resourcesStore']) {
   return until(() => resourcesStore.resourcesLoading).toBe(false)
