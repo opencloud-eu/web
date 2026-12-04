@@ -1,7 +1,6 @@
 import Preview from './preview'
 import List from './list'
 import {
-  CapabilityStore,
   ConfigStore,
   SearchFunction,
   SearchList,
@@ -15,10 +14,8 @@ export default class Provider implements SearchProvider {
   public readonly displayName: string
   public readonly previewSearch: SearchPreview
   public readonly listSearch: SearchList
-  private readonly capabilityStore: CapabilityStore
 
   constructor(
-    capabilityStore: CapabilityStore,
     searchFunction: SearchFunction,
     configStore: ConfigStore,
     listSearchFunction: SearchFunction = searchFunction
@@ -27,10 +24,8 @@ export default class Provider implements SearchProvider {
     this.displayName = $gettext('Files')
     this.previewSearch = new Preview(searchFunction, configStore)
     this.listSearch = new List(listSearchFunction)
-    this.capabilityStore = capabilityStore
   }
 
-  public get available(): boolean {
-    return this.capabilityStore.davReports.includes('search-files')
-  }
+  // the server always offers the search, nothing to feature-detect
+  public readonly available = true
 }

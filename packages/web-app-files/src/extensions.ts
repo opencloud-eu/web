@@ -9,7 +9,6 @@ import {
   isLocationSharesActive,
   isLocationSpacesActive,
   isLocationTrashActive,
-  useCapabilityStore,
   useConfigStore,
   useResourcesStore,
   useRouter,
@@ -36,7 +35,6 @@ import { genericSpaceHeaderExtensionPoint } from './extensionPoints'
 import { APPID } from './appid'
 
 export const extensions = (appInfo: ApplicationInformation) => {
-  const capabilityStore = useCapabilityStore()
   const configStore = useConfigStore()
   const userStore = useUserStore()
   const { currentFolder } = storeToRefs(useResourcesStore())
@@ -57,12 +55,7 @@ export const extensions = (appInfo: ApplicationInformation) => {
   const folderViewExtensions = useFolderViews()
   const sideBarPanelExtensions = useSideBarPanels()
   const vaultIndicator = useVaultIndicator()
-  const searchProvider = new SDKSearch(
-    capabilityStore,
-    previewSearchFunction,
-    configStore,
-    listSearchFunction
-  )
+  const searchProvider = new SDKSearch(previewSearchFunction, configStore, listSearchFunction)
 
   return computed<Extension[]>(() => [
     ...fileActionExtensions,

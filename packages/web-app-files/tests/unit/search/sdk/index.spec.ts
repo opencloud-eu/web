@@ -1,20 +1,13 @@
 import { SDKSearch } from '../../../../src/search'
 import { searchLimit } from '../../../../src/search/sdk/list'
 import { mock } from 'vitest-mock-extended'
-import { createTestingPinia, writable } from '@opencloud-eu/web-test-helpers'
-import { ConfigStore, useCapabilityStore } from '@opencloud-eu/web-pkg'
-
-const getStore = (reports: string[] = []) => {
-  createTestingPinia({
-    initialState: { capabilities: { capabilities: { dav: { reports } } } }
-  })
-  return useCapabilityStore()
-}
+import { writable } from '@opencloud-eu/web-test-helpers'
+import { ConfigStore } from '@opencloud-eu/web-pkg'
 
 describe('SDKProvider', () => {
-  it('is only available if announced via capabilities', () => {
-    const search = new SDKSearch(getStore(), vi.fn(), mock<ConfigStore>())
-    expect(search.available).toBe(false)
+  it('is always available', () => {
+    const search = new SDKSearch(vi.fn(), mock<ConfigStore>())
+    expect(search.available).toBe(true)
   })
 
   describe('SDKProvider previewSearch', () => {
@@ -29,7 +22,7 @@ describe('SDKProvider', () => {
         const configStore = mock<ConfigStore>()
         writable(configStore).options = v.options as any
 
-        const search = new SDKSearch(getStore(['search-files']), vi.fn(), configStore)
+        const search = new SDKSearch(vi.fn(), configStore)
 
         expect(search.previewSearch.available).toBe(v.available)
       })
@@ -39,7 +32,7 @@ describe('SDKProvider', () => {
   describe('SDKProvider listSearch', () => {
     it('requests hidden results so that the resources store can filter them reactively', async () => {
       const searchFunction = vi.fn()
-      const search = new SDKSearch(getStore(['search-files']), searchFunction, mock<ConfigStore>())
+      const search = new SDKSearch(searchFunction, mock<ConfigStore>())
 
       await search.listSearch.search('foo')
 

@@ -15,7 +15,6 @@ import { DeleteFileFactory } from './deleteFile'
 import { RestoreFileFactory } from './restoreFile'
 import { RestoreFileVersionFactory } from './restoreFileVersion'
 import { ClearTrashBinFactory } from './clearTrashBin'
-import { SearchFactory } from './search'
 import { GetPathForFileIdFactory } from './getPathForFileId'
 import { DAV } from './client/dav'
 import { ListFileVersionsFactory } from './listFileVersions'
@@ -88,8 +87,6 @@ export const webdav = (
 
   const { clearTrashBin } = ClearTrashBinFactory(dav, options)
 
-  const { search } = SearchFactory(dav, options)
-
   const { setFavorite } = SetFavoriteFactory(dav, options)
   const { setProperties } = SetPropertiesFactory(dav, options)
 
@@ -111,7 +108,6 @@ export const webdav = (
     putFileContents,
     revokeUrl,
     clearTrashBin,
-    search,
     setFavorite,
     setProperties,
 
