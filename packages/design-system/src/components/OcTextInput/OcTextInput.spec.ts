@@ -9,6 +9,13 @@ import OcHiddenAnnouncer from '../OcHiddenAnnouncer/OcHiddenAnnouncer.vue'
 import { PasswordPolicy } from '../../helpers'
 import { mock } from 'vitest-mock-extended'
 import { flushPromises } from '@vue/test-utils'
+import { ref } from 'vue'
+
+const copyMock = vi.fn()
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
+  useClipboard: vi.fn(() => ({ copy: copyMock, copied: ref(false) }))
+}))
 
 vi.mock('lodash-es', () => ({
   debounce: (fn: any) => fn,
@@ -116,11 +123,10 @@ describe('OcTextInput', () => {
         expect(wrapper.find(selectors.copyPasswordBtn).exists()).toBeTruthy()
       })
       it('should copy password to clipboard if clicked', async () => {
-        const clipboardWriteSpy = vi.spyOn(navigator.clipboard, 'writeText')
         const wrapper = getMountedWrapper({ props: { type: 'password' } })
         await wrapper.find(selectors.inputField).setValue('password')
         await wrapper.find(selectors.copyPasswordBtn).trigger('click')
-        expect(clipboardWriteSpy).toHaveBeenCalledWith('password')
+        expect(copyMock).toHaveBeenCalledWith('password')
       })
     })
     describe('show hide password toggle button', () => {

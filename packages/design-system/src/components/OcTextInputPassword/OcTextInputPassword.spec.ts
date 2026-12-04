@@ -1,7 +1,22 @@
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import OcTextInputPassword from './OcTextInputPassword.vue'
 import { PasswordPolicy } from '../../helpers'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+import OcIcon from '../OcIcon/OcIcon.vue'
+
+const copyMock = vi.fn()
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
+  useClipboard: vi.fn(() => {
+    const copied = ref(false)
+    function copy(value: string) {
+      copyMock(value)
+      copied.value = true
+    }
+    return { copy, copied }
+  })
+}))
 
 const announceMock = vi.fn()
 // exposes a spy as the announce method, so the tests can check what gets announced
@@ -14,7 +29,6 @@ const OcHiddenAnnouncerStub = defineComponent({
 
 describe('OcTextInputPassword', () => {
   afterEach(() => {
-    vi.unstubAllGlobals()
     announceMock.mockReset()
   })
   it('shows the initial value', () => {
@@ -39,15 +53,25 @@ describe('OcTextInputPassword', () => {
     }
   })
   it('announces each copy of the password to screen readers', async () => {
-    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn() } })
     const wrapper = getWrapper('secret')
 
     await wrapper.find('.oc-text-input-copy-password-button').trigger('click')
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('secret')
+    await flushPromises()
+    expect(copyMock).toHaveBeenCalledWith('secret')
     expect(announceMock).toHaveBeenCalledWith('Copied to clipboard!')
 
     await wrapper.find('.oc-text-input-copy-password-button').trigger('click')
+    await flushPromises()
     expect(announceMock).toHaveBeenCalledTimes(2)
+  })
+  it('shows the copied icon after copying the password', async () => {
+    const wrapper = getWrapper('secret')
+    const button = wrapper.find('.oc-text-input-copy-password-button')
+
+    expect(button.findComponent(OcIcon).props('name')).toBe('file-copy')
+    await button.trigger('click')
+    await flushPromises()
+    expect(button.findComponent(OcIcon).props('name')).toBe('check')
   })
   it('uses the regular border when valid', () => {
     const wrapper = getWrapper('secret')

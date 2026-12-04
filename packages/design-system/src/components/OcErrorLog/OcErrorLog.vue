@@ -9,12 +9,12 @@
     />
     <div class="flex justify-between mt-2">
       <div class="flex">
-        <div v-if="showCopied" class="flex items-center">
+        <div v-if="copied" class="flex items-center">
           <oc-icon name="checkbox-circle" />
           <p class="oc-error-log-content-copied ms-2 my-0" v-text="$gettext('Copied')" />
         </div>
       </div>
-      <oc-button size="small" appearance="filled" @click="copyContentToClipboard">
+      <oc-button size="small" appearance="filled" @click="copy(content)">
         {{ $gettext('Copy') }}
       </oc-button>
     </div>
@@ -22,8 +22,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { useClipboard } from '@vueuse/core'
 
 export interface Props {
   /**
@@ -35,17 +36,11 @@ export interface Props {
 const { content } = defineProps<Props>()
 
 const { $gettext } = useGettext()
-const showCopied = ref(false)
+const { copy, copied } = useClipboard({ legacy: true })
 
 const contentLabel = computed(() => {
   return $gettext(
     'Copy the following information and pass them to technical support to troubleshoot the problem:'
   )
 })
-
-const copyContentToClipboard = () => {
-  navigator.clipboard.writeText(content)
-  showCopied.value = true
-  setTimeout(() => (showCopied.value = false), 1500)
-}
 </script>
