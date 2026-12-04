@@ -404,6 +404,14 @@ const onAudioEnded = () => {
 // the activeFiles watcher handles deletes, registering keeps AppWrapper from closing the app
 const onDeleteResourceCallback = async () => {}
 
+const deleteActiveFile = () => {
+  // the error page shows no media file, nothing to delete there
+  if (unref(isFileNotFound)) {
+    return false
+  }
+  emit('delete:resource')
+}
+
 const updateLocalHistory = () => {
   // this is a rare edge case when browsing quickly through a lot of files
   // we workaround context being null, when useDriveResolver is in loading state
@@ -544,11 +552,9 @@ useEventListener(window, 'popstate', setActiveFile)
 onMounted(() => {
   emit('register:onDeleteResourceCallback', onDeleteResourceCallback)
   keyBindings.push(
-    bindKeyAction({ modifier: Modifier.Ctrl, primary: Key.Backspace }, () =>
-      emit('delete:resource')
-    )
+    bindKeyAction({ modifier: Modifier.Ctrl, primary: Key.Backspace }, deleteActiveFile)
   )
-  keyBindings.push(bindKeyAction({ primary: Key.Delete }, () => emit('delete:resource')))
+  keyBindings.push(bindKeyAction({ primary: Key.Delete }, deleteActiveFile))
 })
 
 onBeforeUnmount(() => {
