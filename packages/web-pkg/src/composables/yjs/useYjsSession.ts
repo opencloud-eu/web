@@ -3,6 +3,7 @@ import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue'
 import * as Y from 'yjs'
 import { Awareness } from 'y-protocols/awareness'
 import { HocuspocusProvider } from '@hocuspocus/provider'
+import { debounce } from 'lodash-es'
 import type { Resource } from '@opencloud-eu/web-client'
 import { useGettext } from 'vue3-gettext'
 import { useAuthStore, useConfigStore } from '../piniaStores'
@@ -890,7 +891,6 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
    * against its own server content to derive a dirty state.
    */
   function createContentReporter(doc: Y.Doc) {
-    let timer: number | undefined
     function report() {
       // Re-checked: the debounce window can outlive the change that opened it.
       if (!canReportContent()) return
@@ -906,15 +906,14 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
       lastReportedContent = value
       onContentChange(value)
     }
+    const debouncedReport = debounce(() => {
+      hasPendingContent.value = false
+      report()
+    }, SERIALIZE_DEBOUNCE_MS)
     function onDocUpdate() {
       if (!canReportContent()) return
-      if (timer !== undefined) window.clearTimeout(timer)
       hasPendingContent.value = true
-      timer = window.setTimeout(() => {
-        timer = undefined
-        hasPendingContent.value = false
-        report()
-      }, SERIALIZE_DEBOUNCE_MS)
+      debouncedReport()
     }
     /**
      * Run a pending report now. The caller's dirty state lags the doc by the
@@ -922,15 +921,10 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
      * from inside that window. A doc with no pending report stays untouched.
      */
     function flush() {
-      if (timer === undefined) return
-      window.clearTimeout(timer)
-      timer = undefined
-      hasPendingContent.value = false
-      report()
+      debouncedReport.flush()
     }
     function cancel() {
-      if (timer !== undefined) window.clearTimeout(timer)
-      timer = undefined
+      debouncedReport.cancel()
       hasPendingContent.value = false
     }
     return { onDocUpdate, flush, cancel }
