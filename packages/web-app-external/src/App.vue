@@ -265,6 +265,7 @@ const { handlePostMessagesCollabora } = useCollaboraPostMessages({
   space: toRef(() => space),
   resource: toRef(() => resource),
   appIframeRef,
+  appName,
   onClose: () => emit('close')
 })
 
