@@ -1,6 +1,6 @@
 import { mock } from 'vitest-mock-extended'
 import { unref } from 'vue'
-import { Resource, ShareSpaceResource, SpaceResource } from '@opencloud-eu/web-client'
+import { HttpError, Resource, ShareSpaceResource, SpaceResource } from '@opencloud-eu/web-client'
 import {
   defaultComponentMocks,
   getComposableWrapper,
@@ -214,7 +214,28 @@ describe('duplicate', () => {
 
       const { showErrorMessage, showMessage } = useMessages()
       expect(showErrorMessage).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(showErrorMessage).mock.calls[0][0]).not.toHaveProperty('desc')
       expect(showMessage).not.toHaveBeenCalled()
+    })
+
+    it('names the space if duplication fails because the quota is exceeded', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+      const { instance, mocks } = getWrapper()
+      const { space, $clientService: clientService } = mocks
+      space.name = 'Marketing'
+      clientService.webdav.copyFiles.mockRejectedValue(new HttpError('', undefined, 507))
+      clientService.webdav.listFiles.mockResolvedValue({
+        resource: mock<Resource>({ id: 'folder-1', path: '/folder' }),
+        children: []
+      })
+
+      await instance.duplicateFiles({ space, resources: [getSourceResource()] })
+
+      const { showErrorMessage } = useMessages()
+      expect(showErrorMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ desc: 'There is not enough space left in »Marketing«.' })
+      )
     })
 
     it('shows an error message if listing the parent folder fails', async () => {

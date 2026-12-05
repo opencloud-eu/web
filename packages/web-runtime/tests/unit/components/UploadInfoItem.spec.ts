@@ -1,7 +1,5 @@
-import UploadInfoItem, {
-  UploadError,
-  UploadResult
-} from '../../../src/components/UploadInfoItem.vue'
+import UploadInfoItem, { UploadResult } from '../../../src/components/UploadInfoItem.vue'
+import { UploadError } from '../../../src/helpers/uploadError'
 import { defaultPlugins, shallowMount } from '@opencloud-eu/web-test-helpers'
 import { ResourceListItem } from '@opencloud-eu/web-pkg'
 import { DavHttpError, HttpError } from '@opencloud-eu/web-client'
@@ -55,6 +53,16 @@ describe('UploadInfoItem component', () => {
       })
       expect(wrapper.find(selectors.message).text()).toBe('name too long')
     })
+    it('shows a server error for an HTML error page of a tus upload', () => {
+      const { wrapper } = getWrapper({
+        item: file,
+        error: new HttpError(
+          'tus: unexpected response while uploading chunk, originated from request (method: PATCH, url: x, response code: 504, response text: <html><body><h1>504 Gateway Time-out</h1></body></html>, request id: n/a)',
+          undefined
+        )
+      })
+      expect(wrapper.find(selectors.message).text()).toBe('Server error (504). Please try again.')
+    })
     it.each([
       {
         source: 'file upload',
@@ -68,7 +76,7 @@ describe('UploadInfoItem component', () => {
       {
         source: 'folder creation',
         item: folder,
-        error: new HttpError('locked', undefined, 423),
+        error: new DavHttpError('locked', undefined, undefined, 423),
         message: "The folder you're uploading to is locked"
       }
     ])(
@@ -95,8 +103,8 @@ describe('UploadInfoItem component', () => {
         reason: 'status 507'
       },
       {
-        error: new DavHttpError('', undefined, undefined, 500),
-        message: 'Unknown error',
+        error: new DavHttpError('Unknown error', undefined, undefined, 500),
+        message: 'Server error (500). Please try again.',
         reason: 'no server message'
       },
       { error: new Error('Failed to fetch'), message: 'Unknown error', reason: 'a network error' }
@@ -123,7 +131,12 @@ describe('UploadInfoItem component', () => {
           '<?xml version="1.0" encoding="UTF-8"?><d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns"><s:exception>Sabre\\DAV\\Exception</s:exception><s:message>internal server error</s:message></d:error>',
         message: 'internal server error'
       },
-      { status: 500, responseText: '', message: 'Unknown error' }
+      { status: 500, responseText: '', message: 'Server error (500). Please try again.' },
+      {
+        status: 502,
+        responseText: '<html><body><h1>502 Bad Gateway</h1></body></html>',
+        message: 'Server error (502). Please try again.'
+      }
     ])(
       'shows "$message" for a failed xhr upload with status $status',
       ({ status, responseText, message }) => {
