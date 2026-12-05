@@ -317,7 +317,7 @@ services:
           - ${STALWART_DOMAIN:-stalwart.opencloud.test}
 
   tika:
-    image: apache/tika:4.3.0-SNAPSHOT
+    image: apache/tika:4.3.1-SNAPSHOT
     container_name: web_tika
     ports:
       - 9998:9998
