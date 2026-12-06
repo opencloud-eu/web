@@ -107,6 +107,49 @@ describe('HandleUpload', () => {
       expect(processedFiles[0].meta.name).toEqual(fileToUpload.name)
       expect(processedFiles[0].meta.mtime).toEqual(lastModified / 1000)
     })
+    it('sends the mtime of files with a valid modification time', () => {
+      const { instance, mocks } = getWrapper()
+      mocks.uppy.getPlugin.mockReturnValue(mock<UppyPlugin>())
+      const lastModified = 1_700_000_000_000
+      const fileToUpload = mock<OcUppyFile>({ name: 'name', data: { lastModified } as File })
+
+      const [processedFile] = instance.prepareFiles([fileToUpload], mock<Resource>({ path: '/' }))
+
+      expect(processedFile.meta.mtime).toEqual(lastModified / 1000)
+      expect(processedFile.tus).not.toHaveProperty('allowedMetaFields')
+    })
+    it.each([
+      ['a blob', new Blob()],
+      ['a zero modification time', { lastModified: 0 } as File],
+      ['an invalid modification time', { lastModified: NaN } as File]
+    ])('sends no mtime for %s', (_, data) => {
+      const { instance, mocks } = getWrapper()
+      mocks.uppy.getPlugin.mockReturnValue(mock<UppyPlugin>())
+      const fileToUpload = mock<OcUppyFile>({ name: 'name', data })
+
+      const [processedFile] = instance.prepareFiles([fileToUpload], mock<Resource>({ path: '/' }))
+
+      expect(processedFile.meta).not.toHaveProperty('mtime')
+      expect(processedFile.tus.allowedMetaFields).toEqual(['name'])
+    })
+    it('keeps sending no mtime after vault encryption', async () => {
+      const { instance, mocks } = getWrapper()
+      mocks.uppy.getPlugin.mockReturnValue(mock<UppyPlugin>())
+      const vaultEngine = mock<VaultEngine>()
+      vaultEngine.encryptPath.mockResolvedValue('encrypted')
+      vaultEngine.encryptContent.mockReturnValue(new Blob(['cipher']).stream())
+      const fileToUpload = mock<OcUppyFile>({ name: 'name', type: 'text/plain', data: new Blob() })
+      const [preparedFile] = instance.prepareFiles([fileToUpload], mock<Resource>({ path: '/' }))
+
+      const [encryptedFile] = await (instance as any).applyVaultEncryption(
+        [preparedFile],
+        mock<Resource>({ path: '/' }),
+        vaultEngine
+      )
+
+      expect(encryptedFile.meta).not.toHaveProperty('mtime')
+      expect(encryptedFile.tus.allowedMetaFields).toEqual(['name'])
+    })
     it('sets a separate endpoint per file for public file drop uploads without tus', () => {
       const { instance, mocks } = getWrapper()
       mocks.uppy.getPlugin.mockReturnValue(undefined)
@@ -543,6 +586,43 @@ describe('HandleUpload', () => {
           expect(await instance.checkQuotaExceeded(files)).toBe(quotaExceeded)
         }
       )
+      it.each([
+        { total: 1000, withTotal: true },
+        { total: 0, withTotal: false }
+      ])(
+        'shows the sizes when the quota is exceeded (total: $total)',
+        async ({ total, withTotal }) => {
+          const space = mock<SpaceResource>({
+            driveType: 'project',
+            id: '1',
+            name: 'Marketing',
+            spaceQuota: { remaining: 90, total },
+            isOwner: () => true
+          })
+          const { instance, mocks } = getWrapper({ spaces: [space] })
+          mocks.opts.clientService.graphAuthenticated.drives.getDrive.mockResolvedValue(space)
+
+          await instance.checkQuotaExceeded([
+            mock<OcUppyFile>({
+              name: 'name',
+              meta: { spaceId: '1', routeName: locationSpacesGeneric.name as string },
+              data: { size: 100 } as Blob
+            })
+          ])
+
+          expect(mocks.opts.messageStore.showErrorMessage).toHaveBeenCalledTimes(1)
+          const [message, params] = vi
+            .mocked(mocks.opts.language.$gettext)
+            .mock.calls.find(([, params]) => (params as Record<string, string>)?.uploadSize)
+          expect(message.includes('%{total}')).toBe(withTotal)
+          expect(params).toEqual({
+            spaceName: 'Marketing',
+            uploadSize: '100 B',
+            remaining: '90 B',
+            total: total ? '1 kB' : '0 B'
+          })
+        }
+      )
       it('blocks a folder upload whose files exceed the quota', async () => {
         const space = mock<SpaceResource>({
           driveType: 'project',
@@ -683,7 +763,7 @@ describe('HandleUpload', () => {
           expect(showErrorMessageSpy).toHaveBeenCalledTimes(1)
           expect(mocks.opts.language.$gettext).toHaveBeenCalledWith(
             expect.any(String),
-            expect.objectContaining({ missingSpace: '300 B' })
+            expect.objectContaining({ uploadSize: '500 B', remaining: '200 B' })
           )
         })
         it('falls back to the cached quota if loading the fresh quota fails', async () => {

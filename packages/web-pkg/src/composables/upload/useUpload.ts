@@ -11,6 +11,7 @@ import { XHRUploadOptions } from '@uppy/xhr-upload'
 import { useClientService } from '../clientService'
 import { useGettext } from 'vue3-gettext'
 import { encodeBase64 } from '@opencloud-eu/web-client'
+import { getUploadMtimeHeader } from '../../helpers/uploadMtime'
 
 interface UploadOptions {
   uppyService: UppyService
@@ -56,8 +57,9 @@ export function useUpload(options: UploadOptions) {
             const xhr: XMLHttpRequest = req.getUnderlyingObject()
             xhr.withCredentials = true
           }
-          if (file?.isRemote) {
-            req.setHeader('x-oc-mtime', ((file?.data as File)?.lastModified / 1000).toFixed(0))
+          const { 'x-oc-mtime': mtime } = getUploadMtimeHeader(file?.data)
+          if (file?.isRemote && mtime) {
+            req.setHeader('x-oc-mtime', mtime)
           }
           resolve()
         }),
@@ -70,7 +72,7 @@ export function useUpload(options: UploadOptions) {
     ;(options as any)['headers'] = (file: OcUppyFile) => {
       if (file.xhrUpload || file?.isRemote) {
         return {
-          'x-oc-mtime': ((file?.data as File)?.lastModified / 1000).toFixed(0),
+          ...getUploadMtimeHeader(file?.data),
           ...getHeaders()
         }
       }
@@ -85,7 +87,7 @@ export function useUpload(options: UploadOptions) {
       endpoint: '',
       withCredentials: authStore.guestContextReady,
       headers: (file) => ({
-        'x-oc-mtime': ((file?.data as File)?.lastModified / 1000).toFixed(0),
+        ...getUploadMtimeHeader(file?.data),
         ...getHeaders()
       })
     }

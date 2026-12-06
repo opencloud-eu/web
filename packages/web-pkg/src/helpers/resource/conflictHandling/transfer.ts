@@ -8,6 +8,7 @@ import {
 } from './conflictUtils'
 import type { ClientService } from '../../../services'
 import { useMessages } from '../../../composables'
+import { getSpaceDisplayName } from '../../spaces'
 import { Ref, unref } from 'vue'
 import type { Language } from 'vue3-gettext'
 import { HttpError, basename, urlJoin } from '@opencloud-eu/web-client'
@@ -88,7 +89,7 @@ export class ResourceTransfer extends ConflictDialog {
     }
     let description = ''
     if (errors.some(({ error }) => error instanceof HttpError && error.statusCode === 507)) {
-      description = this.$gettext('Insufficient quota')
+      description = this.getInsufficientQuotaDescription()
     }
     const messageStore = useMessages()
     messageStore.showErrorMessage({
@@ -96,6 +97,11 @@ export class ResourceTransfer extends ConflictDialog {
       ...(description && { desc: description }),
       errors: errors.map(({ error }) => error)
     })
+  }
+
+  private getInsufficientQuotaDescription() {
+    const spaceName = getSpaceDisplayName(this.targetSpace, this.$gettext)
+    return this.$gettext('There is not enough space left in »%{spaceName}«.', { spaceName })
   }
 
   /**

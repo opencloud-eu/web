@@ -24,6 +24,37 @@ describe('useUpload', () => {
 
     expect(xhr.withCredentials).toBe(guestContextReady)
   })
+
+  describe('x-oc-mtime header', () => {
+    const validFile = { lastModified: 1_700_000_000_000 } as File
+
+    it.each([
+      [validFile, '1700000000'],
+      [new Blob(), undefined]
+    ])('is set on xhr uploads only for a valid mtime', (data, expected) => {
+      const { uppyService } = getWrapper({ guestContextReady: false, tusMaxChunkSize: 0 })
+      const { headers } = vi.mocked(uppyService.useXhr).mock.calls[0][0]
+
+      const result = (headers as (file: OcUppyFile) => Record<string, string>)(
+        mock<OcUppyFile>({ data })
+      )
+
+      expect(result['x-oc-mtime']).toBe(expected)
+    })
+
+    it.each([
+      [validFile, true],
+      [new Blob(), false]
+    ])('is set on remote tus uploads only for a valid mtime', async (data, expected) => {
+      const { uppyService } = getWrapper({ guestContextReady: false, tusMaxChunkSize: 1000 })
+      const { onBeforeRequest } = vi.mocked(uppyService.useTus).mock.calls[0][0] as OcTusOptions
+      const req = { setHeader: vi.fn(), getUnderlyingObject: () => ({}) }
+
+      await onBeforeRequest(req as never, mock<OcUppyFile>({ isRemote: true, data }))
+
+      expect(req.setHeader.mock.calls.some(([name]) => name === 'x-oc-mtime')).toBe(expected)
+    })
+  })
 })
 
 function getWrapper({
