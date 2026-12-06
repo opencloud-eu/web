@@ -53,7 +53,7 @@
     "eslint": "10.16.0",
     "franc-min": "^6.2.0",
     "happy-dom": "21.0.4",
-    "knip": "6.50.0",
+    "knip": "6.52.0",
     "license-checker-rseidelsohn": "5.0.1",
     "node-fetch": "3.3.2",
     "playwright": "^1.61.1",
@@ -67,7 +67,7 @@
     "vitest": "^5.0.0",
     "vitest-mock-extended": "6.0.1",
     "vue": "^3.5.31",
-    "vue-tsc": "3.3.14",
+    "vue-tsc": "3.4.0",
     "vue3-gettext": "^4.0.0"
   },
   "engines": {
