@@ -239,7 +239,7 @@ services:
 
   # generates the WOPI proof key on first start and keeps it in a named volume
   collabora-proof-key:
-    image: alpine/openssl:3.5.9
+    image: alpine/openssl:3.5.10
     entrypoint: ['/bin/sh']
     command:
       - -ec
