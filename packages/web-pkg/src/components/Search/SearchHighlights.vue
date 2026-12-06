@@ -29,6 +29,7 @@
         :key="tag"
         class="search-highlights-tag max-w-[min(160px,100%)]"
         :rounded="true"
+        :color-index="getTagColorIndex(tag)"
         size="xsmall"
       >
         <oc-icon name="price-tag-3" size="xsmall" />
@@ -42,6 +43,7 @@
 import { computed } from 'vue'
 import DOMPurify from 'dompurify'
 import { SearchResource } from '@opencloud-eu/web-client'
+import { getTagColorIndex } from '@opencloud-eu/design-system/helpers'
 
 const {
   resource,

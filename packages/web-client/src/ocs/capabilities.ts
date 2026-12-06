@@ -179,6 +179,10 @@ export interface Capabilities {
         read_only_attributes?: string[]
         edit_login_allowed_disabled?: boolean
       }
+      tags?: {
+        // 0 means no limit
+        max_tag_length?: number
+      }
     }
     groupware?: {
       enabled?: boolean
