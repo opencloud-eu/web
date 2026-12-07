@@ -364,8 +364,8 @@ importers:
         specifier: ^2.1.1
         version: 2.1.1(browserslist@4.28.7)
       browserslist-useragent-regexp:
-        specifier: ^4.1.3
-        version: 4.1.4(browserslist@4.28.7)
+        specifier: ^5.0.0
+        version: 5.0.0(browserslist@4.28.7)
       eslint:
         specifier: 10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@7.2.0)
@@ -3126,9 +3126,9 @@ packages:
   anynum@1.0.1:
     resolution: {integrity: sha512-N6//FLET/tXYNM/F6ABca1oH6fWB+KlTt909Le28WMDBk8oaT4vY17DCrwg2MvmuqUKt3Ni4N5dGJ/EoBgcO6A==}
 
-  argue-cli@2.1.0:
-    resolution: {integrity: sha512-dgojXfc4SiqmNwe38PnbT3zJasrz7g62dLAPD+VFT5RJb8W7LGRqw2IFd2ES+plnhsp4HYNJmFqMU1tCThdCww==}
-    engines: {node: '>=14.0.0'}
+  argue-cli@3.2.1:
+    resolution: {integrity: sha512-h8QG03KSAympQnbZe0k5h/mnQCCkoKO9rVQ0L+F99+NNTV4vm18Lq70WwIKE0aLN3mM1EUf42l960bl6Dd0jOw==}
+    engines: {node: '>=22'}
 
   array-back@6.2.3:
     resolution: {integrity: sha512-SGDvmg6QTYiTxCBkYVmThcoa67uLl35pyzRHdpCGBOcqFy6BtwnphoFPk7LhJshD+Yk1Kt35WGWeZPTgwR4Fhw==}
@@ -3215,12 +3215,12 @@ packages:
     peerDependencies:
       browserslist: '*'
 
-  browserslist-useragent-regexp@4.1.4:
-    resolution: {integrity: sha512-DgA+gTG1GCU0HGk/KUgYVpGhKZSt2vpirIGeKHla/zd9ALtM+nA8WAUGXhwp63D8gnA7g5fP7FGjNZOQO3fk7w==}
-    engines: {node: '>=14.0.0'}
+  browserslist-useragent-regexp@5.0.0:
+    resolution: {integrity: sha512-ITn29LWwOYFAMSwch6ZSUt4UowzFTteVcg5Qo4DISEEATQnGkXUM2eFXd8INJfA3P48t+x34/TkEZHyZWmr20A==}
+    engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
-      browserslist: '>=4.0.0'
+      browserslist: '>=4.21.0'
 
   browserslist@4.28.7:
     resolution: {integrity: sha512-JxV13hNrFxqjOc8alRbq9dK1MM79NEXYpma2B2J4wAtpWS5zIEIKqWPGCl7N4o7Uc7B7itylh7SuDujATRyyTw==}
@@ -5040,8 +5040,8 @@ packages:
     resolution: {integrity: sha512-ya4mg/30vm+DOWfBg4YK3j2WD6TWtRkCbasOJr40CseYENzCUby/7rIvXA99JGsQHeNxLbnXdyLLxKSv3tauFw==}
     engines: {node: '>=12.17'}
 
-  ua-regexes-lite@1.2.1:
-    resolution: {integrity: sha512-ling4WX4ZtxXjmSMHzuI8PGos2brw/6gG3YuVWn5RunHoQjeCokpFeMe/ti+R8E7kOTLE2FqBG4bMdFQLFwcJQ==}
+  ua-regexes-lite@1.3.3:
+    resolution: {integrity: sha512-ggzlmpdokYXnVSfeRQYmFdKmnpI8BXLhCVBWz7fq992p5/xsZpzLq1N/09rP4UJ/BeRJc0Lj+VxZ2gZRD4x+Ww==}
     engines: {node: '>=14'}
 
   ufo@1.6.4:
@@ -7145,7 +7145,7 @@ snapshots:
 
   anynum@1.0.1: {}
 
-  argue-cli@2.1.0: {}
+  argue-cli@3.2.1: {}
 
   array-back@6.2.3: {}
 
@@ -7228,14 +7228,14 @@ snapshots:
       browserslist: 4.28.7
       meow: 13.2.0
 
-  browserslist-useragent-regexp@4.1.4(browserslist@4.28.7):
+  browserslist-useragent-regexp@5.0.0(browserslist@4.28.7):
     dependencies:
-      argue-cli: 2.1.0
+      argue-cli: 3.2.1
       browserslist: 4.28.7
       easy-table: 1.2.0
       picocolors: 1.1.1
       regexp-tree: 0.1.27
-      ua-regexes-lite: 1.2.1
+      ua-regexes-lite: 1.3.3
 
   browserslist@4.28.7:
     dependencies:
@@ -9163,7 +9163,7 @@ snapshots:
 
   typical@7.3.0: {}
 
-  ua-regexes-lite@1.2.1: {}
+  ua-regexes-lite@1.3.3: {}
 
   ufo@1.6.4: {}
 
