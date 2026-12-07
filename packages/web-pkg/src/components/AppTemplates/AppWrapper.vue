@@ -85,6 +85,7 @@ import {
   useAppMeta,
   useGetResourceContext,
   useAuthStore,
+  useAuthService,
   useKeyboardActions,
   useExtensionRegistry,
   CustomComponentExtension,
@@ -162,6 +163,7 @@ const { selectedResources } = useSelectedResources()
 const { dispatchModal } = useModals()
 const spacesStore = useSpacesStore()
 const authStore = useAuthStore()
+const authService = useAuthService()
 const configStore = useConfigStore()
 const resourcesStore = useResourcesStore()
 const sharesStore = useSharesStore()
@@ -490,93 +492,123 @@ function isResourceSupportedByApp(resource: Resource) {
   })
 }
 
+/** Resolves to whether the resource got loaded, i.e. no error and no redirect to authenticate. */
 const loadResourceTask = useTask(function* (signal) {
   try {
-    if (!unref(driveAliasAndItem)) {
-      if (!unref(fileId)) {
-        throw new ResourceNotFoundError('No file given')
+    yield* loadResource(signal)
+    return true
+  } catch (e) {
+    let error = e
+    // e.g. a changed public link password, for which the auth service asks again
+    if ((e as HttpError)?.statusCode === 401) {
+      const { fullPath } = unref(currentRoute)
+      let renewed = false
+      try {
+        renewed = yield* call(authService.handleAuthError(unref(currentRoute), e))
+      } catch (authError) {
+        console.error(authError)
       }
-      yield addMissingDriveAliasAndItem()
-    }
-    space.value = unref(unref(currentFileContext).space)
-    if (!unref(space)) {
-      // the space is unknown or not accessible, like the server answers for such resources
-      throw new ResourceNotFoundError('Space not found')
-    }
-    const currentSpace = unref(space)
-    if (isPublicSpaceResource(currentSpace) && currentSpace.publicLinkPermission === undefined) {
-      // the link permission and file id are only known if the link got resolved beforehand,
-      // which isn't the case when the app is opened directly (e.g. on page reload)
-      const { fileId, publicLinkPermission } = (yield* call(
-        clientService.webdav.getFileInfo(currentSpace, {}, { signal })
-      )) as PublicSpaceResource
-      Object.assign(currentSpace, { fileId, publicLinkPermission })
-    }
-    const fileInfo = yield getFileInfo(unref(currentFileContext), { signal })
-    // The route accepts any path, but apps may embed the file contents (e.g. as blob URL),
-    // which is only safe for the types they registered.
-    if (!isResourceSupportedByApp(fileInfo)) {
-      throw new Error(
-        $gettext('"%{fileName}" can\'t be opened with this app.', { fileName: fileInfo.name })
-      )
-    }
-    resource.value = fileInfo
-
-    if (isShareSpaceResource(unref(space))) {
-      // FIXME: As soon the backend exposes oc-remote-id via webdav, remove the assignment below
-      unref(resource).remoteItemId = unref(space).id
-
-      let sharedDriveItem: DriveItem
-      const resourceIsShareSpaceRoot = unref(resource).id === unref(resource).remoteItemId
-      if (!unref(space).graphPermissions || resourceIsShareSpaceRoot) {
-        // we need to load the driveItem either for the share space permissions if not yet loaded,
-        // or for building the incoming share resource if it is a share space root
-        sharedDriveItem = yield* call(
-          getSharedDriveItem({
-            graphClient: clientService.graphAuthenticated,
-            spacesStore,
-            space: unref(space)
-          })
-        )
+      // resolves false both after a redirect and when giving up, only the route tells them apart
+      if (unref(currentRoute).fullPath !== fullPath) {
+        return false
       }
-
-      if (sharedDriveItem) {
-        // set graph permissions on the current share space
-        setCurrentUserShareSpacePermissions({
-          sharesStore,
-          spacesStore,
-          space: unref(space),
-          sharedDriveItem
-        })
-
-        if (resourceIsShareSpaceRoot) {
-          resource.value = {
-            ...fileInfo,
-            ...buildIncomingShareResource({
-              graphRoles: sharesStore.graphRoles,
-              driveItem: sharedDriveItem,
-              serverUrl: configStore.serverUrl
-            }),
-            tags: fileInfo.tags // tags are always [] in Graph API, hence take them from webdav
-          }
+      if (renewed) {
+        try {
+          yield* loadResource(signal)
+          return true
+        } catch (retryError) {
+          error = retryError
         }
       }
     }
-    if (isProjectSpaceResource(unref(space))) {
-      yield spacesStore.loadGraphPermissions({
-        ids: [unref(space).id],
-        graphClient: clientService.graphAuthenticated
-      })
-    }
-    // a copy, so store updates like renames don't change the loaded file in place
-    resourcesStore.initResourceList({ currentFolder: null, resources: [{ ...unref(resource) }] })
-    selectedResources.value = [unref(resource)]
-  } catch (e) {
-    console.error(e)
-    loadingError.value = e
+    console.error(error)
+    loadingError.value = error
     loading.value = false
+    return false
   }
 }).restartable()
+
+function* loadResource(signal: AbortSignal) {
+  if (!unref(driveAliasAndItem)) {
+    if (!unref(fileId)) {
+      throw new ResourceNotFoundError('No file given')
+    }
+    yield addMissingDriveAliasAndItem()
+  }
+  space.value = unref(unref(currentFileContext).space)
+  if (!unref(space)) {
+    // the space is unknown or not accessible, like the server answers for such resources
+    throw new ResourceNotFoundError('Space not found')
+  }
+  const currentSpace = unref(space)
+  if (isPublicSpaceResource(currentSpace) && currentSpace.publicLinkPermission === undefined) {
+    // the link permission and file id are only known if the link got resolved beforehand,
+    // which isn't the case when the app is opened directly (e.g. on page reload)
+    const { fileId, publicLinkPermission } = (yield* call(
+      clientService.webdav.getFileInfo(currentSpace, {}, { signal })
+    )) as PublicSpaceResource
+    Object.assign(currentSpace, { fileId, publicLinkPermission })
+  }
+  const fileInfo = yield* call(getFileInfo(unref(currentFileContext), { signal }))
+  // The route accepts any path, but apps may embed the file contents (e.g. as blob URL),
+  // which is only safe for the types they registered.
+  if (!isResourceSupportedByApp(fileInfo)) {
+    throw new Error(
+      $gettext('"%{fileName}" can\'t be opened with this app.', { fileName: fileInfo.name })
+    )
+  }
+  resource.value = fileInfo
+
+  if (isShareSpaceResource(unref(space))) {
+    // FIXME: As soon the backend exposes oc-remote-id via webdav, remove the assignment below
+    unref(resource).remoteItemId = unref(space).id
+
+    let sharedDriveItem: DriveItem
+    const resourceIsShareSpaceRoot = unref(resource).id === unref(resource).remoteItemId
+    if (!unref(space).graphPermissions || resourceIsShareSpaceRoot) {
+      // we need to load the driveItem either for the share space permissions if not yet loaded,
+      // or for building the incoming share resource if it is a share space root
+      sharedDriveItem = yield* call(
+        getSharedDriveItem({
+          graphClient: clientService.graphAuthenticated,
+          spacesStore,
+          space: unref(space)
+        })
+      )
+    }
+
+    if (sharedDriveItem) {
+      // set graph permissions on the current share space
+      setCurrentUserShareSpacePermissions({
+        sharesStore,
+        spacesStore,
+        space: unref(space),
+        sharedDriveItem
+      })
+
+      if (resourceIsShareSpaceRoot) {
+        resource.value = {
+          ...fileInfo,
+          ...buildIncomingShareResource({
+            graphRoles: sharesStore.graphRoles,
+            driveItem: sharedDriveItem,
+            serverUrl: configStore.serverUrl
+          }),
+          tags: fileInfo.tags // tags are always [] in Graph API, hence take them from webdav
+        }
+      }
+    }
+  }
+  if (isProjectSpaceResource(unref(space))) {
+    yield spacesStore.loadGraphPermissions({
+      ids: [unref(space).id],
+      graphClient: clientService.graphAuthenticated
+    })
+  }
+  // a copy, so store updates like renames don't change the loaded file in place
+  resourcesStore.initResourceList({ currentFolder: null, resources: [{ ...unref(resource) }] })
+  selectedResources.value = [unref(resource)]
+}
 
 const loadFileTask = useTask(function* (signal) {
   try {
@@ -667,14 +699,15 @@ watch(
       // the app registers it again once it is mounted for the new file
       appOnFlushContentCallback = null
 
+      let loaded: boolean
       try {
-        await loadResourceTask.perform()
+        loaded = await loadResourceTask.perform()
       } catch {
         // errors end up in loadingError, so this only rejects when a newer run (e.g. after
         // adding the drive alias to the route) or the unmount cancelled the task
         return
       }
-      if (unref(loadingError)) {
+      if (!loaded) {
         return
       }
 
