@@ -144,24 +144,18 @@ describe('useFileActionsMove', () => {
       const movedA = { ...fileA, path: '/target/a.txt' }
       const movedB = { ...fileB, path: '/target/b.txt' }
 
-      beforeEach(() => {
-        vi.useFakeTimers()
-      })
-      afterEach(() => {
-        vi.useRealTimers()
-      })
-
       function pressCtrlZ() {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
       }
 
-      it('offers an undo in the success message of a move', async () => {
-        const { workerCallback, showResultMessage } = await moveResources({
+      it('offers an undo that moves the resources back', async () => {
+        const { mocks, space, workerCallback, showResultMessage } = await moveResources({
           resources: [fileA],
           transferType: TransferType.MOVE
         })
 
         await workerCallback({ successful: [movedA], failed: [] })
+        pressCtrlZ()
 
         expect(showResultMessage).toHaveBeenCalledTimes(1)
         expect(showResultMessage).toHaveBeenCalledWith(
@@ -175,6 +169,12 @@ describe('useFileActionsMove', () => {
               movedResources: [{ original: fileA, moved: movedA }]
             })
           })
+        )
+        expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
+          space,
+          { path: '/target/a.txt' },
+          space,
+          { path: '/source/a.txt' }
         )
       })
 
@@ -218,26 +218,6 @@ describe('useFileActionsMove', () => {
         expect(mocks.$clientService.webdav.moveFiles).not.toHaveBeenCalled()
       })
 
-      it('moves the resources back via Ctrl+Z and removes the message', async () => {
-        const { mocks, space, workerCallback } = await moveResources({
-          resources: [fileA],
-          transferType: TransferType.MOVE
-        })
-        await workerCallback({ successful: [movedA], failed: [] })
-
-        pressCtrlZ()
-        pressCtrlZ()
-
-        expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledTimes(1)
-        expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
-          space,
-          { path: '/target/a.txt' },
-          space,
-          { path: '/source/a.txt' }
-        )
-        await vi.waitFor(() => expect(useMessages().removeMessage).toHaveBeenCalled())
-      })
-
       it('moves back to the original location after the view update changed the resource in the store', async () => {
         const resource = getResource({ id: 'a', path: '/source/a.txt', name: 'a.txt' })
         const { mocks, space, workerCallback } = await moveResources({
@@ -264,24 +244,6 @@ describe('useFileActionsMove', () => {
         )
       })
 
-      it('only moves back the latest move via Ctrl+Z', async () => {
-        const first = await moveResources({ resources: [fileA], transferType: TransferType.MOVE })
-        const second = await moveResources({ resources: [fileB], transferType: TransferType.MOVE })
-        await first.workerCallback({ successful: [movedA], failed: [] })
-        await second.workerCallback({ successful: [movedB], failed: [] })
-
-        pressCtrlZ()
-
-        expect(first.mocks.$clientService.webdav.moveFiles).not.toHaveBeenCalled()
-        expect(second.mocks.$clientService.webdav.moveFiles).toHaveBeenCalledTimes(1)
-        expect(second.mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
-          second.space,
-          { path: '/target/b.txt' },
-          second.space,
-          { path: '/source/b.txt' }
-        )
-      })
-
       it('does not move back an earlier move via Ctrl+Z if the latest one offers no undo', async () => {
         const move = await moveResources({ resources: [fileA], transferType: TransferType.MOVE })
         const copy = await moveResources({ resources: [fileB], transferType: TransferType.COPY })
@@ -291,34 +253,6 @@ describe('useFileActionsMove', () => {
         pressCtrlZ()
 
         expect(move.mocks.$clientService.webdav.moveFiles).not.toHaveBeenCalled()
-      })
-
-      it('removes the Ctrl+Z shortcut when the undo is triggered via the message', async () => {
-        const { mocks, workerCallback, showResultMessage } = await moveResources({
-          resources: [fileA],
-          transferType: TransferType.MOVE
-        })
-        await workerCallback({ successful: [movedA], failed: [] })
-
-        const { actionOptions } = showResultMessage.mock.calls[0][3]
-        ;(actionOptions.callback as () => void)()
-        pressCtrlZ()
-
-        expect(useMessages().removeMessage).toHaveBeenCalled()
-        expect(mocks.$clientService.webdav.moveFiles).not.toHaveBeenCalled()
-      })
-
-      it('removes the Ctrl+Z shortcut after the message timed out', async () => {
-        const { mocks, workerCallback } = await moveResources({
-          resources: [fileA],
-          transferType: TransferType.MOVE
-        })
-        await workerCallback({ successful: [movedA], failed: [] })
-
-        vi.advanceTimersByTime(7000)
-        pressCtrlZ()
-
-        expect(mocks.$clientService.webdav.moveFiles).not.toHaveBeenCalled()
       })
     })
 

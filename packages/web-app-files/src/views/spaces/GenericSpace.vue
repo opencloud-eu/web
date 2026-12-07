@@ -165,6 +165,7 @@ import WhitespaceContextMenu from '../../components/Spaces/WhitespaceContextMenu
 import QuickCreateBar from '../../components/AppBar/QuickCreate/QuickCreateBar.vue'
 import { eventBus } from '@opencloud-eu/web-pkg'
 import { useFileUpload, useResourcesViewDefaults } from '../../composables'
+import { useMoveResultMessage } from '../../composables/actions/useMoveResultMessage'
 import { BreadcrumbItem } from '@opencloud-eu/design-system/helpers'
 import {
   useKeyboardFileMouseActions,
@@ -196,6 +197,7 @@ const { showMessage, showErrorMessage } = useMessages()
 const extensionRegistry = useExtensionRegistry()
 const clientService = useClientService()
 const { startWorker } = usePasteWorker()
+const { createUndoOperationId, showMoveResultMessage } = useMoveResultMessage()
 const { breadcrumbsFromPath, concatBreadcrumbs } = useBreadcrumbsFromPath()
 const { triggerDefaultAction } = useFileActions()
 const clipboardStore = useClipboardStore()
@@ -482,6 +484,8 @@ onBeforeUnmount(() => {
 
 const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
   const selected = [...unref(selectedResources)]
+  // the view update after the move changes the store resources, undo needs them as they are now
+  const originalResources = selected.map((resource) => ({ ...resource }))
   let targetFolder: Resource = null
   if (typeof fileTarget === 'string') {
     targetFolder = unref(paginatedResources).find((e) => e.id === fileTarget)
@@ -555,8 +559,18 @@ const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
     return
   }
 
+  const operationId = createUndoOperationId()
   startWorker(transferData, ({ successful, failed }) => {
-    resourceTransfer.showResultMessage(failed, successful, TransferType.MOVE)
+    showMoveResultMessage({
+      resourceTransfer,
+      transferData,
+      operationId,
+      sourceSpace: unref(space),
+      targetFolder,
+      originalResources,
+      successful,
+      failed
+    })
     removeResources(successful)
     resetSelection()
   })

@@ -20,7 +20,6 @@ import {
   LocationPickerModal,
   ResourceTransfer,
   TransferType,
-  type TransferData,
   isLocationCommonActive,
   isSameResource,
   useClientService,
@@ -33,8 +32,7 @@ import {
   useRouter
 } from '@opencloud-eu/web-pkg'
 import { groupResourcesBySpace } from '../../../helpers/resource'
-import { useUndoMessage } from '../useUndoMessage'
-import { UndoMoveActionOptions, useFileActionsUndoMove } from './useFileActionsUndoMove'
+import { useMoveResultMessage } from '../useMoveResultMessage'
 
 export const useFileActionsMove = () => {
   const router = useRouter()
@@ -47,73 +45,7 @@ export const useFileActionsMove = () => {
   const resourcesStore = useResourcesStore()
   const { currentFolder } = storeToRefs(resourcesStore)
   const { getParentFolderLink } = useFolderLink()
-  const { createUndoOperationId, showUndoMessage, finishOperationWithoutUndo } = useUndoMessage()
-  const { actions: undoMoveActions } = useFileActionsUndoMove()
-
-  function showMoveResultMessage({
-    resourceTransfer,
-    transferData,
-    operationId,
-    sourceSpace,
-    targetFolder,
-    originalResources,
-    successful,
-    failed
-  }: {
-    resourceTransfer: ResourceTransfer
-    transferData: TransferData[]
-    operationId: number
-    sourceSpace: SpaceResource
-    targetFolder: Resource
-    originalResources: Resource[]
-    successful: Resource[]
-    failed: { resourceName: string; error: Error }[]
-  }) {
-    const effectiveTransferType = transferData[0].transferType
-    if (!successful.length) {
-      resourceTransfer.showResultMessage(failed, successful, effectiveTransferType)
-      return
-    }
-
-    const undoAction = unref(undoMoveActions)[0]
-    const undoOptions: UndoMoveActionOptions = {
-      space: sourceSpace,
-      targetFolder,
-      movedResources: successful.map((moved) => ({
-        moved,
-        original: originalResources.find(({ id }) => id === moved.id)
-      }))
-    }
-    // copies and replaced resources can't be restored by moving them back
-    const undoAvailable =
-      effectiveTransferType === TransferType.MOVE &&
-      !transferData.some(({ overwrite }) => overwrite) &&
-      undoAction.isVisible(undoOptions)
-
-    if (!undoAvailable) {
-      finishOperationWithoutUndo(operationId)
-      resourceTransfer.showResultMessage(failed, successful, effectiveTransferType)
-      return
-    }
-
-    // the undo belongs to the success message, so a partial success shows it next to the errors
-    showUndoMessage({
-      operationId,
-      undoAvailable: true,
-      undoAction,
-      actionOptions: undoOptions,
-      showMessage: (undoMessageOptions) =>
-        resourceTransfer.showResultMessage(
-          [],
-          successful,
-          effectiveTransferType,
-          undoMessageOptions
-        )
-    })
-    if (failed.length) {
-      resourceTransfer.showResultMessage(failed, [], effectiveTransferType)
-    }
-  }
+  const { createUndoOperationId, showMoveResultMessage } = useMoveResultMessage()
 
   const moveSelectedFiles = async ({
     targetSpace,

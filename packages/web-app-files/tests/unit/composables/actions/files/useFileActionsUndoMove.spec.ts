@@ -50,29 +50,14 @@ function getMovedResource({
 }
 
 describe('useFileActionsUndoMove', () => {
-  describe('isVisible', () => {
-    it('is true if the moved resources can be moved back', () => {
-      const { instance } = getWrapper()
-      const movedResources = [getMovedResource({ id: '1', name: 'a.txt' })]
+  it.each([true, false])('is visible if the resources can be moved back: %s', (canBeDeleted) => {
+    const { instance } = getWrapper()
+    const movedResource = getMovedResource({ id: '1', name: 'a.txt' })
+    movedResource.original.canBeDeleted = () => canBeDeleted
 
-      expect(
-        unref(instance.actions)[0].isVisible({ space, targetFolder, movedResources })
-      ).toBeTruthy()
-    })
-
-    it('is false if a moved resource can not be moved back', () => {
-      const { instance } = getWrapper()
-      const movedResource = getMovedResource({ id: '1', name: 'a.txt' })
-      movedResource.original.canBeDeleted = () => false
-
-      expect(
-        unref(instance.actions)[0].isVisible({
-          space,
-          targetFolder,
-          movedResources: [movedResource]
-        })
-      ).toBeFalsy()
-    })
+    expect(
+      unref(instance.actions)[0].isVisible({ space, targetFolder, movedResources: [movedResource] })
+    ).toBe(canBeDeleted)
   })
 
   describe('handler', () => {

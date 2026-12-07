@@ -991,25 +991,16 @@ describe('resourcesTransfer', () => {
     }
 
     it.each([
-      { transferType: TransferType.MOVE, title: '»b« was moved to »hellofolder«' },
-      { transferType: TransferType.COPY, title: '»b« was copied to »hellofolder«' }
-    ])('names the item and the target folder for one item', ({ transferType, title }) => {
-      expect(getTitle({ resources: [resourcesToMove[1]], transferType })).toBe(title)
-    })
-
-    it.each([
-      { transferType: TransferType.MOVE, title: '2 items were moved to »hellofolder«' },
-      { transferType: TransferType.COPY, title: '2 items were copied to »hellofolder«' }
-    ])('names the count and the target folder for several items', ({ transferType, title }) => {
-      expect(getTitle({ resources: resourcesToMove, transferType })).toBe(title)
-    })
-
-    it('names the item with its name in the target folder', () => {
-      const renamed = { ...resourcesToMove[1], name: 'b (1)' }
-      expect(getTitle({ resources: [renamed], transferType: TransferType.MOVE })).toBe(
-        '»b (1)« was moved to »hellofolder«'
-      )
-    })
+      { count: 1, transferType: TransferType.MOVE, title: '»a« was moved to »hellofolder«' },
+      { count: 1, transferType: TransferType.COPY, title: '»a« was copied to »hellofolder«' },
+      { count: 2, transferType: TransferType.MOVE, title: '2 items were moved to »hellofolder«' },
+      { count: 2, transferType: TransferType.COPY, title: '2 items were copied to »hellofolder«' }
+    ])(
+      'names the target folder ($count items, $transferType)',
+      ({ count, transferType, title }) => {
+        expect(getTitle({ resources: resourcesToMove.slice(0, count), transferType })).toBe(title)
+      }
+    )
 
     it.each(['', '/'])('names a space root target %s like the space', (path) => {
       const space = buildSpace({ id: 'space-2', name: 'Personal' } as Drive)

@@ -375,6 +375,7 @@ describe('GenericSpace view', () => {
         .findComponent<typeof ResourceTable>('resource-table-stub')
         .vm.$emit('fileDropped', 'folder')
       await flushPromises()
+      return { mocks }
     }
 
     it('shows an error message when the move fails', async () => {
@@ -391,6 +392,23 @@ describe('GenericSpace view', () => {
       const { showErrorMessage } = useMessages()
       expect(showErrorMessage).toHaveBeenCalledWith(
         expect.objectContaining({ title: 'Failed to move »f.txt«' })
+      )
+    })
+    it('wires the undo for the move', async () => {
+      const startWorker = vi.fn()
+      vi.mocked(usePasteWorker).mockReturnValue({ startWorker })
+      const file = getFile()
+      const { mocks } = await dropFileOnFolder({ file, folder: getFolder() })
+
+      const [, callback] = startWorker.mock.calls[0]
+      callback({ successful: [{ ...file, path: '/x/f.txt' }], failed: [] })
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
+
+      expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
+        expect.anything(),
+        { path: '/x/f.txt' },
+        expect.anything(),
+        { path: '/f.txt' }
       )
     })
     it('does not move anything when the conflict dialog is closed', async () => {

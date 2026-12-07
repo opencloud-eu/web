@@ -26,6 +26,7 @@ import {
   useUserStore
 } from '@opencloud-eu/web-pkg'
 import { groupResourcesBySpace } from '../../../helpers/resource'
+import { useMoveResultMessage } from '../useMoveResultMessage'
 
 export const useFileActionsPaste = () => {
   const clientService = useClientService()
@@ -35,6 +36,7 @@ export const useFileActionsPaste = () => {
   const clipboardStore = useClipboardStore()
   const { startWorker } = usePasteWorker()
   const userStore = useUserStore()
+  const { createUndoOperationId, showMoveResultMessage } = useMoveResultMessage()
 
   const resourcesStore = useResourcesStore()
   const { currentFolder } = storeToRefs(resourcesStore)
@@ -57,24 +59,30 @@ export const useFileActionsPaste = () => {
   const pasteSelectedFiles = async ({
     targetSpace,
     sourceSpace,
-    resources
+    resources,
+    operationId
   }: {
     targetSpace: SpaceResource
     sourceSpace: SpaceResource
     resources: Resource[]
+    operationId: number
   }) => {
+    // the clipboard is cleared before the paste has finished, so keep what is needed afterwards
+    const requestedTransferType = unref(transferType)
+    const targetFolder = unref(currentFolder)
+    const originalResources = resources.map((resource) => ({ ...resource }))
     const resourceTransfer = new ResourceTransfer(
       sourceSpace,
       resources,
       targetSpace,
-      unref(currentFolder),
+      targetFolder,
       currentFolder,
       clientService,
       $gettext,
       $ngettext
     )
 
-    const transferData = await resourceTransfer.getTransferData(unref(transferType))
+    const transferData = await resourceTransfer.getTransferData(requestedTransferType)
     if (!transferData.length) {
       return
     }
@@ -82,7 +90,20 @@ export const useFileActionsPaste = () => {
     const originalCurrentFolderId = unref(currentFolder)?.id
 
     startWorker(transferData, async ({ successful, failed }) => {
-      resourceTransfer.showResultMessage(failed, successful, transferData[0].transferType)
+      if (requestedTransferType === TransferType.MOVE) {
+        showMoveResultMessage({
+          resourceTransfer,
+          transferData,
+          operationId,
+          sourceSpace,
+          targetFolder,
+          originalResources,
+          successful,
+          failed
+        })
+      } else {
+        resourceTransfer.showResultMessage(failed, successful, transferData[0].transferType)
+      }
 
       if (!successful.length) {
         return
@@ -141,9 +162,15 @@ export const useFileActionsPaste = () => {
       }
     }
 
+    const operationId = createUndoOperationId()
     const promises = resourceSpaceMapping.map(
       ({ space: sourceSpace, resources: resourcesToCopy }) => {
-        return pasteSelectedFiles({ targetSpace, sourceSpace, resources: resourcesToCopy })
+        return pasteSelectedFiles({
+          targetSpace,
+          sourceSpace,
+          resources: resourcesToCopy,
+          operationId
+        })
       }
     )
     await Promise.all(promises)
