@@ -401,14 +401,18 @@ describe('GenericSpace view', () => {
       const { mocks } = await dropFileOnFolder({ file, folder: getFolder() })
 
       const [, callback] = startWorker.mock.calls[0]
-      callback({ successful: [{ ...file, path: '/x/f.txt' }], failed: [] })
+      const moved = { ...file, path: '/x/f.txt' }
+      callback({ successful: [moved], failed: [] })
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(moved)
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
 
-      expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
-        expect.objectContaining({ id: '1' }),
-        { path: '/x/f.txt' },
-        expect.objectContaining({ id: '1' }),
-        { path: '/f.txt' }
+      await vi.waitFor(() =>
+        expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
+          expect.objectContaining({ id: '1' }),
+          { path: '/x/f.txt' },
+          expect.objectContaining({ id: '1' }),
+          { path: '/f.txt' }
+        )
       )
     })
     it('undoes the move in the space of the drop after switching to another space', async () => {
@@ -419,14 +423,18 @@ describe('GenericSpace view', () => {
 
       await wrapper.setProps({ space: mock<SpaceResource>({ id: 'other' }) })
       const [, callback] = startWorker.mock.calls[0]
-      callback({ successful: [{ ...file, path: '/x/f.txt' }], failed: [] })
+      const moved = { ...file, path: '/x/f.txt' }
+      callback({ successful: [moved], failed: [] })
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(moved)
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
 
-      expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
-        expect.objectContaining({ id: '1' }),
-        { path: '/x/f.txt' },
-        expect.objectContaining({ id: '1' }),
-        { path: '/f.txt' }
+      await vi.waitFor(() =>
+        expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
+          expect.objectContaining({ id: '1' }),
+          { path: '/x/f.txt' },
+          expect.objectContaining({ id: '1' }),
+          { path: '/f.txt' }
+        )
       )
     })
     it('does not move anything when the conflict dialog is closed', async () => {

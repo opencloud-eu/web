@@ -64,9 +64,16 @@ export const useFileActionsUndoMove = () => {
       )
     })
 
+    // the user may navigate elsewhere meanwhile, the resources must not show up there
+    const folderId = unref(currentFolder)?.id
+    const routeName = unref(router.currentRoute).name
     const results = await Promise.allSettled(
       resourcesToUpdate.map(({ original }) => webdav.getFileInfo(space, { path: original.path }))
     )
+    if (unref(currentFolder)?.id !== folderId || unref(router.currentRoute).name !== routeName) {
+      return
+    }
+
     results
       .filter((result) => result.status === 'fulfilled')
       .forEach(({ value }) => {
@@ -93,6 +100,11 @@ export const useFileActionsUndoMove = () => {
       movedResources.map((movedResource) =>
         queue.add(async () => {
           const { original, moved } = movedResource
+          // something else may have taken the place of the moved resource meanwhile
+          const { fileId } = await webdav.getFileInfo(space, { path: moved.path })
+          if (fileId !== moved.fileId) {
+            throw new Error($gettext('»%{name}« has been replaced meanwhile', { name: moved.name }))
+          }
           // no overwrite, the original location might be taken by now
           await webdav.moveFiles(space, { path: moved.path }, space, { path: original.path })
           vaultStore.moveEngine(space.id, moved.path, original.path)

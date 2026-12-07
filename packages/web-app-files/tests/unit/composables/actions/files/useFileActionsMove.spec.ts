@@ -139,8 +139,8 @@ describe('useFileActionsMove', () => {
     })
 
     describe('undo', () => {
-      const fileA = getResource({ id: 'a', path: '/source/a.txt', name: 'a.txt' })
-      const fileB = getResource({ id: 'b', path: '/source/b.txt', name: 'b.txt' })
+      const fileA = getResource({ id: 'a', fileId: 'a', path: '/source/a.txt', name: 'a.txt' })
+      const fileB = getResource({ id: 'b', fileId: 'b', path: '/source/b.txt', name: 'b.txt' })
       const movedA = { ...fileA, path: '/target/a.txt' }
       const movedB = { ...fileB, path: '/target/b.txt' }
 
@@ -155,6 +155,7 @@ describe('useFileActionsMove', () => {
         })
 
         await workerCallback({ successful: [movedA], failed: [] })
+        mocks.$clientService.webdav.getFileInfo.mockResolvedValue(movedA)
         pressCtrlZ()
 
         expect(showResultMessage).toHaveBeenCalledTimes(1)
@@ -170,11 +171,13 @@ describe('useFileActionsMove', () => {
             })
           })
         )
-        expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
-          space,
-          { path: '/target/a.txt' },
-          space,
-          { path: '/source/a.txt' }
+        await vi.waitFor(() =>
+          expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
+            space,
+            { path: '/target/a.txt' },
+            space,
+            { path: '/source/a.txt' }
+          )
         )
       })
 
@@ -219,7 +222,7 @@ describe('useFileActionsMove', () => {
       })
 
       it('moves back to the original location after the view update changed the resource in the store', async () => {
-        const resource = getResource({ id: 'a', path: '/source/a.txt', name: 'a.txt' })
+        const resource = getResource({ id: 'a', fileId: 'a', path: '/source/a.txt', name: 'a.txt' })
         const { mocks, space, workerCallback } = await moveResources({
           resources: [resource],
           transferType: TransferType.MOVE,
@@ -236,11 +239,13 @@ describe('useFileActionsMove', () => {
 
         pressCtrlZ()
 
-        expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
-          space,
-          { path: '/target/a.txt' },
-          space,
-          { path: '/source/a.txt' }
+        await vi.waitFor(() =>
+          expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
+            space,
+            { path: '/target/a.txt' },
+            space,
+            { path: '/source/a.txt' }
+          )
         )
       })
 

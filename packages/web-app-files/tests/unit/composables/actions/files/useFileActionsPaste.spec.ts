@@ -40,13 +40,16 @@ describe('paste', () => {
     const { mocks, space, workerCallback } = await paste({ transferType: TransferType.MOVE })
     await workerCallback({ successful: [moved], failed: [] })
 
+    mocks.$clientService.webdav.getFileInfo.mockResolvedValue(moved)
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
 
-    expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
-      space,
-      { path: '/b/file.txt' },
-      space,
-      { path: '/a/file.txt' }
+    await vi.waitFor(() =>
+      expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
+        space,
+        { path: '/b/file.txt' },
+        space,
+        { path: '/a/file.txt' }
+      )
     )
   })
   it('offers no undo for copy & paste', async () => {
@@ -93,6 +96,7 @@ function getCurrentFolder(canCreate: boolean) {
 function getClipboardResource() {
   return mock<Resource>({
     id: 'r1',
+    fileId: 'r1',
     name: 'file.txt',
     storageId: 'space-1',
     path: '/a/file.txt',

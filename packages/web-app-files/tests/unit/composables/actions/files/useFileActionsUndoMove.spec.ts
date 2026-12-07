@@ -27,6 +27,9 @@ function getResource(resource: Partial<Resource>): Resource {
   }
 }
 
+// what getFileInfo returns at the new locations, the moved resources unless a test replaces them
+const resourcesAtPath = new Map<string, Resource>()
+
 function getMovedResource({
   id,
   name,
@@ -43,10 +46,9 @@ function getMovedResource({
     path: `/source/${name}`,
     parentFolderId: 'source'
   })
-  return {
-    original,
-    moved: { ...original, name: movedName, path: `/target/${movedName}` }
-  }
+  const moved = { ...original, name: movedName, path: `/target/${movedName}` }
+  resourcesAtPath.set(moved.path, moved)
+  return { original, moved }
 }
 
 describe('useFileActionsUndoMove', () => {
@@ -136,7 +138,7 @@ describe('useFileActionsUndoMove', () => {
       const { instance, mocks } = getWrapper({ currentFolder: sourceFolder })
       const movedResource = getMovedResource({ id: '1', name: 'a.txt' })
       const fetchedResource = mock<Resource>({ id: '1', path: '/source/a.txt' })
-      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(fetchedResource)
+      resourcesAtPath.set('/source/a.txt', fetchedResource)
 
       await unref(instance.actions)[0].handler({
         space,
@@ -150,6 +152,48 @@ describe('useFileActionsUndoMove', () => {
       })
       expect(upsertResource).toHaveBeenCalledWith(fetchedResource)
       expect(removeResources).not.toHaveBeenCalled()
+    })
+
+    it('does not add the resources to the view if the user navigated away meanwhile', async () => {
+      const { instance, mocks } = getWrapper({ currentFolder: sourceFolder })
+      const movedResource = getMovedResource({ id: '1', name: 'a.txt' })
+      let resolveFetch: (resource: Resource) => void
+      mocks.$clientService.webdav.getFileInfo.mockImplementation((_, { path }) => {
+        if (path === '/source/a.txt') {
+          return new Promise((resolve) => (resolveFetch = resolve))
+        }
+        return Promise.resolve(resourcesAtPath.get(path))
+      })
+
+      const pending = unref(instance.actions)[0].handler({
+        space,
+        targetFolder,
+        movedResources: [movedResource]
+      })
+      await vi.waitFor(() => expect(resolveFetch).toBeDefined())
+      useResourcesStore().currentFolder = mock<Resource>({ id: 'other', path: '/other' })
+      resolveFetch(mock<Resource>({ id: '1', path: '/source/a.txt' }))
+      await pending
+
+      expect(useResourcesStore().upsertResource).not.toHaveBeenCalled()
+    })
+
+    it('does not move back a resource that has been replaced at the target meanwhile', async () => {
+      const { instance, mocks } = getWrapper()
+      const movedResource = getMovedResource({ id: '1', name: 'a.txt' })
+      resourcesAtPath.set('/target/a.txt', getResource({ fileId: 'new', path: '/target/a.txt' }))
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+      await unref(instance.actions)[0].handler({
+        space,
+        targetFolder,
+        movedResources: [movedResource]
+      })
+
+      expect(mocks.$clientService.webdav.moveFiles).not.toHaveBeenCalled()
+      expect(useMessages().showErrorMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Failed to undo the move', errors: [expect.any(Error)] })
+      )
     })
 
     it('navigates to the original location if the current folder was moved', async () => {
@@ -208,6 +252,9 @@ function getWrapper({
     currentRoute: mock<RouteLocation>({ name: 'files-spaces-generic' })
   })
   mocks.$clientService.webdav.moveFiles.mockResolvedValue(undefined)
+  mocks.$clientService.webdav.getFileInfo.mockImplementation((_, { path }) =>
+    Promise.resolve(resourcesAtPath.get(path))
+  )
 
   let instance: ReturnType<typeof useFileActionsUndoMove>
   const wrapper = getComposableWrapper(
