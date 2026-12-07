@@ -69,7 +69,8 @@ import {
 import { useResourcesViewDefaults } from '../../composables'
 import {
   useKeyboardFileMouseActions,
-  useKeyboardFileNavigation
+  useKeyboardFileNavigation,
+  useKeyboardFileActions
 } from '../../composables/keyboardActions'
 import FilesViewWrapper from '../../components/FilesViewWrapper.vue'
 import SharedWithMeSection from '../../components/Shares/SharedWithMeSection.vue'
@@ -145,6 +146,7 @@ watch(filterTerm, async () => {
 const keyActions = useKeyboardActions()
 useKeyboardFileNavigation(keyActions, paginatedResources, viewMode)
 useKeyboardFileMouseActions(keyActions, viewMode)
+useKeyboardFileActions(keyActions)
 
 const selectedShareSpace = computed(() => {
   if (unref(selectedResources).length !== 1) {

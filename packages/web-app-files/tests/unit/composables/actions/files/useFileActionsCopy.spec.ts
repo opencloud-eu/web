@@ -110,13 +110,27 @@ describe('copy', () => {
           }
         })
       })
-      it('returns false for share list entries', () => {
+      it('returns true for incoming share list entries', () => {
         getWrapper({
           currentFolder: null,
           setup: ({ actions }) => {
             const resource = {
               ...mock<Resource>({ id: '1', canDownload: () => true, isInVault: false }),
-              sharedWith: []
+              sharedWith: [],
+              outgoing: false
+            } as Resource
+            expect(unref(actions)[0].isVisible({ space: null, resources: [resource] })).toBeTruthy()
+          }
+        })
+      })
+      it('returns false for outgoing share list entries', () => {
+        getWrapper({
+          currentFolder: null,
+          setup: ({ actions }) => {
+            const resource = {
+              ...mock<Resource>({ id: '1', canDownload: () => true, isInVault: false }),
+              sharedWith: [],
+              outgoing: true
             } as Resource
             expect(unref(actions)[0].isVisible({ space: null, resources: [resource] })).toBeFalsy()
           }
