@@ -3,7 +3,7 @@
     <div>
       <div class="flex items-center px-4 pt-2">
         <oc-icon name="user-shared" />
-        <h2 class="px-2" v-text="$gettext('Invite users')"></h2>
+        <h2 class="px-2" v-text="$gettext('Invite users to federate')"></h2>
         <oc-contextual-helper class="ps-1" v-bind="helperContent" />
       </div>
       <div class="flex items-center justify-center p-4">
