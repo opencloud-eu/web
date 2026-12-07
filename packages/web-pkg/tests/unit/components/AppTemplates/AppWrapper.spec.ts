@@ -26,6 +26,7 @@ import type { FileAction } from '../../../../src/composables/actions'
 import type { ApplicationFileExtension } from '../../../../src/apps'
 import { eventBus, LoadingService } from '../../../../src/services'
 import { ResourceNotFoundError } from '../../../../src/errors'
+import type { AuthServiceInterface } from '../../../../src/composables/authContext'
 import {
   type CustomComponentExtension,
   useExtensionRegistry,
@@ -170,6 +171,7 @@ function setup({
   folderLoadingError = undefined as HttpError,
   currentRoute = mock<RouteLocation>({
     path: '/test-app/personal/alan/a.md',
+    fullPath: '/test-app/personal/alan/a.md',
     query: {},
     params: { driveAliasAndItem: 'personal/alan/a.md' }
   }),
@@ -183,7 +185,8 @@ function setup({
   // Receives the errors Vue would otherwise report as unhandled.
   errorHandler = undefined as (err: unknown) => void,
   // A real loading service, for tests about the progress bar.
-  loadingService = undefined as LoadingService
+  loadingService = undefined as LoadingService,
+  handleAuthError = vi.fn().mockResolvedValue(false)
 } = {}) {
   const wasWrittenByRoom = vi.fn().mockResolvedValue(writtenByRoom)
   const beginSave = vi.fn()
@@ -257,7 +260,10 @@ function setup({
     })
   })
 
-  const mocks = defaultComponentMocks({ currentRoute })
+  const mocks = {
+    ...defaultComponentMocks({ currentRoute }),
+    $authService: mock<AuthServiceInterface>({ handleAuthError })
+  }
   if (loadingService) {
     mocks.$loadingService = loadingService as typeof mocks.$loadingService
   }
@@ -666,6 +672,74 @@ describe('AppWrapper — space that cannot be resolved', () => {
     expect(s.getFileInfo).not.toHaveBeenCalled()
     expect(errorHandler).not.toHaveBeenCalled()
     expectNotFoundMessage(s)
+  })
+})
+
+describe('AppWrapper — authentication error while loading the file', () => {
+  const authError = new HttpError('Unauthorized', undefined, 401)
+
+  function publicLinkRoute() {
+    return {
+      path: '/test-app/public/token/a.md',
+      fullPath: '/test-app/public/token/a.md',
+      query: {},
+      params: { driveAliasAndItem: 'public/token/a.md' }
+    } as unknown as RouteLocation
+  }
+
+  it('lets the auth service ask for the credentials instead of showing an error', async () => {
+    const currentRoute = publicLinkRoute()
+    const handleAuthError = vi.fn().mockImplementation(() => {
+      // the auth service redirects to the public link password page
+      currentRoute.fullPath = '/s/token'
+      return Promise.resolve(false)
+    })
+    const s = setup({ yjsEnabled: false, currentRoute, handleAuthError })
+    await nextTick()
+    await s.rejectResource(authError)
+
+    expect(handleAuthError).toHaveBeenCalledWith(
+      expect.objectContaining({ params: { driveAliasAndItem: 'public/token/a.md' } }),
+      authError
+    )
+    expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+    expect(s.getFileContents).not.toHaveBeenCalled()
+  })
+
+  it('loads the file again after the token got renewed', async () => {
+    const handleAuthError = vi.fn().mockResolvedValue(true)
+    const s = setup({ yjsEnabled: false, handleAuthError })
+    await nextTick()
+    await s.rejectResource(authError)
+    await s.resolveResource(FILE_A)
+    await s.resolveContent('content of a')
+
+    expect(handleAuthError).toHaveBeenCalledWith(expect.anything(), authError)
+    expect(s.getFileInfo).toHaveBeenCalledTimes(2)
+    expect(s.currentContent()).toBe('content of a')
+    expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+  })
+
+  it('shows the error if the auth service can neither renew nor redirect', async () => {
+    const handleAuthError = vi.fn().mockResolvedValue(false)
+    const s = setup({ yjsEnabled: false, handleAuthError })
+    await nextTick()
+    await s.rejectResource(authError)
+
+    expect(handleAuthError).toHaveBeenCalled()
+    expect(s.getFileInfo).toHaveBeenCalledTimes(1)
+    expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(true)
+  })
+
+  it('shows the error if the auth service fails', async () => {
+    const handleAuthError = vi.fn().mockRejectedValue(new Error('renewal failed'))
+    const s = setup({ yjsEnabled: false, handleAuthError })
+    await nextTick()
+    await s.rejectResource(authError)
+
+    expect(s.getFileInfo).toHaveBeenCalledTimes(1)
+    expect(consoleErrorSpy).toHaveBeenCalledWith(authError)
+    expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(true)
   })
 })
 

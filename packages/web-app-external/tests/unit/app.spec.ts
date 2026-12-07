@@ -90,6 +90,28 @@ describe('The app provider extension', () => {
       'camera *; clipboard-read *; clipboard-write *'
     )
   })
+  describe('page overscroll', () => {
+    function getRootOverscroll() {
+      return document.documentElement.style.getPropertyValue('overscroll-behavior-y')
+    }
+
+    beforeEach(() => {
+      document.documentElement.style.removeProperty('overscroll-behavior-y')
+    })
+
+    it('disables the vertical page overscroll while the app is open', () => {
+      const { wrapper } = createShallowMountWrapper()
+      expect(getRootOverscroll()).toBe('none')
+      wrapper.unmount()
+      expect(getRootOverscroll()).toBe('')
+    })
+    it('restores a previously set value when the app is closed', () => {
+      document.documentElement.style.setProperty('overscroll-behavior-y', 'contain')
+      const { wrapper } = createShallowMountWrapper()
+      wrapper.unmount()
+      expect(getRootOverscroll()).toBe('contain')
+    })
+  })
   describe('mobile', () => {
     it.each([
       { isMobile: true, expected: true },
