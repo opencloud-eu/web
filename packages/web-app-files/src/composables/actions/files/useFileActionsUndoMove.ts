@@ -17,6 +17,7 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { isShareSpaceResource, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { getUndoShortcutLabel } from '../useUndoMessage'
+import { useLocationGuard } from '../useLocationGuard'
 
 export type MovedResource = {
   /** the resource at its original location */
@@ -41,6 +42,7 @@ export const useFileActionsUndoMove = () => {
   const router = useRouter()
   const vaultStore = useVaultStore()
   const configStore = useConfigStore()
+  const { captureLocation } = useLocationGuard()
 
   async function updateView({ space, targetFolder, movedResources }: UndoMoveActionOptions) {
     const movedCurrentFolder = movedResources.find(({ moved }) =>
@@ -64,13 +66,11 @@ export const useFileActionsUndoMove = () => {
       )
     })
 
-    // the user may navigate elsewhere meanwhile, the resources must not show up there
-    const folderId = unref(currentFolder)?.id
-    const routeName = unref(router.currentRoute).name
+    const isSameLocation = captureLocation()
     const results = await Promise.allSettled(
       resourcesToUpdate.map(({ original }) => webdav.getFileInfo(space, { path: original.path }))
     )
-    if (unref(currentFolder)?.id !== folderId || unref(router.currentRoute).name !== routeName) {
+    if (!isSameLocation()) {
       return
     }
 
