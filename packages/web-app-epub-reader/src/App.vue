@@ -102,6 +102,7 @@ import {
   useThemeStore
 } from '@opencloud-eu/web-pkg'
 import ePub, { Book, NavItem, Rendition, Location } from 'epubjs'
+import { restrictBlobUrls } from './helpers/resourceUrls'
 
 const DARK_THEME_CONFIG = {
   html: {
@@ -200,7 +201,9 @@ export default defineComponent({
           {}
         )
 
-        book.value = ePub(props.currentContent)
+        const nextBook = ePub(props.currentContent)
+        restrictBlobUrls(nextBook)
+        book.value = nextBook
 
         unref(book).loaded.navigation.then(({ toc }) => {
           chapters.value = toc
