@@ -1,5 +1,6 @@
+import { effectScope } from 'vue'
 import type { Language } from 'vue3-gettext'
-import type { Action, ActionOptions, Message } from '@opencloud-eu/web-pkg'
+import type { Action, ActionOptions, KeyboardActions, Message } from '@opencloud-eu/web-pkg'
 import { isMacOs, Key, Modifier, useKeyboardActions, useMessages } from '@opencloud-eu/web-pkg'
 
 // messages offering an undo close after this time (in seconds), the undo shortcut is removed along with them
@@ -16,10 +17,19 @@ interface UndoShortcut {
 }
 
 // Ctrl+Z only undoes the latest operation, no matter if it was a deletion or a move. Kept at module level
-// because every composable instance has its own keyboard actions, but there must only be one undo shortcut for the app.
+// because there must only be one undo shortcut for the app.
 let operationCount = 0
 let latestNotifiedOperationId = 0
 let undoShortcuts: UndoShortcut[] = []
+
+// the shortcut must live as long as its message, not as long as the component that started the operation
+let undoKeyboardActions: KeyboardActions
+function getUndoKeyboardActions() {
+  if (!undoKeyboardActions) {
+    undoKeyboardActions = effectScope(true).run(() => useKeyboardActions())
+  }
+  return undoKeyboardActions
+}
 
 function removeUndoShortcuts(predicate: (shortcut: UndoShortcut) => boolean) {
   undoShortcuts.filter(predicate).forEach(({ remove }) => remove())
@@ -47,7 +57,6 @@ export function getUndoShortcutLabel($gettext: Language['$gettext']) {
 }
 
 export function useUndoMessage() {
-  const { bindKeyAction, removeKeyAction } = useKeyboardActions()
   const { removeMessage } = useMessages()
 
   function createUndoOperationId() {
@@ -55,6 +64,7 @@ export function useUndoMessage() {
   }
 
   function bindUndoShortcut(operationId: number, onUndo: () => Promise<void> | void) {
+    const { bindKeyAction, removeKeyAction } = getUndoKeyboardActions()
     const id = bindKeyAction({ primary: Key.Z, modifier: Modifier.Ctrl }, () => {
       removeShortcut()
       return onUndo()

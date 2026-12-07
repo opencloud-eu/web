@@ -19,10 +19,10 @@ describe('useUndoMessage', () => {
 
   function getInstance() {
     let instance: ReturnType<typeof useUndoMessage>
-    getComposableWrapper(() => {
+    const wrapper = getComposableWrapper(() => {
       instance = useUndoMessage()
     })
-    return instance
+    return Object.assign(instance, { unmount: () => wrapper.unmount() })
   }
 
   function showUndoMessage(
@@ -82,6 +82,17 @@ describe('useUndoMessage', () => {
     expect(handler).toHaveBeenCalledWith({ name: 'options', callback: expect.any(Function) })
     vi.mocked(handler).mock.calls[0][0].callback()
     expect(useMessages().removeMessage).toHaveBeenCalledWith(message)
+  })
+
+  it('keeps the shortcut after the component that showed the message unmounted', () => {
+    const handler = vi.fn()
+    const instance = getInstance()
+    showUndoMessage(instance, { handler })
+
+    instance.unmount()
+    pressCtrlZ()
+
+    expect(handler).toHaveBeenCalledTimes(1)
   })
 
   it('removes the shortcut after the message timed out', () => {

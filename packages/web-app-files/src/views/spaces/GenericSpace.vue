@@ -484,7 +484,7 @@ onBeforeUnmount(() => {
 
 const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
   const selected = [...unref(selectedResources)]
-  // the view stays mounted when switching spaces, so keep the space of the drop
+  // the space may change until the move has finished, keep the space of the drop
   const sourceSpace = unref(space)
   let targetFolder: Resource = null
   if (typeof fileTarget === 'string') {
