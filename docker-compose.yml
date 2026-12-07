@@ -239,7 +239,7 @@ services:
 
   # generates the WOPI proof key on first start and keeps it in a named volume
   collabora-proof-key:
-    image: alpine/openssl:3.5.9
+    image: alpine/openssl:3.5.10
     entrypoint: ['/bin/sh']
     command:
       - -ec
@@ -317,7 +317,7 @@ services:
           - ${STALWART_DOMAIN:-stalwart.opencloud.test}
 
   tika:
-    image: apache/tika:4.3.0-SNAPSHOT
+    image: apache/tika:4.3.1-SNAPSHOT
     container_name: web_tika
     ports:
       - 9998:9998
@@ -338,7 +338,7 @@ services:
       start_period: 5s
 
   imagor:
-    image: shumc/imagor:1.10.6
+    image: shumc/imagor:1.10.7
     container_name: web_imagor
     restart: unless-stopped
     environment:
