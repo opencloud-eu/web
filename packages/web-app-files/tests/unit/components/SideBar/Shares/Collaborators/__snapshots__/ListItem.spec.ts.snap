@@ -11,6 +11,7 @@ exports[`Collaborator ListItem component > share inheritance indicators > show w
         <div class="wrap-anywhere"><span title="einstein" aria-hidden="true" class="files-collaborators-collaborator-name"><span class="oc-filter-highlight">einstein</span></span> <span class="sr-only">Share receiver name: einstein, User</span>
           <!--v-if-->
         </div>
+        <!--v-if-->
         <div>
           <div class="flex flex-nowrap items-center">
             <role-dropdown-stub existingsharerole="undefined" existingsharepermissions="" domselector="1" mode="edit" islocked="false" isexternal="false" class="files-collaborators-collaborator-role max-w-full"></role-dropdown-stub>
