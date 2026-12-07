@@ -106,6 +106,10 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update dependency browserslist-useragent-regexp to v5 [[#4730](https://github.com/opencloud-eu/web/pull/4730)]
+- chore(deps): update alpine/openssl docker tag to v3.5.10 [[#4729](https://github.com/opencloud-eu/web/pull/4729)]
+- chore(deps): update apache/tika docker tag to v4.3.1 [[#4728](https://github.com/opencloud-eu/web/pull/4728)]
+- chore(deps): update shumc/imagor docker tag to v1.10.7 [[#4731](https://github.com/opencloud-eu/web/pull/4731)]
 - fix(deps): point the new vueuse lockfile entries at the current vue version [[#4722](https://github.com/opencloud-eu/web/pull/4722)]
 - chore(deps): update devdependencies (non-major) [[#4716](https://github.com/opencloud-eu/web/pull/4716)]
 - chore(deps): update devdependencies (non-major) [[#4681](https://github.com/opencloud-eu/web/pull/4681)]
