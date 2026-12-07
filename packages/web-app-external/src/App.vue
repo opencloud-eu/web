@@ -271,7 +271,14 @@ const { handlePostMessagesCollabora } = useCollaboraPostMessages({
   onClose: () => emit('close')
 })
 
+// scrolling past the end of the cross-origin iframe chains to the page root and makes it bounce
+const rootStyle = document.documentElement.style
+let previousRootOverscroll = ''
+
 onMounted(() => {
+  previousRootOverscroll = rootStyle.getPropertyValue('overscroll-behavior-y')
+  rootStyle.setProperty('overscroll-behavior-y', 'none')
+
   if (determineOpenAsPreview(unref(appName))) {
     window.addEventListener('message', catchClickMicrosoftEdit)
   } else {
@@ -283,6 +290,7 @@ onMounted(() => {
   }
 })
 onBeforeUnmount(() => {
+  rootStyle.setProperty('overscroll-behavior-y', previousRootOverscroll)
   window.removeEventListener('message', catchClickMicrosoftEdit)
   if (isCollabora) {
     window.removeEventListener('message', handlePostMessagesCollabora)
