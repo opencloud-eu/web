@@ -42,6 +42,7 @@
       close-on-click
       padding-size="small"
       class="overflow-hidden"
+      @show-drop="loadQuota"
     >
       <oc-list class="user-menu-list">
         <template v-if="!user?.onPremisesSamAccountName">
@@ -194,6 +195,7 @@ import {
   contextRouteParamsKey,
   useAuthService,
   useAuthStore,
+  useClientService,
   UserAvatar,
   useRoute,
   useSpacesStore,
@@ -208,6 +210,7 @@ const themeStore = useThemeStore()
 const spacesStore = useSpacesStore()
 const authService = useAuthService()
 const authStore = useAuthStore()
+const clientService = useClientService()
 
 const { user } = storeToRefs(userStore)
 
@@ -253,4 +256,25 @@ const showFooter = computed(() => {
 const quota = computed(() => {
   return spacesStore.personalSpace?.spaceQuota
 })
+
+// the quota can change elsewhere, e.g. by an admin, so it is loaded again when the menu opens
+let latestQuotaRequest = 0
+const loadQuota = async () => {
+  const space = spacesStore.personalSpace
+  if (!space) {
+    return
+  }
+  const request = ++latestQuotaRequest
+  try {
+    const { spaceQuota } = await clientService.graphAuthenticated.drives.getDrive(space.id)
+    if (request !== latestQuotaRequest) {
+      // the menu was opened again, the newer request decides
+      return
+    }
+    spacesStore.updateSpaceField({ id: space.id, field: 'spaceQuota', value: spaceQuota })
+  } catch (e) {
+    // keep showing the cached quota
+    console.error(e)
+  }
+}
 </script>
