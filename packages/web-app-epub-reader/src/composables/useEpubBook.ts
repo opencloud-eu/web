@@ -1,6 +1,7 @@
 import ePub, { Book, EpubCFI, Location, Rendition } from 'epubjs'
 import { computed, onBeforeUnmount, ref, shallowRef, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
+import { restrictBlobUrls } from '../helpers/resourceUrls'
 
 export type OpenBookOptions = {
   container: HTMLElement
@@ -55,12 +56,14 @@ export function useEpubBook() {
     isLoading.value = false
   }
 
-  async function open(content: string | ArrayBuffer, { container, initialCfi }: OpenBookOptions) {
+  async function open(content: Blob | ArrayBuffer, { container, initialCfi }: OpenBookOptions) {
     close()
     isLoading.value = true
     loadError.value = undefined
 
-    const nextBook = ePub(content)
+    // epub.js opens a Blob like an ArrayBuffer, its types just don't declare it
+    const nextBook = ePub(content as ArrayBuffer)
+    restrictBlobUrls(nextBook)
     book.value = nextBook
     try {
       await whenReady(nextBook)
