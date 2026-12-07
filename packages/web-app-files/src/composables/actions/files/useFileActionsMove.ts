@@ -20,6 +20,7 @@ import {
   LocationPickerModal,
   ResourceTransfer,
   TransferType,
+  type TransferData,
   isLocationCommonActive,
   isSameResource,
   useClientService,
@@ -32,6 +33,8 @@ import {
   useRouter
 } from '@opencloud-eu/web-pkg'
 import { groupResourcesBySpace } from '../../../helpers/resource'
+import { useUndoMessage } from '../useUndoMessage'
+import { UndoMoveActionOptions, useFileActionsUndoMove } from './useFileActionsUndoMove'
 
 export const useFileActionsMove = () => {
   const router = useRouter()
@@ -44,18 +47,89 @@ export const useFileActionsMove = () => {
   const resourcesStore = useResourcesStore()
   const { currentFolder } = storeToRefs(resourcesStore)
   const { getParentFolderLink } = useFolderLink()
+  const { createUndoOperationId, showUndoMessage, finishOperationWithoutUndo } = useUndoMessage()
+  const { actions: undoMoveActions } = useFileActionsUndoMove()
+
+  function showMoveResultMessage({
+    resourceTransfer,
+    transferData,
+    operationId,
+    sourceSpace,
+    targetFolder,
+    originalResources,
+    successful,
+    failed
+  }: {
+    resourceTransfer: ResourceTransfer
+    transferData: TransferData[]
+    operationId: number
+    sourceSpace: SpaceResource
+    targetFolder: Resource
+    originalResources: Resource[]
+    successful: Resource[]
+    failed: { resourceName: string; error: Error }[]
+  }) {
+    const effectiveTransferType = transferData[0].transferType
+    if (!successful.length) {
+      resourceTransfer.showResultMessage(failed, successful, effectiveTransferType)
+      return
+    }
+
+    const undoAction = unref(undoMoveActions)[0]
+    const undoOptions: UndoMoveActionOptions = {
+      space: sourceSpace,
+      targetFolder,
+      movedResources: successful.map((moved) => ({
+        moved,
+        original: originalResources.find(({ id }) => id === moved.id)
+      }))
+    }
+    // copies and replaced resources can't be restored by moving them back
+    const undoAvailable =
+      effectiveTransferType === TransferType.MOVE &&
+      !transferData.some(({ overwrite }) => overwrite) &&
+      undoAction.isVisible(undoOptions)
+
+    if (!undoAvailable) {
+      finishOperationWithoutUndo(operationId)
+      resourceTransfer.showResultMessage(failed, successful, effectiveTransferType)
+      return
+    }
+
+    // the undo belongs to the success message, so a partial success shows it next to the errors
+    showUndoMessage({
+      operationId,
+      undoAvailable: true,
+      undoAction,
+      actionOptions: undoOptions,
+      showMessage: (undoMessageOptions) =>
+        resourceTransfer.showResultMessage(
+          [],
+          successful,
+          effectiveTransferType,
+          undoMessageOptions
+        )
+    })
+    if (failed.length) {
+      resourceTransfer.showResultMessage(failed, [], effectiveTransferType)
+    }
+  }
 
   const moveSelectedFiles = async ({
     targetSpace,
     targetFolder,
     sourceSpace,
-    resources
+    resources,
+    operationId
   }: {
     targetSpace: SpaceResource
     targetFolder: Resource
     sourceSpace: SpaceResource
     resources: Resource[]
+    operationId: number
   }) => {
+    // the view update after the move can change the given (store) resources, undo needs them as they are now
+    const originalResources = resources.map((resource) => ({ ...resource }))
     const targetFolderRef = ref(targetFolder)
     const resourceTransfer = new ResourceTransfer(
       sourceSpace,
@@ -77,7 +151,16 @@ export const useFileActionsMove = () => {
     const originalCurrentFolderId = unref(currentFolder)?.id
 
     startWorker(transferData, async ({ successful, failed }) => {
-      resourceTransfer.showResultMessage(failed, successful, effectiveTransferType)
+      showMoveResultMessage({
+        resourceTransfer,
+        transferData,
+        operationId,
+        sourceSpace,
+        targetFolder,
+        originalResources,
+        successful,
+        failed
+      })
 
       if (!successful.length) {
         return
@@ -176,9 +259,10 @@ export const useFileActionsMove = () => {
     }
 
     const resourceSpaceMapping = groupResourcesBySpace(movableResources, getMatchingSpace)
+    const operationId = createUndoOperationId()
 
     const promises = resourceSpaceMapping.map(({ space: sourceSpace, resources }) =>
-      moveSelectedFiles({ targetSpace, targetFolder, sourceSpace, resources })
+      moveSelectedFiles({ targetSpace, targetFolder, sourceSpace, resources, operationId })
     )
     await Promise.all(promises)
   }

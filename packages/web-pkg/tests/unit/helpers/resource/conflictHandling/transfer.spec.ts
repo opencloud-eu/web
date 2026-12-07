@@ -7,12 +7,19 @@ import {
   resolveFileNameDuplicate
 } from '../../../../../src/helpers/resource/conflictHandling'
 import { mock, mockDeep, mockReset } from 'vitest-mock-extended'
-import { buildSpace, Resource, SpaceResource } from '@opencloud-eu/web-client'
+import {
+  buildPublicSpaceResource,
+  buildSpace,
+  Resource,
+  SpaceResource
+} from '@opencloud-eu/web-client'
 import { ListFilesResult } from '@opencloud-eu/web-client/webdav'
 import { Drive } from '@opencloud-eu/web-client/graph/generated'
 import { createTestingPinia } from '@opencloud-eu/web-test-helpers'
 import { ClientService } from '../../../../../src/services'
 import { computed } from 'vue'
+import { createGettext } from 'vue3-gettext'
+import { Action, useMessages } from '../../../../../src/composables'
 
 const clientServiceMock = mockDeep<ClientService>()
 let resourcesToMove: Resource[]
@@ -929,6 +936,107 @@ describe('resourcesTransfer', () => {
     await resourcesTransfer.resolveAllConflicts(resourcesToMove, targetFolder, targetFolderItems)
 
     expect(resourcesTransfer.resolveFileExists).toHaveBeenCalled()
+  })
+  it('adds the given options to the success message', () => {
+    const resourcesTransfer = new ResourceTransfer(
+      sourceSpace,
+      resourcesToMove,
+      targetSpace,
+      targetFolder,
+      computed(() => mock<Resource>()),
+      clientServiceMock,
+      vi.fn(),
+      vi.fn()
+    )
+    const actions = [mock<Action>()]
+    const actionOptions = { space: sourceSpace }
+
+    resourcesTransfer.showResultMessage([], resourcesToMove, TransferType.MOVE, {
+      timeout: 7,
+      actions,
+      actionOptions
+    })
+
+    const { showMessage } = useMessages()
+    expect(showMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'success', timeout: 7, actions, actionOptions })
+    )
+  })
+  describe('success message title', () => {
+    const { $gettext, $ngettext } = createGettext({ translations: {}, silent: true })
+
+    function getTitle({
+      resources,
+      transferType,
+      folder = { id: 'target', name: 'hellofolder', path: '/hellofolder' } as Resource,
+      space = targetSpace
+    }: {
+      resources: Resource[]
+      transferType: TransferType
+      folder?: Resource
+      space?: SpaceResource
+    }) {
+      const resourcesTransfer = new ResourceTransfer(
+        sourceSpace,
+        resources,
+        space,
+        folder,
+        computed(() => mock<Resource>()),
+        clientServiceMock,
+        $gettext,
+        $ngettext
+      )
+      resourcesTransfer.showResultMessage([], resources, transferType)
+      return vi.mocked(useMessages().showMessage).mock.calls[0][0].title
+    }
+
+    it.each([
+      { transferType: TransferType.MOVE, title: '»b« was moved to »hellofolder«' },
+      { transferType: TransferType.COPY, title: '»b« was copied to »hellofolder«' }
+    ])('names the item and the target folder for one item', ({ transferType, title }) => {
+      expect(getTitle({ resources: [resourcesToMove[1]], transferType })).toBe(title)
+    })
+
+    it.each([
+      { transferType: TransferType.MOVE, title: '2 items were moved to »hellofolder«' },
+      { transferType: TransferType.COPY, title: '2 items were copied to »hellofolder«' }
+    ])('names the count and the target folder for several items', ({ transferType, title }) => {
+      expect(getTitle({ resources: resourcesToMove, transferType })).toBe(title)
+    })
+
+    it('names the item with its name in the target folder', () => {
+      const renamed = { ...resourcesToMove[1], name: 'b (1)' }
+      expect(getTitle({ resources: [renamed], transferType: TransferType.MOVE })).toBe(
+        '»b (1)« was moved to »hellofolder«'
+      )
+    })
+
+    it.each(['', '/'])('names a space root target %s like the space', (path) => {
+      const space = buildSpace({ id: 'space-2', name: 'Personal' } as Drive)
+      const folder = { id: 'space-2', name: 'space-2', path } as Resource
+
+      expect(
+        getTitle({ resources: resourcesToMove, transferType: TransferType.MOVE, folder, space })
+      ).toBe('2 items were moved to »Personal«')
+    })
+
+    it('names the root of a public link "Public link"', () => {
+      const space = buildPublicSpaceResource({
+        id: 'token',
+        name: 'token',
+        publicLinkType: 'public-link'
+      })
+      const folder = { id: 'token', name: 'token', path: '/' } as Resource
+
+      expect(
+        getTitle({
+          resources: [resourcesToMove[1]],
+          transferType: TransferType.COPY,
+          folder,
+          space
+        })
+      ).toBe('»b« was copied to »Public link«')
+    })
   })
   it('should show error message if trying to overwrite parent', () => {
     const targetFolderItems = [

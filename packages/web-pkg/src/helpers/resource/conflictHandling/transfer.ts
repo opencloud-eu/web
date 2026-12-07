@@ -7,10 +7,10 @@ import {
   isResourceBeeingMovedToSameLocation
 } from './conflictUtils'
 import type { ClientService } from '../../../services'
-import { useMessages } from '../../../composables'
+import { useMessages, type Message } from '../../../composables'
 import { Ref, unref } from 'vue'
 import type { Language } from 'vue3-gettext'
-import { HttpError, basename, urlJoin } from '@opencloud-eu/web-client'
+import { HttpError, basename, isPublicSpaceResource, urlJoin } from '@opencloud-eu/web-client'
 
 export class ResourceTransfer extends ConflictDialog {
   constructor(
@@ -48,33 +48,24 @@ export class ResourceTransfer extends ConflictDialog {
     messageStore.showErrorMessage({ title })
   }
 
+  /**
+   * Shows the result of a transfer. `successMessageOptions` are added to the message of a fully successful transfer,
+   * e.g. to offer an undo action. Returns the message that has been shown, if any.
+   */
   showResultMessage(
     errors: { resourceName: string; error: Error }[],
     movedResources: Array<Resource>,
-    transferType: TransferType
+    transferType: TransferType,
+    successMessageOptions: Pick<Message, 'timeout' | 'actions' | 'actionOptions'> = {}
   ) {
     if (errors.length === 0) {
       const count = movedResources.length
       if (count === 0) {
         return
       }
-      const title =
-        transferType === TransferType.COPY
-          ? this.$ngettext(
-              '%{count} item was copied successfully',
-              '%{count} items were copied successfully',
-              count,
-              { count: count.toString() }
-            )
-          : this.$ngettext(
-              '%{count} item was moved successfully',
-              '%{count} items were moved successfully',
-              count,
-              { count: count.toString() }
-            )
+      const title = this.getSuccessMessageTitle(movedResources, transferType)
       const messageStore = useMessages()
-      messageStore.showMessage({ title, status: 'success' })
-      return
+      return messageStore.showMessage({ title, status: 'success', ...successMessageOptions })
     }
     let title =
       transferType === TransferType.COPY
@@ -91,11 +82,48 @@ export class ResourceTransfer extends ConflictDialog {
       description = this.$gettext('Insufficient quota')
     }
     const messageStore = useMessages()
-    messageStore.showErrorMessage({
+    return messageStore.showErrorMessage({
       title,
       ...(description && { desc: description }),
       errors: errors.map(({ error }) => error)
     })
+  }
+
+  private getSuccessMessageTitle(movedResources: Resource[], transferType: TransferType) {
+    const folder = this.getTargetFolderName()
+    const count = movedResources.length
+
+    if (count === 1) {
+      const name = movedResources[0].name
+      return transferType === TransferType.COPY
+        ? this.$gettext('»%{name}« was copied to »%{folder}«', { name, folder })
+        : this.$gettext('»%{name}« was moved to »%{folder}«', { name, folder })
+    }
+
+    return transferType === TransferType.COPY
+      ? this.$ngettext(
+          '%{count} item was copied to »%{folder}«',
+          '%{count} items were copied to »%{folder}«',
+          count,
+          { count: count.toString(), folder }
+        )
+      : this.$ngettext(
+          '%{count} item was moved to »%{folder}«',
+          '%{count} items were moved to »%{folder}«',
+          count,
+          { count: count.toString(), folder }
+        )
+  }
+
+  // the root folder of a space has no name of its own, so it's named like the space in the breadcrumb
+  private getTargetFolderName() {
+    if (this.targetFolder.path && this.targetFolder.path !== '/') {
+      return this.targetFolder.name
+    }
+    if (isPublicSpaceResource(this.targetSpace)) {
+      return this.$gettext('Public link')
+    }
+    return this.targetSpace.name
   }
 
   /**

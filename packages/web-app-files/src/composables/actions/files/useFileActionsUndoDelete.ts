@@ -8,13 +8,13 @@ import {
   useClientService,
   isLocationCommonActive,
   isItemInCurrentFolder,
-  isMacOs,
   useRouter,
   useExtensionRegistry,
   resolveVaultEngine,
   decryptVaultPath
 } from '@opencloud-eu/web-pkg'
 import { useFileActionsRestore } from './useFileActionsRestore'
+import { getUndoShortcutLabel } from '../useUndoMessage'
 import { storeToRefs } from 'pinia'
 import {
   isPersonalSpaceResource,
@@ -109,19 +109,12 @@ export const useFileActionsUndoDelete = () => {
     }
   }
 
-  const shortcutString = computed(() => {
-    if (isMacOs()) {
-      return $gettext('⌘ + Z')
-    }
-    return $gettext('Ctrl + Z')
-  })
-
   const actions = computed<Action<UndoActionOptions>[]>(() => {
     return [
       {
         name: 'undoDelete',
         icon: 'arrow-go-back',
-        shortcut: unref(shortcutString),
+        shortcut: getUndoShortcutLabel($gettext),
         isVisible: ({ space }) => {
           if (!capabilityStore.davTrashbin) {
             return false
