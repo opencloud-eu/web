@@ -137,29 +137,23 @@ import {
   useConfigStore
 } from '@opencloud-eu/web-pkg'
 import { useGettext } from 'vue3-gettext'
+import { storeToRefs } from 'pinia'
 import { inviteListSchema, inviteSchema } from '../schemas'
 import { FieldType } from '@opencloud-eu/design-system/helpers'
-
-type Token = {
-  id: string
-  token: string
-  link?: string
-  expiration?: Date
-  expirationSeconds?: number
-  description?: string
-}
+import { useInviteTokensStore } from '../composables/piniaStores/inviteTokens'
 
 const { showMessage, showErrorMessage } = useMessages()
 const clientService = useClientService()
 const configStore = useConfigStore()
 const { $gettext, current: currentLanguage } = useGettext()
+const inviteTokensStore = useInviteTokensStore()
+const { tokens } = storeToRefs(inviteTokensStore)
 
 const lastCreatedToken = ref('')
 const showInviteModal = ref(false)
 const formInput = ref({
   description: ''
 })
-const tokens = ref<Token[]>([])
 const loading = ref(true)
 const isGenerating = ref(false)
 const descriptionErrorMessage = ref<string>()
@@ -237,7 +231,7 @@ const generateToken = async () => {
     )
 
     if (tokenInfo.token) {
-      tokens.value.push({
+      inviteTokensStore.addToken({
         id: tokenInfo.token,
         link: tokenInfo.invite_link,
         token: tokenInfo.token,
@@ -276,8 +270,8 @@ const listTokens = async () => {
     const { data } = await clientService.httpAuthenticated.get(url, {
       schema: inviteListSchema
     })
-    data.forEach((t) => {
-      tokens.value.push({
+    inviteTokensStore.mergeTokens(
+      data.map((t) => ({
         id: t.token,
         token: t.token,
         ...(t.expiration && {
@@ -287,8 +281,8 @@ const listTokens = async () => {
           expirationSeconds: t.expiration
         }),
         ...(t.description && { description: t.description })
-      })
-    })
+      }))
+    )
   } catch (error) {
     console.log(error)
   } finally {
@@ -357,6 +351,7 @@ const toDateTime = (secs: number) => {
 }
 
 onMounted(() => {
+  inviteTokensStore.setTokens([])
   listTokens()
 })
 
