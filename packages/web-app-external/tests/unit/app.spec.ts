@@ -79,6 +79,17 @@ describe('The app provider extension', () => {
     await flushPromises()
     expect(wrapper.html()).toMatchSnapshot()
   })
+  it.each([
+    { method: 'GET', data: providerSuccessResponseGet },
+    { method: 'POST', data: providerSuccessResponsePost }
+  ])('allows camera and clipboard access in the iFrame via $method', async ({ data }) => {
+    const makeRequest = vi.fn().mockResolvedValue({ ok: true, status: 200, data })
+    const { wrapper } = createShallowMountWrapper({ makeRequest })
+    await flushPromises()
+    expect(wrapper.find('iframe').attributes('allow')).toBe(
+      'camera *; clipboard-read *; clipboard-write *'
+    )
+  })
   describe('mobile', () => {
     it.each([
       { isMobile: true, expected: true },
