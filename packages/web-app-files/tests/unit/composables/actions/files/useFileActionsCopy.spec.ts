@@ -99,6 +99,21 @@ describe('copy', () => {
           }
         })
       })
+      it('returns false if one of several resources cannot be downloaded', () => {
+        getWrapper({
+          setup: ({ actions }) => {
+            expect(
+              unref(actions)[0].isVisible({
+                space: null,
+                resources: [
+                  mock<Resource>({ id: '1', canDownload: () => true, isInVault: false }),
+                  mock<Resource>({ id: '2', canDownload: () => false, isInVault: false })
+                ]
+              })
+            ).toBeFalsy()
+          }
+        })
+      })
       it('returns false for trashed resources', () => {
         getWrapper({
           setup: ({ actions }) => {

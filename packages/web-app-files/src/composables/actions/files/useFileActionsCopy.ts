@@ -187,7 +187,7 @@ export const useFileActionsCopy = () => {
             return false
           }
 
-          if (!resources[0].canDownload()) {
+          if (resources.some((r) => !r.canDownload())) {
             return false
           }
           // not bound to the current folder: users can copy to their home,
