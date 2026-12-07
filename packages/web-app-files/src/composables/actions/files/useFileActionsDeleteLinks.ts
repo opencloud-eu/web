@@ -45,7 +45,7 @@ export const useFileActionsDeleteLinks = () => {
     // the view also lists links of others (e.g. created by a space manager), which might not be deletable
     if (!allowedActions.includes(GraphSharePermission.deletePermissions)) {
       throw new Error(
-        $gettext('You are not allowed to delete the links of "%{name}"', { name: resource.name })
+        $gettext('You are not allowed to delete the links of »%{name}«', { name: resource.name })
       )
     }
 
@@ -103,7 +103,7 @@ export const useFileActionsDeleteLinks = () => {
   function handler({ resources }: FileActionOptions<LinkedResource>) {
     dispatchModal({
       title: $ngettext(
-        'Delete links of "%{name}"',
+        'Delete links of »%{name}«',
         'Delete links of %{count} items',
         resources.length,
         {

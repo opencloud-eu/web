@@ -12,7 +12,7 @@ export function useUserActionsAddToGroups({ groups }: { groups: Ref<Group[]> }) 
   function handler({ resources }: UserActionOptions) {
     dispatchModal({
       title: $ngettext(
-        'Add user "%{user}" to groups',
+        'Add user »%{user}« to groups',
         'Add %{userCount} users to groups ',
         resources.length,
         {

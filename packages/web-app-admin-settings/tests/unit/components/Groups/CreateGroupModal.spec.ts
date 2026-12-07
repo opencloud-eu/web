@@ -58,7 +58,7 @@ describe('CreateGroupModal', () => {
       await setDisplayName(wrapper, 'admins')
       expect(getGroup).toHaveBeenCalledWith('admins')
       expect(getDisplayNameInput(wrapper).props('errorMessage')).toBe(
-        'Group "admins" already exists'
+        'Group »admins« already exists'
       )
     })
     it('checks the trimmed display name for an existing group', async () => {
@@ -68,7 +68,7 @@ describe('CreateGroupModal', () => {
       await setDisplayName(wrapper, ' admins ')
       expect(getGroup).toHaveBeenCalledWith('admins')
       expect(getDisplayNameInput(wrapper).props('errorMessage')).toBe(
-        'Group "admins" already exists'
+        'Group »admins« already exists'
       )
       expect(wrapper.emitted('update:confirmDisabled').at(-1)).toEqual([true])
     })

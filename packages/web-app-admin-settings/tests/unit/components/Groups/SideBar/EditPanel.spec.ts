@@ -62,7 +62,7 @@ describe('EditPanel', () => {
       await setDisplayName(wrapper, 'users')
       expect(getGroup).toHaveBeenCalledWith('users')
       expect(getDisplayNameInput(wrapper).props('errorMessage')).toBe(
-        'Group "users" already exists'
+        'Group »users« already exists'
       )
     })
     it('checks the trimmed display name for an existing group', async () => {
@@ -72,7 +72,7 @@ describe('EditPanel', () => {
       await setDisplayName(wrapper, ' users ')
       expect(getGroup).toHaveBeenCalledWith('users')
       expect(getDisplayNameInput(wrapper).props('errorMessage')).toBe(
-        'Group "users" already exists'
+        'Group »users« already exists'
       )
       expect(getCompareSaveDialog(wrapper).props('confirmButtonDisabled')).toBeTruthy()
     })

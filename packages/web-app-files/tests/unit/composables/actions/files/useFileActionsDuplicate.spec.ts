@@ -138,7 +138,7 @@ describe('duplicate', () => {
 
       const { showMessage } = useMessages()
       expect(showMessage).toHaveBeenCalledWith({
-        title: '"Report.txt" was duplicated successfully'
+        title: '»Report.txt« was duplicated successfully'
       })
     })
 
@@ -286,7 +286,7 @@ describe('duplicate', () => {
       const { showMessage, showErrorMessage } = useMessages()
       expect(showErrorMessage).not.toHaveBeenCalled()
       expect(showMessage).toHaveBeenCalledWith({
-        title: '"Report.txt" was duplicated successfully'
+        title: '»Report.txt« was duplicated successfully'
       })
     })
 

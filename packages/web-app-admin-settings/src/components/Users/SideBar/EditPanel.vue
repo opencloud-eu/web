@@ -389,7 +389,7 @@ async function validateUserName() {
       return false
     }
     if (exists) {
-      formData.value.userName.errorMessage = $gettext('User "%{userName}" already exists', {
+      formData.value.userName.errorMessage = $gettext('User »%{userName}« already exists', {
         userName
       })
       return false

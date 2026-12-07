@@ -954,7 +954,7 @@ describe('InviteCollaboratorForm', () => {
       const { showErrorMessage, showMessage } = useMessages()
       expect(showMessage).not.toHaveBeenCalled()
       expect(showErrorMessage).toHaveBeenCalledWith({
-        title: 'Failed to add share for "guest@example.com"',
+        title: 'Failed to add share for »guest@example.com«',
         errors: [error]
       })
     })

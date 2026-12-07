@@ -341,7 +341,7 @@ export const openUndisplayableFileInViewer = async ({
 
   await page.locator(util.format(resourceNameSelector, name)).click()
   await expect(page.locator(previewUnsupportedMessage)).toContainText(
-    `"${name}" cannot be displayed in this browser`
+    `»${name}« cannot be displayed in this browser`
   )
 
   page.off('request', onRequest)

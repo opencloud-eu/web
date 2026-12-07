@@ -12,7 +12,7 @@ export function useUserActionsRemoveFromGroups({ groups }: { groups: Ref<Group[]
   function handler({ resources }: UserActionOptions) {
     dispatchModal({
       title: $ngettext(
-        'Remove user "%{user}" from groups',
+        'Remove user »%{user}« from groups',
         'Remove %{userCount} users from groups ',
         resources.length,
         {
