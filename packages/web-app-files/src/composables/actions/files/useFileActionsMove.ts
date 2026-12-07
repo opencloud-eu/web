@@ -60,8 +60,6 @@ export const useFileActionsMove = () => {
     resources: Resource[]
     operationId: number
   }) => {
-    // the view update after the move can change the given (store) resources, undo needs them as they are now
-    const originalResources = resources.map((resource) => ({ ...resource }))
     const targetFolderRef = ref(targetFolder)
     const resourceTransfer = new ResourceTransfer(
       sourceSpace,
@@ -89,7 +87,7 @@ export const useFileActionsMove = () => {
         operationId,
         sourceSpace,
         targetFolder,
-        originalResources,
+        originalResources: resources,
         successful,
         failed
       })

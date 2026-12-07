@@ -484,8 +484,8 @@ onBeforeUnmount(() => {
 
 const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
   const selected = [...unref(selectedResources)]
-  // the view update after the move changes the store resources, undo needs them as they are now
-  const originalResources = selected.map((resource) => ({ ...resource }))
+  // the view stays mounted when switching spaces, so keep the space of the drop
+  const sourceSpace = unref(space)
   let targetFolder: Resource = null
   if (typeof fileTarget === 'string') {
     targetFolder = unref(paginatedResources).find((e) => e.id === fileTarget)
@@ -494,7 +494,7 @@ const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
       return
     }
   } else if (fileTarget instanceof Object) {
-    const spaceRootLocation = { params: { driveAliasAndItem: unref(space).driveAlias } }
+    const spaceRootLocation = { params: { driveAliasAndItem: sourceSpace.driveAlias } }
     const spaceRootRoutePath = router.resolve(
       authStore.isGuestContext
         ? createLocationGuest('files-guest-link', spaceRootLocation)
@@ -505,7 +505,7 @@ const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
     const path = decodeURIComponent(fileTarget.path.slice(splitIndex, fileTarget.path.length))
 
     try {
-      targetFolder = await clientService.webdav.getFileInfo(unref(space), { path })
+      targetFolder = await clientService.webdav.getFileInfo(sourceSpace, { path })
     } catch (e) {
       console.error(e)
       return
@@ -523,7 +523,7 @@ const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
   // getFileInfo (which doesn't carry the isInVault flag).
   if (
     selected.some((r) => r.isInVault) ||
-    getVaultClaim(extensionRegistry, unref(space), targetFolder.path)
+    getVaultClaim(extensionRegistry, sourceSpace, targetFolder.path)
   ) {
     showMessage({
       title: $gettext('Moving items into or out of a vault by drag and drop is not supported')
@@ -544,9 +544,9 @@ const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
   }
 
   const resourceTransfer = new ResourceTransfer(
-    unref(space),
+    sourceSpace,
     selected,
-    unref(space),
+    sourceSpace,
     targetFolder,
     currentFolder,
     clientService,
@@ -565,9 +565,9 @@ const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
       resourceTransfer,
       transferData,
       operationId,
-      sourceSpace: unref(space),
+      sourceSpace,
       targetFolder,
-      originalResources,
+      originalResources: selected,
       successful,
       failed
     })

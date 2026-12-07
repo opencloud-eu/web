@@ -375,7 +375,7 @@ describe('GenericSpace view', () => {
         .findComponent<typeof ResourceTable>('resource-table-stub')
         .vm.$emit('fileDropped', 'folder')
       await flushPromises()
-      return { mocks }
+      return { mocks, wrapper }
     }
 
     it('shows an error message when the move fails', async () => {
@@ -405,9 +405,27 @@ describe('GenericSpace view', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
 
       expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
-        expect.anything(),
+        expect.objectContaining({ id: '1' }),
         { path: '/x/f.txt' },
-        expect.anything(),
+        expect.objectContaining({ id: '1' }),
+        { path: '/f.txt' }
+      )
+    })
+    it('undoes the move in the space of the drop after switching to another space', async () => {
+      const startWorker = vi.fn()
+      vi.mocked(usePasteWorker).mockReturnValue({ startWorker })
+      const file = getFile()
+      const { mocks, wrapper } = await dropFileOnFolder({ file, folder: getFolder() })
+
+      await wrapper.setProps({ space: mock<SpaceResource>({ id: 'other' }) })
+      const [, callback] = startWorker.mock.calls[0]
+      callback({ successful: [{ ...file, path: '/x/f.txt' }], failed: [] })
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
+
+      expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
+        expect.objectContaining({ id: '1' }),
+        { path: '/x/f.txt' },
+        expect.objectContaining({ id: '1' }),
         { path: '/f.txt' }
       )
     })

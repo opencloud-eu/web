@@ -70,7 +70,6 @@ export const useFileActionsPaste = () => {
     // the clipboard is cleared before the paste has finished, so keep what is needed afterwards
     const requestedTransferType = unref(transferType)
     const targetFolder = unref(currentFolder)
-    const originalResources = resources.map((resource) => ({ ...resource }))
     const resourceTransfer = new ResourceTransfer(
       sourceSpace,
       resources,
@@ -97,7 +96,7 @@ export const useFileActionsPaste = () => {
           operationId,
           sourceSpace,
           targetFolder,
-          originalResources,
+          originalResources: resources,
           successful,
           failed
         })

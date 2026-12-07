@@ -13,8 +13,8 @@ export function useMoveResultMessage() {
   const { actions: undoMoveActions } = useFileActionsUndoMove()
 
   /**
-   * `originalResources` must be a snapshot of the resources taken before the transfer, the view update
-   * after it can change the resources in the store.
+   * Must be called before the caller updates the view: the undo keeps copies of `originalResources`, the view
+   * update can change them in the store.
    */
   function showMoveResultMessage({
     resourceTransfer,
@@ -47,7 +47,7 @@ export function useMoveResultMessage() {
       targetFolder,
       movedResources: successful.map((moved) => ({
         moved,
-        original: originalResources.find(({ id }) => id === moved.id)
+        original: { ...originalResources.find(({ id }) => id === moved.id) }
       }))
     }
     // copies and replaced resources can't be restored by moving them back
