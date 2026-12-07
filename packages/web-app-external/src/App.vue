@@ -9,7 +9,7 @@
     class="size-full"
     :title="iFrameTitle"
     allowfullscreen
-    allow="clipboard-read *; clipboard-write *"
+    :allow="iframeAllow"
   />
   <div v-if="appUrl && method === 'POST' && formParameters" class="size-full">
     <form :action="appUrl" target="app-iframe" method="post">
@@ -31,7 +31,7 @@
       class="size-full"
       :title="iFrameTitle"
       allowfullscreen
-      allow="clipboard-read *; clipboard-write *"
+      :allow="iframeAllow"
     />
   </div>
 </template>
@@ -78,6 +78,8 @@ import {
 import { useIsMobile } from '@opencloud-eu/design-system/composables'
 import { storeToRefs } from 'pinia'
 import { useCollaboraPostMessages } from './composables'
+
+const iframeAllow = 'camera *; clipboard-read *; clipboard-write *'
 
 const { space, resource, isReadOnly } =
   defineProps<Pick<AppWrapperSlotProps, 'space' | 'resource' | 'isReadOnly'>>()
