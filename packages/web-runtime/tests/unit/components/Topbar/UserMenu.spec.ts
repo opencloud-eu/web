@@ -201,7 +201,7 @@ describe('User Menu component', () => {
   })
   describe('when the menu is opened', () => {
     it('reloads the quota of the personal space', async () => {
-      const newQuota = { remaining: 9223372036854775807, total: 0, used: 0 }
+      const newQuota = { remaining: Number.MAX_SAFE_INTEGER, total: 0, used: 0 }
       const { wrapper, mocks } = getWrapper({ used: basicQuota, total: totalQuota }, email)
       mocks.$clientService.graphAuthenticated.drives.getDrive.mockResolvedValue(
         mock<SpaceResource>({ spaceQuota: newQuota })
