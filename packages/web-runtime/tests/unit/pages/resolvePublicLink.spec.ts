@@ -68,6 +68,33 @@ describe('resolvePublicLink', () => {
 
         expect(wrapper.find(selectors.submitButton).attributes().disabled).toBe('false')
       })
+      it('should be disabled and show a spinner while the password is checked', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const { wrapper, mocks } = getWrapper({ passwordRequired: true })
+        await flushPromises()
+        let rejectCheck: (e: Error) => void
+        mocks.$clientService.webdav.getFileInfo.mockReset()
+        mocks.$clientService.webdav.getFileInfo.mockReturnValueOnce(
+          new Promise((_, reject) => {
+            rejectCheck = reject
+          })
+        )
+        ;(wrapper.vm as any).password = 'password'
+        await wrapper.vm.$nextTick()
+
+        await wrapper.find(selectors.submitButton).trigger('submit')
+        await flushPromises()
+
+        const submitButton = wrapper.find(selectors.submitButton)
+        expect(submitButton.attributes().disabled).toBe('true')
+        expect(submitButton.attributes().showspinner).toBe('true')
+
+        rejectCheck(new DavHttpError('', 'ERR_MISSING_BASIC_AUTH', undefined, 401))
+        await flushPromises()
+
+        expect(submitButton.attributes().disabled).toBe('false')
+        expect(submitButton.attributes().showspinner).toBe('false')
+      })
       it('should resolve the public link on click', async () => {
         const resolvePublicLinkSpy = vi.spyOn(authService, 'resolvePublicLink')
         const { wrapper } = getWrapper({ passwordRequired: true })
