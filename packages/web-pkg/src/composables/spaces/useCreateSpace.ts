@@ -13,6 +13,7 @@ import { useGettext } from 'vue3-gettext'
 import { getVaultCreator } from '../../helpers'
 import { eventBus } from '../../services'
 import type { VaultFinalize } from '../piniaStores'
+import { useCanCreateVault } from '../resources/useCanCreateVault'
 import { useSpaceHelpers } from './useSpaceHelpers'
 
 export interface SpaceMemberInvite {
@@ -40,6 +41,7 @@ export const useCreateSpace = () => {
   const spacesStore = useSpacesStore()
   const sharesStore = useSharesStore()
   const extensionRegistry = useExtensionRegistry()
+  const { canCreateVaultSpace } = useCanCreateVault()
   const { upsertResource } = resourcesStore
   const { showMessage, showErrorMessage } = useMessages()
   const { getDefaultMetaFolder } = useSpaceHelpers()
@@ -243,6 +245,9 @@ export const useCreateSpace = () => {
 
     let createdSpace: SpaceResource
     try {
+      if (encrypt && !canCreateVaultSpace()) {
+        throw new Error('not allowed to create an encrypted space')
+      }
       const creation = getVaultCreator(extensionRegistry)?.creation
       if (encrypt && !creation) {
         // Better to fail loudly than to hand back an unencrypted space to

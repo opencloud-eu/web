@@ -8,6 +8,8 @@ export type UnlockResult =
   | { status: 'unlocked'; engine: VaultEngine }
   /** Cryptographically ruled out, as opposed to a request that simply failed. */
   | { status: 'wrong-passphrase' }
+  /** A brand new vault, which only gets a passphrase when the caller asked to set it up. */
+  | { status: 'needs-setup' }
 
 /** Read the vault root itself, with the integrity token property requested. */
 function readVaultRoot({ webdav, space, vaultRoot }: VaultTarget): Promise<Resource | undefined> {
@@ -96,11 +98,20 @@ export async function probeVaultNeedsSetup(target: VaultTarget): Promise<boolean
  * Verify `passphrase` against the vault and, where that proves it, commit the
  * vault to it by writing an integrity token.
  *
+ * A brand new vault has nothing to verify against, so `passphrase` would become
+ * its passphrase. That only happens with `setUp`, which callers pass when the
+ * user chose a new passphrase and may create vaults; otherwise the result is
+ * `needs-setup`, also when the vault was emptied since the caller last looked.
+ *
  * Throws on anything that isn't a verdict on the passphrase - a failed request,
  * or a brand new vault whose token could not be written - so callers can offer a
  * retry instead of blaming the passphrase.
  */
-export async function unlockVault(target: VaultTarget, passphrase: string): Promise<UnlockResult> {
+export async function unlockVault(
+  target: VaultTarget,
+  passphrase: string,
+  { setUp = false }: { setUp?: boolean } = {}
+): Promise<UnlockResult> {
   // Re-read the token against the live server rather than trusting an earlier
   // probe. The engine built here is also the one handed back, so it doubles as
   // the session's unlocked engine.
@@ -127,6 +138,9 @@ export async function unlockVault(target: VaultTarget, passphrase: string): Prom
       // An empty vault holds nothing to overrule the token with, and writing a
       // fresh one would let any passphrase take the vault over.
       return { status: 'wrong-passphrase' }
+    }
+    if (!setUp) {
+      return { status: 'needs-setup' }
     }
     // Brand new vault. Writing the token is what commits the passphrase, so let
     // a failure surface - otherwise the user could silently pick a different

@@ -60,6 +60,18 @@ describe('CreateSpaceModal', () => {
     expect(wrapper.find('[data-testid="create-space-encrypt"]').exists()).toBeFalsy()
   })
 
+  it.each([
+    { name: 'without the permission', vaultAbility: null },
+    {
+      name: 'with the permission for the own personal space only',
+      vaultAbility: { action: 'create', subject: 'Vault' } as AbilityRule
+    }
+  ])('hides encryption from a user $name to create vaults', ({ vaultAbility }) => {
+    const { wrapper } = getWrapper({ vaultAbility })
+
+    expect(wrapper.find('[data-testid="create-space-encrypt"]').exists()).toBeFalsy()
+  })
+
   it('flips the lock icon closed once encryption is toggled on', async () => {
     const { wrapper } = getWrapper()
     const lockIcon = () =>
@@ -564,6 +576,7 @@ function nameValue(wrapper: Wrapper) {
 
 function getWrapper({
   canEncrypt = true,
+  vaultAbility = { action: 'create-all', subject: 'Vault' } as AbilityRule | null,
   isLoading = false,
   abilities = [] as AbilityRule[],
   spaces = [] as SpaceResource[],
@@ -588,7 +601,7 @@ function getWrapper({
       global: {
         plugins: [
           ...defaultPlugins({
-            abilities,
+            abilities: vaultAbility ? [...abilities, vaultAbility] : abilities,
             piniaOptions: {
               spacesState: { spaces },
               capabilityState: {

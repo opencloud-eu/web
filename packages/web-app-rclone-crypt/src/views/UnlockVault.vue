@@ -21,14 +21,24 @@
         <oc-spinner size="large" :aria-label="$gettext('Loading vault')" />
       </div>
       <form v-else @submit.prevent="onSubmit" @keydown.esc.prevent="onCancel">
-        <vault-setup
-          v-if="needsSetup"
-          v-model="password"
-          :vault-name="vaultName"
-          :error-message="errorMessage"
-          :is-space="isSpaceVault"
-          @update:valid="setupValid = $event"
-        />
+        <template v-if="needsSetup">
+          <vault-setup
+            v-if="canSetUp"
+            v-model="password"
+            :vault-name="vaultName"
+            :error-message="errorMessage"
+            :is-space="isSpaceVault"
+            @update:valid="setupValid = $event"
+          />
+          <p
+            v-else
+            :id="setupNotAllowedHintId"
+            class="m-0"
+            role="status"
+            data-testid="vault-setup-not-allowed"
+            v-text="setupNotAllowedHint"
+          />
+        </template>
         <template v-else>
           <div class="flex items-start gap-3">
             <resource-icon
@@ -64,10 +74,18 @@
           />
         </template>
         <div class="flex items-center justify-end gap-2 mt-4">
-          <oc-button id="vault-unlock-cancel" appearance="outline" type="button" @click="onCancel">
+          <oc-button
+            id="vault-unlock-cancel"
+            ref="cancelButton"
+            :aria-describedby="needsSetup && !canSetUp ? setupNotAllowedHintId : undefined"
+            appearance="outline"
+            type="button"
+            @click="onCancel"
+          >
             <span v-text="$gettext('Cancel')" />
           </oc-button>
           <oc-button
+            v-if="!needsSetup || canSetUp"
             id="vault-unlock-submit"
             appearance="filled"
             submit="submit"
@@ -84,7 +102,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, unref, useTemplateRef } from 'vue'
+import {
+  computed,
+  ComponentPublicInstance,
+  nextTick,
+  onMounted,
+  ref,
+  unref,
+  useId,
+  useTemplateRef
+} from 'vue'
 import { useGettext } from 'vue3-gettext'
 import {
   createFileRouteOptions,
@@ -96,6 +123,7 @@ import {
   ResourceIcon,
   ResourceName,
   useAuthStore,
+  useCanCreateVault,
   useClientService,
   useVaultStore,
   useResourcesStore,
@@ -124,8 +152,10 @@ const { areSpacesLoading, waitForSpaces } = useSpacesLoading()
 const vaultStore = useVaultStore()
 const resourcesStore = useResourcesStore()
 const authStore = useAuthStore()
+const { canCreateVaultSpace, canCreateVaultFolder } = useCanCreateVault()
 
 const passwordInput = useTemplateRef<{ focus: () => void }>('passwordInput')
+const cancelButton = useTemplateRef<ComponentPublicInstance>('cancelButton')
 const password = ref('')
 const verifying = ref(false)
 const errorMessage = ref<string | null>(null)
@@ -158,6 +188,11 @@ const iconResource = computed<Resource>(() =>
 )
 
 const cardTitle = computed(() => {
+  if (unref(needsSetup) === true && !unref(canSetUp)) {
+    return unref(isSpaceVault)
+      ? $gettext('Encrypted space not set up')
+      : $gettext('Encrypted folder not set up')
+  }
   if (unref(needsSetup) === true) {
     return unref(isSpaceVault)
       ? $gettext('Set up encrypted space')
@@ -180,9 +215,29 @@ const submitLabel = computed(() =>
   unref(needsSetup) === true ? $gettext('Set password') : $gettext('Unlock')
 )
 
+// Setting the first password creates the vault, so it takes the permission to create one.
+const canSetUp = computed(() =>
+  unref(isSpaceVault) ? canCreateVaultSpace() : canCreateVaultFolder(unref(space))
+)
+
+// Focus lands on Cancel, which describes itself with the hint, so screen readers read it out.
+const setupNotAllowedHintId = `vault-setup-not-allowed-${useId()}`
+const setupNotAllowedHint = computed(() =>
+  unref(isSpaceVault)
+    ? $gettext(
+        'This space is not set up for end-to-end encryption yet, and you are not allowed to set it up.'
+      )
+    : $gettext(
+        'This folder is not set up for end-to-end encryption yet, and you are not allowed to set it up.'
+      )
+)
+
 // Only a new password has to meet the policy, an existing vault opens with whatever it was set up with.
 const submitDisabled = computed(
-  () => !unref(password) || unref(verifying) || (unref(needsSetup) === true && !unref(setupValid))
+  () =>
+    !unref(password) ||
+    unref(verifying) ||
+    (unref(needsSetup) === true && (!unref(canSetUp) || !unref(setupValid)))
 )
 
 const space = computed(() => spacesStore.spaces.find((s) => s.id === unref(spaceId)))
@@ -226,9 +281,21 @@ async function onSubmit() {
   errorMessage.value = null
   verifying.value = true
   try {
-    const result = await unlockVault(unref(vaultTarget), unref(password))
+    const result = await unlockVault(unref(vaultTarget), unref(password), {
+      // only the setup step asks for a new password, and only of users who may create the vault
+      setUp: unref(needsSetup) === true && unref(canSetUp)
+    })
     if (result.status === 'wrong-passphrase') {
       errorMessage.value = $gettext('Incorrect password.')
+      return
+    }
+    if (result.status === 'needs-setup') {
+      // The vault turned out to be new after all: show the setup step, or why there is none.
+      // The password was typed to unlock, so it must not become the new one by accident.
+      password.value = ''
+      setupValid.value = false
+      needsSetup.value = true
+      await focusForm()
       return
     }
 
@@ -263,12 +330,21 @@ onMounted(async () => {
     }
   }
 
-  // The setup step focuses its own field, so only the unlock branch is ours.
-  if (unref(needsSetup) === false) {
-    await nextTick()
-    unref(passwordInput)?.focus?.()
-  }
+  await focusForm()
 })
+
+// Focus something inside the form, so that Escape cancels. The setup step focuses its own field.
+async function focusForm() {
+  if (unref(needsSetup) === true && unref(canSetUp)) {
+    return
+  }
+  await nextTick()
+  if (unref(needsSetup) === true) {
+    ;(unref(cancelButton)?.$el as HTMLElement | undefined)?.focus()
+    return
+  }
+  unref(passwordInput)?.focus?.()
+}
 
 async function onCancel() {
   // Whoever sent the user here knows where they set off from. Missing on a

@@ -1,4 +1,5 @@
 export * from './useCanBeOpenedWithSecureView'
+export * from './useCanCreateVault'
 export * from './useCanListVersions'
 export * from './useGetResourceContext'
 export * from './useLinkTargetRoute'

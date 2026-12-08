@@ -1,5 +1,5 @@
 import { mock } from 'vitest-mock-extended'
-import { Resource, ShareTypes, SpaceResource } from '@opencloud-eu/web-client'
+import { AbilityRule, Resource, ShareTypes, SpaceResource } from '@opencloud-eu/web-client'
 import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { useCreateSpace } from '../../../../src/composables/spaces'
 import { getVaultCreator } from '../../../../src/helpers'
@@ -158,6 +158,27 @@ describe('useCreateSpace', () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined)
       return getWrapper({
         vaultCreator: null,
+        setup: async ({ addNewSpace }, { $clientService }) => {
+          await addNewSpace('Secrets', { encrypt: true })
+
+          expect($clientService.graphAuthenticated.drives.createDrive).not.toHaveBeenCalled()
+          expect(useMessages().showErrorMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ title: 'Creating space failed…' })
+          )
+        }
+      })
+    })
+
+    it.each([
+      { name: 'without the permission', abilities: [] },
+      {
+        name: 'with the permission for the own personal space only',
+        abilities: [{ action: 'create', subject: 'Vault' }] as AbilityRule[]
+      }
+    ])('refuses to create an encrypted space $name to create vaults', ({ abilities }) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      return getWrapper({
+        abilities,
         setup: async ({ addNewSpace }, { $clientService }) => {
           await addNewSpace('Secrets', { encrypt: true })
 
@@ -345,12 +366,14 @@ describe('useCreateSpace', () => {
 function getWrapper({
   resolveCreateDrive = true,
   vaultCreator = { creation: vaultCreation },
+  abilities = [{ action: 'create-all', subject: 'Vault' }],
   setup
 }: {
   resolveCreateDrive?: boolean
   vaultCreator?: {
     creation?: { vaultExtension: string; vaultContentType: string; setupComponent: unknown }
   } | null
+  abilities?: AbilityRule[]
   setup: (
     instance: ReturnType<typeof useCreateSpace>,
     mocks: ReturnType<typeof defaultComponentMocks>
@@ -381,7 +404,7 @@ function getWrapper({
     () => {
       done = setup(useCreateSpace(), mocks)
     },
-    { mocks, provide: mocks }
+    { mocks, provide: mocks, pluginOptions: { abilities } }
   )
 
   return done
