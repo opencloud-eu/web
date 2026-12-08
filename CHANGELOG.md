@@ -23,6 +23,7 @@
 
 ### 🐛 Bug Fixes
 
+- fix: hide "Shared via link" when public link sharing is disabled [[#4750](https://github.com/opencloud-eu/web/pull/4750)]
 - fix: ask for credentials again when an app fails to load a file with 401 [[#4735](https://github.com/opencloud-eu/web/pull/4735)]
 - fix: disable page overscroll while an external app is open [[#4733](https://github.com/opencloud-eu/web/pull/4733)]
 - fix: reject names containing the right-to-left override character [[#4725](https://github.com/opencloud-eu/web/pull/4725)]
