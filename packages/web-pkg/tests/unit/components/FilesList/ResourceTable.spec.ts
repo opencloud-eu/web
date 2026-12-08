@@ -832,7 +832,7 @@ describe('ResourceTable', () => {
 
     it('makes only the columns of the given sort fields sortable', () => {
       const { wrapper } = getMountedWrapper({ props: { sortFields: sharesSortFields.table } })
-      expect(sortableColumns(wrapper)).toEqual(['name', 'sharedWith', 'sdate'])
+      expect(sortableColumns(wrapper)).toEqual(['name', 'sharedBy', 'sharedWith', 'sdate'])
     })
     it('makes no column sortable without sort fields', () => {
       const { wrapper } = getMountedWrapper({ props: { sortFields: [] } })
