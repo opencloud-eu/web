@@ -1,15 +1,5 @@
 # Changelog
 
-## [9.0.1](https://github.com/opencloud-eu/web/releases/tag/v9.0.1) - 2026-12-08
-
-### ❤️ Thanks to all contributors! ❤️
-
-@JammingBen
-
-### ✅ Tests
-
-- test: wait for async clipboard writes in e2e link steps [[#4755](https://github.com/opencloud-eu/web/pull/4755)]
-
 ## [9.0.0](https://github.com/opencloud-eu/web/releases/tag/v9.0.0) - 2026-12-08
 
 ### ❤️ Thanks to all contributors! ❤️
@@ -27,9 +17,17 @@
 
 ### 🔒 Security
 
+- fix: load EPUB resources that browsers render as documents as data URLs [[#4745](https://github.com/opencloud-eu/web/pull/4745)]
 - fix: set the folder hint for screen readers as plain text [[#4589](https://github.com/opencloud-eu/web/pull/4589)]
 - fix: sanitize inlined SVGs [[#4559](https://github.com/opencloud-eu/web/pull/4559)]
 - chore: check translations for markup after compiling [[#4561](https://github.com/opencloud-eu/web/pull/4561)]
+
+### ✅ Tests
+
+- test: wait for async clipboard writes in e2e link steps [[#4755](https://github.com/opencloud-eu/web/pull/4755)]
+- test: add e2e tests for sorting the files list [[#4619](https://github.com/opencloud-eu/web/pull/4619)]
+- test: add e2e test for the favorites filters [[#4592](https://github.com/opencloud-eu/web/pull/4592)]
+- test(e2e): add favorites tests for spaces and shares [[#4563](https://github.com/opencloud-eu/web/pull/4563)]
 
 ### 📈 Enhancement
 
@@ -112,12 +110,6 @@
 - fix: wrap long group names in the user groups field [[#4494](https://github.com/opencloud-eu/web/pull/4494)]
 - fix: wrap long text in the preview stage [[#4489](https://github.com/opencloud-eu/web/pull/4489)]
 - fix: disable sidebar toggle on account sub pages [[#4490](https://github.com/opencloud-eu/web/pull/4490)]
-
-### ✅ Tests
-
-- test: add e2e tests for sorting the files list [[#4619](https://github.com/opencloud-eu/web/pull/4619)]
-- test: add e2e test for the favorites filters [[#4592](https://github.com/opencloud-eu/web/pull/4592)]
-- test(e2e): add favorites tests for spaces and shares [[#4563](https://github.com/opencloud-eu/web/pull/4563)]
 
 ### 📦️ Dependencies
 
