@@ -1,5 +1,15 @@
 # Changelog
 
+## [9.0.1](https://github.com/opencloud-eu/web/releases/tag/v9.0.1) - 2026-12-08
+
+### ❤️ Thanks to all contributors! ❤️
+
+@JammingBen
+
+### 🐛 Bug Fixes
+
+- fix: show actual share expiration time in access details [[#4753](https://github.com/opencloud-eu/web/pull/4753)]
+
 ## [9.0.0](https://github.com/opencloud-eu/web/releases/tag/v9.0.0) - 2026-12-08
 
 ### ❤️ Thanks to all contributors! ❤️
