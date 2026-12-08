@@ -1,6 +1,6 @@
 import { mock } from 'vitest-mock-extended'
 import { unref } from 'vue'
-import { Resource, ShareSpaceResource, SpaceResource } from '@opencloud-eu/web-client'
+import { AbilityRule, Resource, ShareSpaceResource, SpaceResource } from '@opencloud-eu/web-client'
 import {
   defaultComponentMocks,
   getComposableWrapper,
@@ -88,6 +88,56 @@ describe('duplicate', () => {
             const resource = mock<Resource>({ path: '/', canDownload: () => true })
             expect(unref(actions)[0].isVisible({ space, resources: [resource] })).toBeFalsy()
           }
+        })
+      })
+
+      describe('vaults', () => {
+        const vault = () => getSourceResource('x.vault')
+        const claimVault = () =>
+          vi
+            .mocked(getVaultClaim)
+            .mockImplementation((_registry, _space, path) =>
+              path === '/folder/x.vault' ? ({ vaultRoot: path } as VaultClaim) : null
+            )
+
+        afterEach(() => {
+          vi.mocked(getVaultClaim).mockReset()
+        })
+
+        it('returns false for a vault without the permission to create one, the duplicate is a new vault', () => {
+          claimVault()
+          getWrapper({
+            abilities: [],
+            setup: ({ actions }, { space }) => {
+              expect(unref(actions)[0].isVisible({ space, resources: [vault()] })).toBeFalsy()
+              // also when the vault is only one of the selected resources
+              expect(
+                unref(actions)[0].isVisible({ space, resources: [getSourceResource(), vault()] })
+              ).toBeFalsy()
+            }
+          })
+        })
+
+        it('returns true for a vault with the permission to create one', () => {
+          claimVault()
+          getWrapper({
+            abilities: [{ action: 'create-all', subject: 'Vault' }],
+            setup: ({ actions }, { space }) => {
+              expect(unref(actions)[0].isVisible({ space, resources: [vault()] })).toBeTruthy()
+            }
+          })
+        })
+
+        it('returns true for a resource inside of a vault without the permission, that creates no vault', () => {
+          vi.mocked(getVaultClaim).mockReturnValue({ vaultRoot: '/folder' } as VaultClaim)
+          getWrapper({
+            abilities: [],
+            setup: ({ actions }, { space }) => {
+              expect(
+                unref(actions)[0].isVisible({ space, resources: [getSourceResource()] })
+              ).toBeTruthy()
+            }
+          })
         })
       })
 
@@ -357,10 +407,12 @@ describe('duplicate', () => {
 function getWrapper({
   canCreate = true,
   currentFolderPath = '/folder',
+  abilities = [],
   setup
 }: {
   canCreate?: boolean
   currentFolderPath?: string
+  abilities?: AbilityRule[]
   setup?: (
     instance: ReturnType<typeof useFileActionsDuplicate>,
     { space }: { space: SpaceResource }
@@ -388,7 +440,7 @@ function getWrapper({
     {
       mocks,
       provide: mocks,
-      pluginOptions: { piniaOptions: { resourcesStore: { currentFolder } } }
+      pluginOptions: { abilities, piniaOptions: { resourcesStore: { currentFolder } } }
     }
   )
   return { wrapper, instance, mocks }

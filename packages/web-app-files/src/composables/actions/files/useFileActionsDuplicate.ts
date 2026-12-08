@@ -1,6 +1,7 @@
 import PQueue from 'p-queue'
 import {
   Resource,
+  SpaceResource,
   dirname,
   isProjectSpaceResource,
   isShareSpaceResource,
@@ -15,6 +16,7 @@ import {
   getDuplicateExtension,
   getVaultClaim,
   resolveFileNameDuplicate,
+  useCanCreateVault,
   useClientService,
   useConfigStore,
   useExtensionRegistry,
@@ -32,6 +34,10 @@ export function useFileActionsDuplicate() {
   const { currentFolder } = storeToRefs(resourcesStore)
   const { showMessage, showErrorMessage } = useMessages()
   const { $gettext, $ngettext } = useGettext()
+  const { canCreateVaultFolder } = useCanCreateVault()
+
+  const isVaultRoot = (space: SpaceResource, resource: Resource) =>
+    getVaultClaim(extensionRegistry, space, resource.path)?.vaultRoot === resource.path
 
   async function duplicateFiles({ space, resources = [] }: FileActionOptions) {
     if (!resources.length) {
@@ -58,11 +64,9 @@ export function useFileActionsDuplicate() {
           existingResourcesByPath.set(parentPath, existingResources)
         }
 
-        const isVaultRoot =
-          getVaultClaim(extensionRegistry, space, resource.path)?.vaultRoot === resource.path
         const duplicatedName = resolveFileNameDuplicate(
           resource.name,
-          getDuplicateExtension(resource, isVaultRoot),
+          getDuplicateExtension(resource, isVaultRoot(space, resource)),
           existingResources
         )
         existingResources.push({ name: duplicatedName } as Resource)
@@ -142,7 +146,7 @@ export function useFileActionsDuplicate() {
       icon: 'folders',
       handler: (args) => loadingService.addTask(() => duplicateFiles(args)),
       label: () => $gettext('Duplicate'),
-      isVisible: ({ resources = [] }) => {
+      isVisible: ({ space, resources = [] }) => {
         if (!resources.length) {
           return false
         }
@@ -162,6 +166,14 @@ export function useFileActionsDuplicate() {
         }
 
         if (resources.some((resource) => isProjectSpaceResource(resource))) {
+          return false
+        }
+
+        // the duplicate of a vault is a new vault, so it takes the permission to create one
+        if (
+          resources.some((resource) => isVaultRoot(space, resource)) &&
+          !canCreateVaultFolder(space)
+        ) {
           return false
         }
 

@@ -21,24 +21,14 @@
         <oc-spinner size="large" :aria-label="$gettext('Loading vault')" />
       </div>
       <form v-else @submit.prevent="onSubmit" @keydown.esc.prevent="onCancel">
-        <template v-if="needsSetup">
-          <vault-setup
-            v-if="canSetUp"
-            v-model="password"
-            :vault-name="vaultName"
-            :error-message="errorMessage"
-            :is-space="isSpaceVault"
-            @update:valid="setupValid = $event"
-          />
-          <p
-            v-else
-            :id="setupNotAllowedHintId"
-            class="m-0"
-            role="status"
-            data-testid="vault-setup-not-allowed"
-            v-text="setupNotAllowedHint"
-          />
-        </template>
+        <vault-setup
+          v-if="needsSetup && canSetUp"
+          v-model="password"
+          :vault-name="vaultName"
+          :error-message="errorMessage"
+          :is-space="isSpaceVault"
+          @update:valid="setupValid = $event"
+        />
         <template v-else>
           <div class="flex items-start gap-3">
             <resource-icon
@@ -56,10 +46,19 @@
                   :is-extension-displayed="resourcesStore.areFileExtensionsShown"
                 />
               </p>
-              <p class="m-0 text-sm" v-text="unlockHint" />
+              <p
+                v-if="needsSetup"
+                :id="setupNotAllowedHintId"
+                class="m-0 text-sm"
+                role="status"
+                data-testid="vault-setup-not-allowed"
+                v-text="setupNotAllowedHint"
+              />
+              <p v-else class="m-0 text-sm" v-text="unlockHint" />
             </div>
           </div>
           <oc-text-input
+            v-if="!needsSetup"
             id="vault-passphrase"
             ref="passwordInput"
             v-model="password"
@@ -152,7 +151,7 @@ const { areSpacesLoading, waitForSpaces } = useSpacesLoading()
 const vaultStore = useVaultStore()
 const resourcesStore = useResourcesStore()
 const authStore = useAuthStore()
-const { canCreateVaultSpace, canCreateVaultFolder } = useCanCreateVault()
+const { canCreateVaultFolder } = useCanCreateVault()
 
 const passwordInput = useTemplateRef<{ focus: () => void }>('passwordInput')
 const cancelButton = useTemplateRef<ComponentPublicInstance>('cancelButton')
@@ -189,9 +188,7 @@ const iconResource = computed<Resource>(() =>
 
 const cardTitle = computed(() => {
   if (unref(needsSetup) === true && !unref(canSetUp)) {
-    return unref(isSpaceVault)
-      ? $gettext('Encrypted space not set up')
-      : $gettext('Encrypted folder not set up')
+    return $gettext('Encrypted folder not set up')
   }
   if (unref(needsSetup) === true) {
     return unref(isSpaceVault)
@@ -215,21 +212,17 @@ const submitLabel = computed(() =>
   unref(needsSetup) === true ? $gettext('Set password') : $gettext('Unlock')
 )
 
-// Setting the first password creates the vault, so it takes the permission to create one.
-const canSetUp = computed(() =>
-  unref(isSpaceVault) ? canCreateVaultSpace() : canCreateVaultFolder(unref(space))
-)
+// Setting the first password is what turns a folder into a vault, so it takes the permission
+// to create one. A vault space was created by somebody who may create them, the server sees
+// to that, so its members give it the password.
+const canSetUp = computed(() => unref(isSpaceVault) || canCreateVaultFolder(unref(space)))
 
 // Focus lands on Cancel, which describes itself with the hint, so screen readers read it out.
 const setupNotAllowedHintId = `vault-setup-not-allowed-${useId()}`
 const setupNotAllowedHint = computed(() =>
-  unref(isSpaceVault)
-    ? $gettext(
-        'This space is not set up for end-to-end encryption yet, and you are not allowed to set it up.'
-      )
-    : $gettext(
-        'This folder is not set up for end-to-end encryption yet, and you are not allowed to set it up.'
-      )
+  $gettext(
+    'This folder is not set up for end-to-end encryption yet, and you are not allowed to set it up.'
+  )
 )
 
 // Only a new password has to meet the policy, an existing vault opens with whatever it was set up with.
