@@ -4,7 +4,7 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@AlexAndBear, @JammingBen, @treee111
+@AlexAndBear, @JammingBen, @treee111, @v-scharf
 
 ### 🐛 Bug Fixes
 
@@ -15,6 +15,11 @@
 ### 📈 Enhancement
 
 - feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
+
+### 📦️ Dependencies
+
+- chore(deps): update dependency typescript-eslint to v8.75.0 [[#4749](https://github.com/opencloud-eu/web/pull/4749)]
+- [full-ci] chore: bump opencloud for tests to v9.3.0 [[#4761](https://github.com/opencloud-eu/web/pull/4761)]
 
 ## [9.0.0](https://github.com/opencloud-eu/web/releases/tag/v9.0.0) - 2026-12-08
 
