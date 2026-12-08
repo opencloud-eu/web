@@ -4,15 +4,16 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@JammingBen
+@AlexAndBear, @JammingBen
+
+### 🐛 Bug Fixes
+
+- fix: wrap entity names in »« in all messages [[#4738](https://github.com/opencloud-eu/web/pull/4738)]
+- fix: show actual share expiration time in access details [[#4753](https://github.com/opencloud-eu/web/pull/4753)]
 
 ### 📈 Enhancement
 
 - feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
-
-### 🐛 Bug Fixes
-
-- fix: show actual share expiration time in access details [[#4753](https://github.com/opencloud-eu/web/pull/4753)]
 
 ## [9.0.0](https://github.com/opencloud-eu/web/releases/tag/v9.0.0) - 2026-12-08
 
