@@ -1,5 +1,15 @@
 # Changelog
 
+## [9.0.1](https://github.com/opencloud-eu/web/releases/tag/v9.0.1) - 2026-12-08
+
+### ❤️ Thanks to all contributors! ❤️
+
+@JammingBen
+
+### ✅ Tests
+
+- test: wait for async clipboard writes in e2e link steps [[#4755](https://github.com/opencloud-eu/web/pull/4755)]
+
 ## [9.0.0](https://github.com/opencloud-eu/web/releases/tag/v9.0.0) - 2026-12-08
 
 ### ❤️ Thanks to all contributors! ❤️
