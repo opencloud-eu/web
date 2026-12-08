@@ -99,7 +99,7 @@ vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => {
     ...original,
     queryItemAsString: vi.fn(),
     useLoadPreview: vi.fn(),
-    getSpaceVaultClaim: vi.fn(),
+    getSpaceVaultClaim: vi.fn(original.getSpaceVaultClaim),
     useResourceIndicators: vi.fn(original.useResourceIndicators)
   }
 })
@@ -265,8 +265,8 @@ describe('SpacesList', () => {
       )
     })
     afterEach(() => {
+      // back to the real implementations
       vi.mocked(getSpaceVaultClaim).mockReset()
-      // back to the real implementation
       vi.mocked(useResourceIndicators).mockReset()
     })
 
@@ -314,6 +314,22 @@ describe('SpacesList', () => {
       ])
     })
 
+    it('puts the tag at the end when the space has no enabled or disabled tag', () => {
+      mockIndicators('resource-space-has-trashed-items', 'user-direct')
+      const { wrapper } = getWrapper({ spaces: [spaceMocks[0]] })
+      expect(indicatorTypes(wrapper)).toEqual([
+        ['resource-space-has-trashed-items', 'user-direct', 'resource-space-encrypted']
+      ])
+    })
+
+    it('lists every space again when the filter is turned off', async () => {
+      const { wrapper } = getWrapper({ spaces: spaceMocks })
+      await wrapper.setProps({ encryptedOnly: true })
+      await wrapper.setProps({ encryptedOnly: false })
+      expect(wrapper.findComponent(OcTable).props('data')).toEqual(spaceMocks)
+      expect(wrapper.find('.oc-table-footer').text()).not.toContain('matching spaces')
+    })
+
     it('lists only them when asked to', async () => {
       const { wrapper } = getWrapper({ spaces: spaceMocks })
       await wrapper.setProps({ encryptedOnly: true })
@@ -326,6 +342,27 @@ describe('SpacesList', () => {
       await wrapper.setProps({ encryptedOnly: true, filterTerm: 'Another' })
       expect(wrapper.find('#admin-settings-spaces-empty').exists()).toBeTruthy()
     })
+  })
+
+  it('marks no space as end-to-end encrypted without an app that brings vaults', async () => {
+    // the content type alone does not count, a vault extension has to claim the space
+    const space = mock<SpaceResource>({
+      id: 'vault',
+      name: 'Vault',
+      driveType: 'project',
+      contentType: 'application/vnd.opencloud.vault',
+      root: { permissions: [] },
+      spaceQuota: { total: 1, used: 0, remaining: 1 }
+    })
+    const { wrapper } = getWrapper({ spaces: [space] })
+    const types = wrapper
+      .findAllComponents(OcStatusIndicators)
+      .flatMap((indicators) =>
+        (indicators.props('indicators') as ResourceIndicator[]).map(({ type }) => type)
+      )
+    expect(types).not.toContain('resource-space-encrypted')
+    await wrapper.setProps({ encryptedOnly: true })
+    expect(wrapper.find('#admin-settings-spaces-empty').exists()).toBeTruthy()
   })
 
   it('shows only filtered spaces if filter applied', async () => {

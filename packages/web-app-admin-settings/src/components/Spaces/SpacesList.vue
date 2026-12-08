@@ -308,9 +308,10 @@ function getStatusIndicators(space: SpaceResource): ResourceIndicator[] {
     ({ type }) => !vaultSessionIndicatorTypes.includes(type)
   )
   if (isEncrypted(space)) {
-    // next to the enabled or disabled tag, the other tag of a space
+    // next to the enabled or disabled tag, the other tag of a space, or at the end without one
     const stateIndex = indicators.findIndex(({ type }) => spaceStateIndicatorTypes.includes(type))
-    indicators.splice(stateIndex + 1 || indicators.length, 0, getEncryptedIndicator(space))
+    const position = stateIndex === -1 ? indicators.length : stateIndex + 1
+    indicators.splice(position, 0, getEncryptedIndicator(space))
   }
   return indicators
 }
