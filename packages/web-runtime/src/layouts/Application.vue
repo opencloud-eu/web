@@ -21,6 +21,7 @@
         <app-loading-spinner v-if="isLoading" />
         <template v-else>
           <sidebar-nav v-if="isSidebarVisible" :nav-items="navItems" />
+          <sidebar-nav-resize-handle v-if="isSidebarVisible" />
           <app-floating-action-button />
           <router-view
             v-for="name in ['default', 'app', 'fullscreen']"
@@ -61,6 +62,7 @@ import TopBar from '../components/Topbar/TopBar.vue'
 import Announcement from '../components/Announcement.vue'
 import MessageBar from '../components/MessageBar.vue'
 import SidebarNav from '../components/SidebarNav/SidebarNav.vue'
+import SidebarNavResizeHandle from '../components/SidebarNav/SidebarNavResizeHandle.vue'
 import UploadInfo from '../components/UploadInfo.vue'
 import { useRouteMeta, useSpacesLoading, useNavItems } from '@opencloud-eu/web-pkg'
 import { computed, nextTick, onMounted, unref } from 'vue'
