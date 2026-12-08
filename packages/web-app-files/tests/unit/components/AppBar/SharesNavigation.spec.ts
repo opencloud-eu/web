@@ -63,10 +63,36 @@ describe('SharesNavigation component', () => {
         undefined
       ])
     })
+    it('renders "Shared via link" in both lists when public links are enabled', () => {
+      const { wrapper } = getWrapper({ sharingPublicEnabled: true })
+      expect(getLinkTargets(wrapper)).toEqual([
+        '/files/shares/with-others/',
+        '/files/shares/via-link/',
+        '/files/shares/with-others/',
+        '/files/shares/via-link/'
+      ])
+    })
+    it('hides "Shared via link" in both lists when public links are disabled', () => {
+      const { wrapper } = getWrapper({ sharingPublicEnabled: false })
+      expect(getLinkTargets(wrapper)).toEqual([
+        '/files/shares/with-others/',
+        '/files/shares/with-others/'
+      ])
+    })
   })
 })
 
-function getWrapper({ currentRouteName = locationSharesWithMe.name } = {}) {
+function getLinkTargets(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
+  return wrapper
+    .findAllComponents(OcButton)
+    .map((button) => button.props('to'))
+    .filter(Boolean)
+}
+
+function getWrapper({
+  currentRouteName = locationSharesWithMe.name,
+  sharingPublicEnabled = true
+} = {}) {
   const mocks = defaultComponentMocks({
     currentRoute: mock<RouteLocation>({ name: currentRouteName })
   })
@@ -79,7 +105,15 @@ function getWrapper({ currentRouteName = locationSharesWithMe.name } = {}) {
         renderStubDefaultSlot: true,
         mocks,
         provide: mocks,
-        plugins: [...defaultPlugins()]
+        plugins: [
+          ...defaultPlugins({
+            piniaOptions: {
+              capabilityState: {
+                capabilities: { files_sharing: { public: { enabled: sharingPublicEnabled } } }
+              }
+            }
+          })
+        ]
       }
     })
   }
