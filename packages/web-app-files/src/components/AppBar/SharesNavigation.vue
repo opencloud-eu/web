@@ -62,6 +62,7 @@ import {
   locationSharesWithOthers,
   RouteShareTypes,
   useActiveLocation,
+  useCapabilityStore,
   useRouter
 } from '@opencloud-eu/web-pkg'
 import { computed, unref } from 'vue'
@@ -70,6 +71,7 @@ import { RouteRecordNormalized } from 'vue-router'
 
 const { $gettext } = useGettext()
 const router = useRouter()
+const capabilityStore = useCapabilityStore()
 const sharesRoutes = [locationSharesWithMe, locationSharesWithOthers, locationSharesViaLink].reduce<
   Record<string, RouteRecordNormalized>
 >((routes, route) => {
@@ -101,12 +103,16 @@ const navItems = computed(() => [
     text: $gettext('Shared with others'),
     active: unref(sharesWithOthersActive)
   },
-  {
-    icon: 'link',
-    to: sharesRoutes[locationSharesViaLink.name as string].path,
-    text: $gettext('Shared via link'),
-    active: unref(sharesViaLinkActive)
-  }
+  ...(capabilityStore.sharingPublicEnabled
+    ? [
+        {
+          icon: 'link',
+          to: sharesRoutes[locationSharesViaLink.name as string].path,
+          text: $gettext('Shared via link'),
+          active: unref(sharesViaLinkActive)
+        }
+      ]
+    : [])
 ])
 const currentNavItem = computed(() => unref(navItems).find((navItem) => navItem.active))
 
