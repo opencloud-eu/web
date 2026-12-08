@@ -1,9 +1,16 @@
 import { useExtensionRegistry, CustomComponentExtension, Extension } from '@opencloud-eu/web-pkg'
+import { useSidebarNavStore } from '../../../../src/composables/sidebarNav'
 import SidebarNav from '../../../../src/components/SidebarNav/SidebarNav.vue'
 import sidebarNavItemFixtures from '../../../__fixtures__/sidebarNavItems'
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { mock } from 'vitest-mock-extended'
-import { h } from 'vue'
+import { h, ref } from 'vue'
+
+const mockIsTablet = ref(false)
+vi.mock('@opencloud-eu/design-system/composables', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@opencloud-eu/design-system/composables')>()
+  return { ...original, useIsMobile: () => ({ isTablet: mockIsTablet }) }
+})
 
 describe('OcSidebarNav', () => {
   afterEach(() => {
@@ -13,6 +20,26 @@ describe('OcSidebarNav', () => {
   it('renders navItems into a list', () => {
     const { wrapper } = getWrapper()
     expect(wrapper.html()).toMatchSnapshot()
+  })
+
+  it('is as wide as the user dragged it', async () => {
+    const { wrapper } = getWrapper()
+    const aside = wrapper.find('#web-nav-sidebar')
+    expect(aside.attributes('style')).toContain('min-width: 230px; max-width: 230px')
+
+    useSidebarNavStore().setWidth(320)
+    await wrapper.vm.$nextTick()
+
+    expect(aside.attributes('style')).toContain('min-width: 320px; max-width: 320px')
+  })
+  it('keeps its own width in the mobile nav, whatever the user dragged on the desktop', async () => {
+    mockIsTablet.value = true
+    const { wrapper } = getWrapper()
+    useSidebarNavStore().setWidth(395)
+    await wrapper.vm.$nextTick()
+    mockIsTablet.value = false
+
+    expect(wrapper.find('#web-nav-sidebar').attributes('style') || '').not.toContain('395px')
   })
 
   describe('dynamic extension points', () => {
@@ -98,6 +125,7 @@ function getWrapper({
 
   const plugins = defaultPlugins({
     piniaOptions: {
+      stubActions: false,
       capabilityState: {
         capabilities: {
           core: {
