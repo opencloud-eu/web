@@ -40,6 +40,7 @@ import { extensionPoints } from './extensionPoints'
 import { extensions } from './extensions'
 import { usePreferredDark } from '@vueuse/core'
 import { useThemeStore } from '@opencloud-eu/web-pkg'
+import { crashCodes, useAppCrash } from './composables/crash'
 
 export const bootstrapApp = async (configurationPath: string, appsReadyCallback: () => void) => {
   const pinia = createPinia()
@@ -177,6 +178,8 @@ export const bootstrapApp = async (configurationPath: string, appsReadyCallback:
     }
   )
 
+  const { crash } = useAppCrash()
+
   function registerSSE() {
     return registerSSEEventListeners({
       language: gettext,
@@ -202,36 +205,42 @@ export const bootstrapApp = async (configurationPath: string, appsReadyCallback:
 
       const clientService = app.config.globalProperties.$clientService
 
-      const [graphRoleDefinitions] = await Promise.all([
-        clientService.graphAuthenticated.permissions.listRoleDefinitions(),
-        spacesStore.loadSpaces({ graphClient: clientService.graphAuthenticated }),
-        announceConfiguration({
-          path: configurationPath,
-          configStore,
-          token: authStore.accessToken
-        }),
-        announceGroupware({
-          clientService,
-          configStore,
-          capabilityStore,
-          groupwareConfigStore
-        })
-      ])
+      try {
+        const [graphRoleDefinitions] = await Promise.all([
+          clientService.graphAuthenticated.permissions.listRoleDefinitions(),
+          spacesStore.loadSpaces({ graphClient: clientService.graphAuthenticated }),
+          announceConfiguration({
+            path: configurationPath,
+            configStore,
+            token: authStore.accessToken
+          }),
+          announceGroupware({
+            clientService,
+            configStore,
+            capabilityStore,
+            groupwareConfigStore
+          })
+        ])
 
-      if (capabilityStore.supportSSE) {
-        registerSSE()
-      }
+        if (capabilityStore.supportSSE) {
+          registerSSE()
+        }
 
-      sharesStore.setGraphRoles(graphRoleDefinitions)
-      const personalSpace = spacesStore.spaces.find((s) => s.driveType === 'personal')
-      if (personalSpace) {
-        spacesStore.updateSpaceField({
-          id: personalSpace.id,
-          field: 'name',
-          value: app.config.globalProperties.$gettext('Personal')
-        })
+        sharesStore.setGraphRoles(graphRoleDefinitions)
+        const personalSpace = spacesStore.spaces.find((s) => s.driveType === 'personal')
+        if (personalSpace) {
+          spacesStore.updateSpaceField({
+            id: personalSpace.id,
+            field: 'name',
+            value: app.config.globalProperties.$gettext('Personal')
+          })
+        }
+        spacesStore.setSpacesInitialized(true)
+      } catch (error) {
+        // the app is unusable without these, e.g. views would wait for spaces forever
+        console.error('Failed to initialize the user context:', error)
+        crash(crashCodes.userContextInit)
       }
-      spacesStore.setSpacesInitialized(true)
     },
     {
       immediate: true

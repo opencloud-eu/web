@@ -37,6 +37,22 @@ When(
 )
 
 When(
+  '{string} cannot load the spaces',
+  async ({ world }: { world: World }, stepUser: string): Promise<void> => {
+    const applicationObject = pageObjectFor(world, stepUser, objects.runtime.Application)
+    await applicationObject.failSpacesLoading()
+  }
+)
+
+Then(
+  '{string} should see the crash screen',
+  async ({ world }: { world: World }, stepUser: string): Promise<void> => {
+    const applicationObject = pageObjectFor(world, stepUser, objects.runtime.Application)
+    await applicationObject.waitForCrashScreen()
+  }
+)
+
+When(
   '{string} should get {string} SSE event',
   async ({}: { world: World }, user: string, event: string): Promise<void> => {
     await waitForSSEEvent(user, event)
