@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { useLocalStorage } from '@vueuse/core'
 import { Ref, computed, ref, unref } from 'vue'
 import { SpaceResource, type Resource } from '@opencloud-eu/web-client'
-import { countResources, getParentPaths } from '../../helpers'
+import { countResources, getParentPaths, isHiddenResource } from '../../helpers'
 import { AncestorMetaData, AncestorMetaDataValue } from '../../types'
 import { DavProperty, WebDAV } from '@opencloud-eu/web-client/webdav'
 import { useSpacesStore } from './spaces'
@@ -24,7 +24,7 @@ export const useResourcesStore = defineStore('resources', () => {
     let res = unref(resources)
 
     if (!unref(areHiddenFilesShown)) {
-      res = res.filter((file) => !file.name.startsWith('.'))
+      res = res.filter((file) => !isHiddenResource(file))
     }
 
     return res
@@ -181,7 +181,7 @@ export const useResourcesStore = defineStore('resources', () => {
   function deselectHiddenResources() {
     const hiddenIds = new Set(
       unref(resources)
-        .filter(({ name }) => name.startsWith('.'))
+        .filter(isHiddenResource)
         .map(({ id }) => id)
     )
     deselectResources(hiddenIds)
