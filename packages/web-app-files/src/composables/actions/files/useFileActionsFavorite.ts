@@ -64,7 +64,7 @@ export const useFileActionsFavorite = () => {
     if (errors.length) {
       const title =
         errors.length === 1
-          ? $gettext('Failed to change favorite state of "%{file}"', {
+          ? $gettext('Failed to change favorite state of »%{file}«', {
               file: errors[0].resource
             })
           : $gettext('Failed to change favorite state of %{count} items', {

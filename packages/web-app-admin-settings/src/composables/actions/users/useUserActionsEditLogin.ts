@@ -11,7 +11,7 @@ export function useUserActionsEditLogin() {
   function handler({ resources }: UserActionOptions) {
     dispatchModal({
       title: $ngettext(
-        'Edit login for "%{user}"',
+        'Edit login for »%{user}«',
         'Edit login for %{userCount} users',
         resources.length,
         {

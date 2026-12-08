@@ -126,7 +126,7 @@ export function useFileActionsDuplicate() {
     resourcesStore.resetSelection()
     const title =
       resources.length === 1
-        ? $gettext('"%{item}" was duplicated successfully', { item: resources[0].name })
+        ? $gettext('»%{item}« was duplicated successfully', { item: resources[0].name })
         : $ngettext(
             '%{itemCount} item was duplicated successfully',
             '%{itemCount} items were duplicated successfully',

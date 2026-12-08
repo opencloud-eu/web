@@ -88,7 +88,7 @@ async function onConfirm() {
   if (succeeded.length) {
     const title =
       succeeded.length === 1 && unref(selectedOptions).length === 1 && users.length === 1
-        ? $gettext('Group assignment "%{group}" was deleted successfully', {
+        ? $gettext('Group assignment »%{group}« was deleted successfully', {
             group: unref(selectedOptions)[0].displayName
           })
         : $ngettext(
@@ -106,7 +106,7 @@ async function onConfirm() {
 
     const title =
       failed.length === 1 && unref(selectedOptions).length === 1 && users.length === 1
-        ? $gettext('Failed to delete group assignment "%{group}"', {
+        ? $gettext('Failed to delete group assignment »%{group}«', {
             group: unref(selectedOptions)[0].displayName
           })
         : $ngettext(

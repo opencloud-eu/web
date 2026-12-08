@@ -89,7 +89,7 @@ async function onConfirm() {
   if (succeeded.length) {
     const title =
       succeeded.length === 1 && affectedUsers.length === 1
-        ? $gettext('Login for user "%{user}" was edited successfully', {
+        ? $gettext('Login for user »%{user}« was edited successfully', {
             user: affectedUsers[0].displayName
           })
         : $ngettext(
@@ -107,7 +107,7 @@ async function onConfirm() {
 
     const title =
       failed.length === 1 && affectedUsers.length === 1
-        ? $gettext('Failed to edit login for user "%{user}"', {
+        ? $gettext('Failed to edit login for user »%{user}«', {
             user: affectedUsers[0].displayName
           })
         : $ngettext(

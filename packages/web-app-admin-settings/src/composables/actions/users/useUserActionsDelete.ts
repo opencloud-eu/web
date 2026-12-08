@@ -42,7 +42,7 @@ export function useUserActionsDelete() {
     if (succeeded.length) {
       const title =
         succeeded.length === 1 && users.length === 1
-          ? $gettext('User "%{user}" was deleted successfully', { user: users[0].displayName })
+          ? $gettext('User »%{user}« was deleted successfully', { user: users[0].displayName })
           : $ngettext(
               '%{userCount} user was deleted successfully',
               '%{userCount} users were deleted successfully',
@@ -58,7 +58,7 @@ export function useUserActionsDelete() {
 
       const title =
         failed.length === 1 && users.length === 1
-          ? $gettext('Failed to delete user "%{user}"', { user: users[0].displayName })
+          ? $gettext('Failed to delete user »%{user}«', { user: users[0].displayName })
           : $ngettext(
               'Failed to delete %{userCount} user',
               'Failed to delete %{userCount} users',
@@ -87,7 +87,7 @@ export function useUserActionsDelete() {
     }
 
     dispatchModal({
-      title: $ngettext('Delete user "%{user}"?', 'Delete %{userCount} users?', resources.length, {
+      title: $ngettext('Delete user »%{user}«?', 'Delete %{userCount} users?', resources.length, {
         user: resources[0].displayName,
         userCount: resources.length.toString()
       }),
