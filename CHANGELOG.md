@@ -8,6 +8,7 @@
 
 ### 📈 Enhancement
 
+- feat: let the sidebar get wider by dragging its edge [[#4743](https://github.com/opencloud-eu/web/pull/4743)]
 - feat: add undo to the move action and name the target folder in copy and move toasts [[#4739](https://github.com/opencloud-eu/web/pull/4739)]
 - feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
 
