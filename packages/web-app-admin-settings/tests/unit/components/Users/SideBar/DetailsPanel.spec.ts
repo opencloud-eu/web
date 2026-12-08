@@ -118,6 +118,27 @@ describe('DetailsPanel', () => {
       expect(wrapper.findComponent(SpaceQuota).exists()).toBeFalsy()
     })
   })
+
+  // https://github.com/opencloud-eu/web/issues/3928
+  describe('user details could not be loaded', () => {
+    it('says so for the groups and the quota instead of showing "-"', () => {
+      const user = { ...defaultUser, memberOf: undefined } as User
+      const { wrapper } = getWrapper({
+        props: { user, users: [user], userDetailsLoadFailed: true }
+      })
+      const groups = wrapper.find('[data-testid="user-details-groups"]')
+      const quota = wrapper.find('[data-testid="user-details-quota"]')
+      expect(groups.text()).toBe('Could not be loaded')
+      expect(quota.text()).toBe('Could not be loaded')
+      expect(wrapper.findComponent(SpaceQuota).exists()).toBeFalsy()
+    })
+    it('shows "-" for no groups otherwise', () => {
+      const { wrapper } = getWrapper({ props: { user: defaultUser, users: [defaultUser] } })
+      const groups = wrapper.find('[data-testid="user-details-groups"]')
+      expect(groups.text()).not.toContain('Could not be loaded')
+      expect(groups.text()).toContain('-')
+    })
+  })
 })
 
 function getWrapper({ props }: { props: PartialComponentProps<typeof DetailsPanel> }) {

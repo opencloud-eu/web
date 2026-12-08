@@ -325,6 +325,10 @@ describe('Users view', () => {
           .find(({ name }) => name === 'EditPanel')
           .isVisible({ items: [user] })
       ).toBeFalsy()
+      const detailsPanel = getSideBarPanels(wrapper).find(({ name }) => name === 'DetailsPanel')
+      expect(detailsPanel.componentAttrs({ items: [user] })).toMatchObject({
+        userDetailsLoadFailed: true
+      })
 
       userSettingsStore.selectedUsers = []
       await flushPromises()
@@ -339,6 +343,24 @@ describe('Users view', () => {
         expect.anything()
       )
       expect(isAddToGroupsDisabled()).toBe(false)
+      expect(detailsPanel.componentAttrs({ items: [user] })).toMatchObject({
+        userDetailsLoadFailed: false
+      })
+    })
+
+    it('does not report the user details as failed while they are loading', async () => {
+      const clientService = getClientService()
+      const { wrapper } = getMountedWrapper({ mountType: mount, clientService })
+      await flushPromises()
+      const user = { ...getDefaultUser(), id: '2' }
+      clientService.graphAuthenticated.users.getUser.mockReturnValueOnce(new Promise(() => {}))
+
+      useUserSettingsStore().selectedUsers = [user]
+      await flushPromises()
+      const detailsPanel = getSideBarPanels(wrapper).find(({ name }) => name === 'DetailsPanel')
+      expect(detailsPanel.componentAttrs({ items: [user] })).toMatchObject({
+        userDetailsLoadFailed: false
+      })
     })
 
     it('shows the error only once when the edit quick action of a user is clicked while another user is selected', async () => {
