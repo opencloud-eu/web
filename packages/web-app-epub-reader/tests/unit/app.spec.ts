@@ -10,16 +10,22 @@ import { useLocalStorage } from '@opencloud-eu/web-pkg'
 import { Resource } from '@opencloud-eu/web-client'
 import { mock } from 'vitest-mock-extended'
 import { ref } from 'vue'
+import ePub from 'epubjs'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   useLocalStorage: vi.fn()
 }))
 
+const archiveCreateUrls = vi.hoisted(() => [] as ReturnType<typeof vi.fn>[])
+
 vi.mock('epubjs', () => ({
   __esModule: true,
   default: vi.fn(() => {
+    const createUrl = vi.fn(() => Promise.resolve('resource-url'))
+    archiveCreateUrls.push(createUrl)
     return {
+      archive: { createUrl },
       loaded: {
         navigation: Promise.resolve({
           toc: [
@@ -57,6 +63,19 @@ describe('Epub reader app', () => {
     const { wrapper } = getWrapper()
     await nextTicks(2)
     expect(wrapper.html()).toMatchSnapshot()
+  })
+
+  it('serves resources that browsers render as documents as data urls', async () => {
+    getWrapper()
+    await nextTicks(2)
+    const book = vi.mocked(ePub).mock.results.at(-1).value
+    const createUrl = archiveCreateUrls.at(-1)
+
+    await book.archive.createUrl('/OEBPS/image.svg', { base64: false })
+    await book.archive.createUrl('/OEBPS/photo.png', { base64: false })
+
+    expect(createUrl).toHaveBeenCalledWith('/OEBPS/image.svg', { base64: true })
+    expect(createUrl).toHaveBeenCalledWith('/OEBPS/photo.png', { base64: false })
   })
   describe('theme', () => {
     it('sets the theme based on current theme setting', async () => {
