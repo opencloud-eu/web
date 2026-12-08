@@ -4,10 +4,11 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@AlexAndBear, @JammingBen
+@AlexAndBear, @JammingBen, @treee111
 
 ### 🐛 Bug Fixes
 
+- fix: say when the groups and quota of a user could not be loaded [[#4689](https://github.com/opencloud-eu/web/pull/4689)]
 - fix: wrap entity names in »« in all messages [[#4738](https://github.com/opencloud-eu/web/pull/4738)]
 - fix: show actual share expiration time in access details [[#4753](https://github.com/opencloud-eu/web/pull/4753)]
 
