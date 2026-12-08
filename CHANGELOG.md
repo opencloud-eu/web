@@ -1,12 +1,18 @@
 # Changelog
 
-## [8.2.4](https://github.com/opencloud-eu/web/releases/tag/v8.2.4) - 2026-11-17
+## [8.2.4](https://github.com/opencloud-eu/web/releases/tag/v8.2.4) - 2026-12-08
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@kulmann
+@kulmann, @v-scharf
 
+### 🔒 Security
 
+- [stable-8.2] fix: load EPUB resources that browsers render as documents as data URLs [[#4747](https://github.com/opencloud-eu/web/pull/4747)]
+
+### 📦️ Dependencies
+
+- [stable-9.1][full-ci] chore: bump opencloud for tests to v9.1.1 [[#4518](https://github.com/opencloud-eu/web/pull/4518)]
 
 ## [8.2.3](https://github.com/opencloud-eu/web/releases/tag/v8.2.3) - 2026-11-17
 
