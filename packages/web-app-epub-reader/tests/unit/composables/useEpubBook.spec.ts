@@ -12,6 +12,7 @@ import {
 } from '../mocks'
 
 const books: BookMock[] = []
+const archiveCreateUrls: BookMock['archive']['createUrl'][] = []
 const nextBook = vi.hoisted(() => ({
   rejectReady: false,
   failOpen: false,
@@ -39,6 +40,7 @@ vi.mock('epubjs', () => ({
     }
     book.rendition.currentLocation.mockReturnValue(nextBook.currentLocation)
     books.push(book)
+    archiveCreateUrls.push(book.archive.createUrl)
     return book
   }),
   // cfis in these tests are 'cfi-<number>'
@@ -52,6 +54,7 @@ vi.mock('epubjs', () => ({
 describe('useEpubBook', () => {
   beforeEach(() => {
     books.length = 0
+    archiveCreateUrls.length = 0
     nextBook.rejectReady = false
     nextBook.failOpen = false
     nextBook.rejectFirstDisplay = false
@@ -63,7 +66,7 @@ describe('useEpubBook', () => {
     const { result } = mountComposable(() => useEpubBook())
     const container = document.createElement('div')
 
-    await result.open('content', { container, initialCfi: 'epubcfi(/6/4!/4/2/1:0)' })
+    await result.open(new ArrayBuffer(0), { container, initialCfi: 'epubcfi(/6/4!/4/2/1:0)' })
 
     expect(books).toHaveLength(1)
     expect(books[0].renderTo).toHaveBeenCalledWith(
@@ -77,7 +80,7 @@ describe('useEpubBook', () => {
 
   it('tracks the reported location and the loading state', async () => {
     const { result } = mountComposable(() => useEpubBook())
-    await result.open('content', { container: document.createElement('div') })
+    await result.open(new ArrayBuffer(0), { container: document.createElement('div') })
     expect(unref(result.isLoading)).toBe(true)
 
     const location = createLocation({}, { atStart: true })
@@ -91,7 +94,7 @@ describe('useEpubBook', () => {
 
   it('names every rendered book frame for screen readers', async () => {
     const { result } = mountComposable(() => useEpubBook())
-    await result.open('content', { container: document.createElement('div') })
+    await result.open(new ArrayBuffer(0), { container: document.createElement('div') })
     const iframe = document.createElement('iframe')
 
     books[0].rendition.emit('rendered', {}, { iframe })
@@ -99,12 +102,23 @@ describe('useEpubBook', () => {
     expect(iframe.title).toBe('Book content')
   })
 
+  it('serves resources that browsers render as documents as data urls', async () => {
+    const { result } = mountComposable(() => useEpubBook())
+    await result.open(new ArrayBuffer(0), { container: document.createElement('div') })
+
+    await books[0].archive.createUrl('/OEBPS/image.svg', { base64: false })
+    await books[0].archive.createUrl('/OEBPS/photo.png', { base64: false })
+
+    expect(archiveCreateUrls[0]).toHaveBeenCalledWith('/OEBPS/image.svg', { base64: true })
+    expect(archiveCreateUrls[0]).toHaveBeenCalledWith('/OEBPS/photo.png', { base64: false })
+  })
+
   it('destroys the previous book when another one is opened', async () => {
     const { result } = mountComposable(() => useEpubBook())
-    await result.open('one', { container: document.createElement('div') })
+    await result.open(new ArrayBuffer(0), { container: document.createElement('div') })
     books[0].rendition.emit('relocated', createLocation())
 
-    await result.open('two', { container: document.createElement('div') })
+    await result.open(new ArrayBuffer(0), { container: document.createElement('div') })
 
     expect(books[0].rendition.destroy).toHaveBeenCalled()
     expect(books[0].destroy).toHaveBeenCalled()
@@ -115,8 +129,8 @@ describe('useEpubBook', () => {
 
   it('does not render a book that was superseded while loading', async () => {
     const { result } = mountComposable(() => useEpubBook())
-    const first = result.open('one', { container: document.createElement('div') })
-    const second = result.open('two', { container: document.createElement('div') })
+    const first = result.open(new ArrayBuffer(0), { container: document.createElement('div') })
+    const second = result.open(new ArrayBuffer(0), { container: document.createElement('div') })
     await Promise.all([first, second])
     await flushPromises()
 
@@ -128,7 +142,7 @@ describe('useEpubBook', () => {
   it('destroys a superseded book only once it is ready', async () => {
     const { result } = mountComposable(() => useEpubBook())
     let resolveReady: () => void = () => {}
-    const first = result.open('one', { container: document.createElement('div') })
+    const first = result.open(new ArrayBuffer(0), { container: document.createElement('div') })
     books[0].ready = new Promise<void>((resolve) => {
       resolveReady = resolve
     })
@@ -144,7 +158,7 @@ describe('useEpubBook', () => {
 
   it('destroys the book on unmount', async () => {
     const { result, wrapper } = mountComposable(() => useEpubBook())
-    await result.open('content', { container: document.createElement('div') })
+    await result.open(new ArrayBuffer(0), { container: document.createElement('div') })
 
     wrapper.unmount()
     await flushPromises()
@@ -156,7 +170,7 @@ describe('useEpubBook', () => {
   it('reports a book that cannot be opened', async () => {
     const { result } = mountComposable(() => useEpubBook())
     nextBook.rejectReady = true
-    await result.open('content', { container: document.createElement('div') })
+    await result.open(new ArrayBuffer(0), { container: document.createElement('div') })
     await flushPromises()
 
     expect(unref(result.loadError)?.message).toBe('not an epub')
@@ -167,7 +181,7 @@ describe('useEpubBook', () => {
   it('reports a book that epub.js fails to open instead of loading forever', async () => {
     const { result } = mountComposable(() => useEpubBook())
     nextBook.failOpen = true
-    result.open('content', { container: document.createElement('div') })
+    result.open(new ArrayBuffer(0), { container: document.createElement('div') })
     books[0].emit('openFailed', new Error('Cannot load book at content'))
     await flushPromises()
 
@@ -179,9 +193,9 @@ describe('useEpubBook', () => {
   it('ignores a failed open of a book that was superseded while loading', async () => {
     const { result } = mountComposable(() => useEpubBook())
     nextBook.failOpen = true
-    const first = result.open('one', { container: document.createElement('div') })
+    const first = result.open(new ArrayBuffer(0), { container: document.createElement('div') })
     nextBook.failOpen = false
-    await result.open('two', { container: document.createElement('div') })
+    await result.open(new ArrayBuffer(0), { container: document.createElement('div') })
     books[0].emit('openFailed', new Error('Cannot load book at one'))
     await first
 
@@ -193,7 +207,10 @@ describe('useEpubBook', () => {
   it('falls back to the beginning when the stored position cannot be displayed', async () => {
     const { result } = mountComposable(() => useEpubBook())
     nextBook.rejectFirstDisplay = true
-    await result.open('content', { container: document.createElement('div'), initialCfi: 'stale' })
+    await result.open(new ArrayBuffer(0), {
+      container: document.createElement('div'),
+      initialCfi: 'stale'
+    })
 
     expect(books[0].rendition.display).toHaveBeenLastCalledWith('cover.xhtml')
     expect(unref(result.loadError)).toBeUndefined()
@@ -206,7 +223,7 @@ describe('useEpubBook', () => {
       createSpineItemMock('extra.xhtml', 1, [], { linear: false }),
       createSpineItemMock('c1.xhtml', 2)
     ]
-    await result.open('content', { container: document.createElement('div') })
+    await result.open(new ArrayBuffer(0), { container: document.createElement('div') })
 
     expect(books[0].rendition.display).toHaveBeenCalledWith('c1.xhtml')
     expect(unref(result.loadError)).toBeUndefined()
@@ -215,7 +232,7 @@ describe('useEpubBook', () => {
   it('reports a book without a renderable spine item instead of waiting forever', async () => {
     const { result } = mountComposable(() => useEpubBook())
     nextBook.spineItems = [createSpineItemMock('01.jpg', 0, [], { type: 'image/jpeg' })]
-    await result.open('content', { container: document.createElement('div') })
+    await result.open(new ArrayBuffer(0), { container: document.createElement('div') })
 
     expect(books[0].rendition.display).not.toHaveBeenCalled()
     expect(unref(result.loadError)).toBeDefined()
@@ -226,7 +243,7 @@ describe('useEpubBook', () => {
     const { result } = mountComposable(() => useEpubBook())
     nextBook.rejectFirstDisplay = true
     books.length = 0
-    const open = result.open('content', { container: document.createElement('div') })
+    const open = result.open(new ArrayBuffer(0), { container: document.createElement('div') })
     await flushPromises()
     books[0].rendition.display.mockRejectedValue(new Error('broken'))
     await open
@@ -237,7 +254,7 @@ describe('useEpubBook', () => {
   it('moves on when the restored page ends before the stored position', async () => {
     const { result } = mountComposable(() => useEpubBook())
     nextBook.currentLocation = createLocation({ cfi: 'cfi-10' }, {}, { cfi: 'cfi-20' })
-    await result.open('content', {
+    await result.open(new ArrayBuffer(0), {
       container: document.createElement('div'),
       initialCfi: 'cfi-30'
     })
@@ -248,7 +265,7 @@ describe('useEpubBook', () => {
   it('stays when the restored page contains the stored position', async () => {
     const { result } = mountComposable(() => useEpubBook())
     nextBook.currentLocation = createLocation({ cfi: 'cfi-10' }, {}, { cfi: 'cfi-20' })
-    await result.open('content', {
+    await result.open(new ArrayBuffer(0), {
       container: document.createElement('div'),
       initialCfi: 'cfi-15'
     })
@@ -258,7 +275,7 @@ describe('useEpubBook', () => {
 
   it('forwards page turns to the rendition', async () => {
     const { result } = mountComposable(() => useEpubBook())
-    await result.open('content', { container: document.createElement('div') })
+    await result.open(new ArrayBuffer(0), { container: document.createElement('div') })
 
     result.prev()
     result.next()
