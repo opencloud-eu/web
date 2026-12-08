@@ -94,6 +94,11 @@ export function createBookMock({
       )
     },
     loaded: { navigation: Promise.resolve({ toc }) },
+    archive: {
+      createUrl: vi.fn<(url: string, options?: { base64: boolean }) => Promise<string>>(() =>
+        Promise.resolve('resource-url')
+      )
+    },
     load: vi.fn(),
     destroy: vi.fn(),
     renderTo: vi.fn(() => rendition),
