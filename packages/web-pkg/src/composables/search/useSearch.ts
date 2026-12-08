@@ -3,6 +3,7 @@ import { SearchResult } from '../../components'
 import { call } from '@opencloud-eu/web-client'
 import { useClientService } from '../clientService'
 import { getProjectSpaceOfRootItem } from '../../helpers/spaces'
+import { isHiddenResource } from '../../helpers/resource'
 import {
   useCapabilityStore,
   useExtensionRegistry,
@@ -88,7 +89,7 @@ export const useSearch = () => {
         .filter(({ data }) => {
           // filter results if hidden files shouldn't be shown due to settings, unless the
           // caller keeps them (e.g. because it filters them reactively via the resources store)
-          return includeHidden || !data.name.startsWith('.') || unref(areHiddenFilesShown)
+          return includeHidden || !isHiddenResource(data) || unref(areHiddenFilesShown)
         })
     }
   }).restartable()
