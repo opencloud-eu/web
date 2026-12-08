@@ -279,6 +279,18 @@ export const createResources = async (args: createResourceArgs): Promise<void> =
   await createNewFileOrFolder({ page, name: resource, type, content, password, quickCreate })
 }
 
+/** Opens the dialog to create a folder and tells whether it offers to encrypt the new folder. */
+export const isFolderEncryptionOffered = async ({ page }: { page: Page }): Promise<boolean> => {
+  await page.locator(addNewResourceButton).click()
+  await page.locator(createNewFolderButton).click()
+  // the switch renders together with the name input, so the answer is final once the input is there
+  await page.locator(resourceNameInput).waitFor()
+  const offered = await page.locator(encryptFolderSwitch).isVisible()
+  await page.keyboard.press('Escape')
+  await page.locator('.oc-modal').waitFor({ state: 'detached' })
+  return offered
+}
+
 export interface renameResourceArgs {
   page: Page
   resource: string

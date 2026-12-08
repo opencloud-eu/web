@@ -118,6 +118,7 @@ import {
   modalActionsTarget,
   ResourceIcon,
   useAbility,
+  useCanCreateVault,
   useCreateSpace,
   useExtensionRegistry,
   useIsResourceNameValid,
@@ -144,8 +145,11 @@ const { updateModal } = useModals()
 const { addNewSpace } = useCreateSpace()
 const { can } = useAbility()
 const extensionRegistry = useExtensionRegistry()
+const { canCreateVaultSpace } = useCanCreateVault()
 
-const vaultCreation = computed(() => getVaultCreator(extensionRegistry)?.creation)
+const vaultCreation = computed(() =>
+  canCreateVaultSpace() ? getVaultCreator(extensionRegistry)?.creation : undefined
+)
 
 const setupComponent = ref<{ finalize: VaultFinalize }>()
 const step = ref<'name' | 'setup'>('name')

@@ -17,6 +17,10 @@ export class Resource {
     await po.returnToStartUrl({ page: this.#page, startUrl, password: args.password })
   }
 
+  isFolderEncryptionOffered(): Promise<boolean> {
+    return po.isFolderEncryptionOffered({ page: this.#page })
+  }
+
   async upload(args: Omit<po.uploadResourceArgs, 'page'>): Promise<void> {
     const startUrl = this.#page.url()
     await po.uploadResource({ ...args, page: this.#page })

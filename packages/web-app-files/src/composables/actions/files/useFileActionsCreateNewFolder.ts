@@ -5,9 +5,11 @@ import { useGettext } from 'vue3-gettext'
 import {
   FileAction,
   FileActionOptions,
+  VaultCreation,
   VaultFinalize,
   getVaultCreator,
   markVaultStatus,
+  useCanCreateVault,
   useClientService,
   useExtensionRegistry,
   useMessages,
@@ -30,16 +32,21 @@ export const useFileActionsCreateNewFolder = () => {
 
   const clientService = useClientService()
   const extensionRegistry = useExtensionRegistry()
+  const { canCreateVaultFolder } = useCanCreateVault()
 
-  // The registered vault extension, or undefined when there is none - which
-  // is what hides the encryption switch.
-  const vaultCreator = computed(() => {
+  // How the registered vault extension creates a vault folder in the space.
+  // Undefined hides the encryption switch: when there is no such extension,
+  // or when the user may not create a vault folder here.
+  function getVaultCreation(space: SpaceResource): VaultCreation | undefined {
     if (unref(currentFolder)?.isInVault) {
       // Cannot create a vault inside another vault.
       return undefined
     }
-    return getVaultCreator(extensionRegistry)
-  })
+    if (!canCreateVaultFolder(space)) {
+      return undefined
+    }
+    return getVaultCreator(extensionRegistry)?.creation
+  }
 
   const addNewFolder = async (
     space: SpaceResource,
@@ -49,7 +56,7 @@ export const useFileActionsCreateNewFolder = () => {
     folderName = folderName.trimEnd()
 
     try {
-      const creation = unref(vaultCreator)?.creation
+      const creation = getVaultCreation(space)
       if (encrypt && !creation) {
         // Better to fail loudly than to hand back an unencrypted folder to
         // someone who asked for an encrypted one.
@@ -112,7 +119,7 @@ export const useFileActionsCreateNewFolder = () => {
       hideConfirmButton: true,
       customComponentAttrs: () => ({
         space,
-        vaultCreation: unref(vaultCreator)?.creation,
+        vaultCreation: getVaultCreation(space),
         callbackFn: (
           folderName: string,
           options: { encrypt?: boolean; finalizeVault?: VaultFinalize }

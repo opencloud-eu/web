@@ -1,4 +1,4 @@
-import { When } from '../../environment/fixtures'
+import { Then, When } from '../../environment/fixtures'
 import { DataTable } from 'playwright-bdd'
 import path from 'path'
 import { World } from '../../environment/world'
@@ -136,6 +136,14 @@ When(
         quickCreate: !!quickCreate
       })
     }
+  }
+)
+
+Then(
+  '{string} should not be offered to encrypt a new folder',
+  async ({ world }: { world: World }, stepUser: string): Promise<void> => {
+    const resourceObject = pageObjectFor(world, stepUser, objects.applicationFiles.Resource)
+    expect(await resourceObject.isFolderEncryptionOffered()).toBe(false)
   }
 )
 

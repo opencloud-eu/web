@@ -1,6 +1,7 @@
 import { mock } from 'vitest-mock-extended'
 import { nextTick, unref } from 'vue'
 import {
+  AbilityRule,
   FolderResource,
   Resource,
   ShareSpaceResource,
@@ -172,6 +173,20 @@ describe('useFileActionsCreateNewFolder', () => {
       )
       consoleErrorMock.mockRestore()
     })
+
+    it('fails instead of creating a plain folder when the user may not create vaults', async () => {
+      const consoleErrorMock = vi.spyOn(console, 'error').mockReturnThis()
+      const space = mock<SpaceResource>({ id: '1' })
+      const { instance, mocks } = getWrapper({ abilities: [], space })
+      await instance.addNewFolder(space, 'myfolder', { encrypt: true })
+
+      expect(mocks.$clientService.webdav.createFolder).not.toHaveBeenCalled()
+      const { showErrorMessage } = useMessages()
+      expect(showErrorMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Failed to create folder' })
+      )
+      consoleErrorMock.mockRestore()
+    })
   })
 
   describe('createNewFolderModal', () => {
@@ -218,6 +233,47 @@ describe('useFileActionsCreateNewFolder', () => {
         }
       })
     })
+
+    it('offers no encryption to a user who may not create vaults', () => {
+      const space = mock<SpaceResource>({ id: '1', driveType: 'personal', isOwner: () => true })
+      getWrapper({
+        space,
+        abilities: [],
+        setup: ({ actions }) => {
+          const { dispatchModal } = useModals()
+          unref(actions)[0].handler({ space })
+
+          const { customComponentAttrs } = vi.mocked(dispatchModal).mock.calls[0][0]
+          expect(customComponentAttrs().vaultCreation).toBeUndefined()
+        }
+      })
+    })
+
+    it.each([
+      {
+        name: 'offers encryption in the own personal space',
+        space: () => mock<SpaceResource>({ id: '1', driveType: 'personal', isOwner: () => true }),
+        offered: true
+      },
+      {
+        name: 'offers no encryption in a project space',
+        space: () => mock<SpaceResource>({ id: '1', driveType: 'project', isOwner: () => false }),
+        offered: false
+      }
+    ])('$name to a user who may create vaults in the own space only', ({ space, offered }) => {
+      const targetSpace = space()
+      getWrapper({
+        space: targetSpace,
+        abilities: [{ action: 'create', subject: 'Vault' }],
+        setup: ({ actions }) => {
+          const { dispatchModal } = useModals()
+          unref(actions)[0].handler({ space: targetSpace })
+
+          const { customComponentAttrs } = vi.mocked(dispatchModal).mock.calls[0][0]
+          expect(customComponentAttrs().vaultCreation).toBe(offered ? vaultCreation : undefined)
+        }
+      })
+    })
   })
 })
 
@@ -227,6 +283,7 @@ function getWrapper({
   // isInVault has to be set explicitly: every property of a bare mock is truthy
   currentFolder = mock<Resource>({ id: '1', path: '/', isInVault: false }),
   vaultCreator = { creation: vaultCreation },
+  abilities = [{ action: 'create-all', subject: 'Vault' }],
   areFileExtensionsShown = true,
   setup
 }: {
@@ -236,6 +293,7 @@ function getWrapper({
   vaultCreator?: {
     creation?: { vaultExtension: string; vaultContentType: string; setupComponent: unknown }
   } | null
+  abilities?: AbilityRule[]
   areFileExtensionsShown?: boolean
   setup?: (instance: ReturnType<typeof useFileActionsCreateNewFolder>) => void
 }) {
@@ -270,6 +328,7 @@ function getWrapper({
       mocks,
       provide: mocks,
       pluginOptions: {
+        abilities,
         piniaOptions: { resourcesStore: { currentFolder, areFileExtensionsShown } }
       }
     }
