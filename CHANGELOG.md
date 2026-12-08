@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.1.8](https://github.com/opencloud-eu/web/releases/tag/v7.1.8) - 2026-12-08
+
+### ❤️ Thanks to all contributors! ❤️
+
+@kulmann, @v-scharf
+
+### 🔒 Security
+
+- [stable-7.1] fix: load EPUB resources that browsers render as documents as data URLs [[#4746](https://github.com/opencloud-eu/web/pull/4746)]
+
+### 📦️ Dependencies
+
+- [stable-7.1][full-ci] chore: bump opencloud for tests to v7.2.6 [[#4514](https://github.com/opencloud-eu/web/pull/4514)]
+
 ## [7.1.7](https://github.com/opencloud-eu/web/releases/tag/v7.1.7) - 2026-11-17
 
 ### ❤️ Thanks to all contributors! ❤️
