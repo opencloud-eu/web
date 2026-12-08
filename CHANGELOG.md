@@ -1,10 +1,14 @@
 # Changelog
 
-## [9.0.1](https://github.com/opencloud-eu/web/releases/tag/v9.0.1) - 2026-12-08
+## [9.1.0](https://github.com/opencloud-eu/web/releases/tag/v9.1.0) - 2026-12-08
 
 ### ❤️ Thanks to all contributors! ❤️
 
 @JammingBen
+
+### 📈 Enhancement
+
+- feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
 
 ### 🐛 Bug Fixes
 
