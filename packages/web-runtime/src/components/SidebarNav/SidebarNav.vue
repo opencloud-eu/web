@@ -2,7 +2,8 @@
   <aside
     id="web-nav-sidebar"
     :aria-label="$gettext('Sidebar')"
-    class="bg-role-surface-container z-40 flex flex-col rounded-s-xl overflow-x-hidden overflow-y-auto transition-all duration-350 ease-[cubic-bezier(0.34,0.11,0,1.12)] max-w-[230px] min-w-[230px]"
+    class="bg-role-surface-container z-40 flex flex-col rounded-s-xl overflow-x-hidden overflow-y-auto max-w-[230px] min-w-[230px]"
+    :style="draggedWidth"
   >
     <div class="flex flex-col grow">
       <nav class="oc-sidebar-nav mt-3 px-1" :aria-label="$gettext('Sidebar navigation menu')">
@@ -74,6 +75,7 @@ import {
   useConfigStore,
   useEmbedMode
 } from '@opencloud-eu/web-pkg'
+import { useSidebarNavStore } from '../../composables/sidebarNav'
 import { useIsMobile } from '@opencloud-eu/design-system/composables'
 
 const { navItems } = defineProps<{ navItems: NavItem[] }>()
@@ -98,6 +100,16 @@ const dynamicExtensionPointBottom = computed<ExtensionPoint<CustomComponentExten
   id: `app.${unref(activeApp)}.sidebar-nav.bottom`,
   extensionType: 'customComponent'
 }))
+
+// the user can drag the edge of the nav to make it wider, see SidebarNavResizeHandle. the mobile
+// nav renders this component as well and keeps its own width.
+const sidebarNavStore = useSidebarNavStore()
+const draggedWidth = computed(() => {
+  if (unref(isTablet)) {
+    return undefined
+  }
+  return { minWidth: `${sidebarNavStore.width}px`, maxWidth: `${sidebarNavStore.width}px` }
+})
 
 const isFloatingActionButtonDisabled = ref(true)
 
