@@ -232,8 +232,11 @@ When(
     resource: string
   ): Promise<void> => {
     const linkObject = pageObjectFor(world, stepUser, objects.applicationFiles.Link)
-    const clipboard = await linkObject.copyLinkToClipboard({ resource: resource, name: linkName })
-    expect(clipboard).toBe(world.linksEnvironment.getLink({ name: linkName }).url)
+    await linkObject.copyLinkToClipboard({
+      resource: resource,
+      name: linkName,
+      url: world.linksEnvironment.getLink({ name: linkName }).url
+    })
   }
 )
 
