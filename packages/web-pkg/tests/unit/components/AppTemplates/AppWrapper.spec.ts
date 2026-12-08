@@ -180,6 +180,8 @@ function setup({
   fileContentOptions = undefined as FileContentOptions,
   fileExtensions = [{ app: 'test-app', extension: 'md' }] as ApplicationFileExtension[],
   disableAutoSave = false,
+  // Whether the session lets this window autosave, see `YjsSession.mayAutosave`.
+  mayAutosave = true,
   // The UI language, as gettext names it (e.g. `pt_BR`).
   language = undefined as string,
   // Receives the errors Vue would otherwise report as unhandled.
@@ -198,6 +200,7 @@ function setup({
   const flushContent = vi.fn()
   const isLockedForReload = ref(false)
   const isConflicted = ref(false)
+  const mayAutosaveRef = ref(mayAutosave)
   const markConflicted = vi.fn(() => {
     isConflicted.value = true
   })
@@ -247,6 +250,7 @@ function setup({
       // and hard-wire `isDirty` to false.
       isLockedForReload: isLockedForReload as any,
       isConflicted: isConflicted as any,
+      mayAutosave: mayAutosaveRef as any,
       markConflicted,
       error: ref<Error | null>(null) as any,
       wasWrittenByRoom,
@@ -356,6 +360,7 @@ function setup({
     isEnabled: () => sessionOptions?.enabled(),
     isLockedForReload,
     isConflicted,
+    mayAutosave: mayAutosaveRef,
     markConflicted,
     putFileContents,
     closeApp,
@@ -1891,6 +1896,29 @@ describe('AppWrapper — saving while a save is running', () => {
       expect.anything(),
       expect.objectContaining({ content: 'typed while saving' })
     )
+  })
+
+  // Another writer of the room autosaves, and its save covers our edits too.
+  it('skips the autosave while the session does not let it autosave', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const s = await openFile({ mayAutosave: false })
+    await s.edit('edited content')
+
+    await vi.advanceTimersByTimeAsync(130_000)
+    expect(s.putFileContents).not.toHaveBeenCalled()
+
+    s.mayAutosave.value = true
+    await vi.advanceTimersByTimeAsync(130_000)
+    expect(s.putFileContents).toHaveBeenCalledTimes(1)
+  })
+
+  it('still saves on Ctrl+S while the session does not let it autosave', async () => {
+    const s = await openFile({ mayAutosave: false })
+    await s.edit('edited content')
+
+    await s.pressCtrlS()
+
+    expect(s.putFileContents).toHaveBeenCalledTimes(1)
   })
 
   it('skips the autosave while a save is running', async () => {

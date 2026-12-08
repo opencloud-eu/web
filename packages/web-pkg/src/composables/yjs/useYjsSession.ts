@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, toValue, unref, watch } from 'vue'
-import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue'
+import type { ComputedRef, MaybeRefOrGetter, Ref, ShallowRef } from 'vue'
 import * as Y from 'yjs'
 import { Awareness } from 'y-protocols/awareness'
 import { HocuspocusProvider } from '@hocuspocus/provider'
@@ -113,6 +113,12 @@ export interface YjsSession {
    */
   isConflicted: ShallowRef<boolean>
   /**
+   * Whether the caller may autosave. In a room only the writer holding the
+   * room's autosave grant does, so the edits of all writers land in one
+   * version per interval. Without a room nobody else saves ours, so always.
+   */
+  mayAutosave: ComputedRef<boolean>
+  /**
    * Give up the room because the file moved outside it. Idempotent, and a
    * no-op in local mode. `notify` off when the caller already surfaced the
    * conflict itself.
@@ -206,6 +212,13 @@ const RECOVERY_GRANT_TIMEOUT_MS = 5_000
  * wait. Unlike the grant it can let two recoveries through.
  */
 const RECOVERY_ELECTION_MS = 150
+const AUTOSAVE_GRANT = 'autosave'
+/**
+ * @deprecated How long an autosave grant request waits for an answer. A server
+ * from before the autosave grant never answers, so every writer autosaves like
+ * before. Drop once none is around.
+ */
+const AUTOSAVE_GRANT_TIMEOUT_MS = 5_000
 function grantRequest(key: string) {
   return key === SEED_GRANT ? SEED_REQUEST : GRANT_REQUEST + key
 }
@@ -340,6 +353,18 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
   const hasPendingContent = shallowRef(false)
 
   const effectiveReadOnly = computed(() => toValue(isReadOnly) || unref(isLockedForReload))
+
+  /** Holds the room's autosave grant on the current socket. */
+  const holdsAutosaveGrant = shallowRef(false)
+  /** The provider was stopped for good, the session carries on without a room. */
+  const hasLeftRoom = shallowRef(false)
+  let autosaveGrantTimer: number | undefined
+
+  /** See {@link YjsSession.mayAutosave}. */
+  const mayAutosave = computed(() => {
+    if (unref(status) === YjsStatus.Local || unref(hasLeftRoom)) return true
+    return unref(status) === YjsStatus.Connected && unref(holdsAutosaveGrant)
+  })
 
   // Unset `yjsServerUrl` runs every session in local mode: a Y.Doc and
   // Awareness still spin up so the editor binding stays on one codepath, but
@@ -482,6 +507,7 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
    */
   function stopProvider(prov: HocuspocusProvider | null) {
     status.value = YjsStatus.Disconnected
+    hasLeftRoom.value = true
     // No answer can arrive any more.
     abandonGrants()
     if (!prov) return
@@ -573,6 +599,42 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
    */
   function abandonGrants() {
     for (const resolve of [...pendingGrants.values()]) resolve(false)
+    dropAutosaveGrant()
+  }
+
+  /** Forget the autosave grant, the socket that held or asked for it is gone. */
+  function dropAutosaveGrant() {
+    window.clearTimeout(autosaveGrantTimer)
+    autosaveGrantTimer = undefined
+    holdsAutosaveGrant.value = false
+  }
+
+  /**
+   * Ask for the room's autosave grant, on every sync: the server passes the
+   * grant of a socket that went away on to the next writer that asked, so a
+   * reconnected client starts over. A refused writer is told once the grant
+   * is passed on to it.
+   */
+  function requestAutosaveGrant(prov: HocuspocusProvider) {
+    dropAutosaveGrant()
+    if (unref(effectiveReadOnly)) return
+    autosaveGrantTimer = window.setTimeout(() => {
+      autosaveGrantTimer = undefined
+      holdsAutosaveGrant.value = true
+    }, AUTOSAVE_GRANT_TIMEOUT_MS)
+    prov.sendStateless(GRANT_REQUEST + AUTOSAVE_GRANT)
+  }
+
+  /** The server's answer to the autosave grant request, or the grant passed on to us. */
+  function onAutosaveGrant(prov: HocuspocusProvider, granted: boolean) {
+    dropAutosaveGrant()
+    if (!granted) return
+    // Turned read-only meanwhile: the next writer gets it right away.
+    if (unref(effectiveReadOnly)) {
+      releaseGrant(prov, AUTOSAVE_GRANT)
+      return
+    }
+    holdsAutosaveGrant.value = true
   }
 
   /**
@@ -619,6 +681,10 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
     const answer = parseGrantAnswer(payload)
     if (!answer) return
     const { key, granted } = answer
+    if (key === AUTOSAVE_GRANT) {
+      onAutosaveGrant(prov, granted)
+      return
+    }
     const pending = pendingGrants.get(key)
     if (pending) {
       pending(granted)
@@ -1039,6 +1105,8 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
         socketStatus = s as YjsStatus
         const isAuthPending = tokenRenewal !== 'idle' && socketStatus === YjsStatus.Connected
         status.value = isAuthPending ? YjsStatus.Connecting : socketStatus
+        // The server passes the grant of a closed socket on.
+        if (socketStatus !== YjsStatus.Connected) dropAutosaveGrant()
       },
       onAuthenticated() {
         if (tokenRenewal === 'idle') return
@@ -1072,6 +1140,7 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
       },
       onSynced() {
         clearConnectTimer()
+        requestAutosaveGrant(prov)
         // Answers to the old socket are lost, so ask again on this one.
         for (const key of pendingGrants.keys()) prov.sendStateless(grantRequest(key))
         // Reconnected while a hydration or recovery waits on the server:
@@ -1366,6 +1435,7 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
       isLockedForReload.value = false
       isConflicted.value = false
       isReady.value = false
+      hasLeftRoom.value = false
       hasLocalOnlyContent = false
       // `undoResyncWipe` leaves this up for good when it cannot restore.
       isRewritingDoc = false
@@ -1434,6 +1504,14 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
     { immediate: true }
   )
 
+  // A writer that turned read-only can't autosave any more: hand the grant on.
+  watch(effectiveReadOnly, (readOnly) => {
+    const prov = unref(provider)
+    if (!readOnly || !unref(holdsAutosaveGrant) || !prov) return
+    releaseGrant(prov, AUTOSAVE_GRANT)
+    dropAutosaveGrant()
+  })
+
   // The caller updates `resource` after each of its own saves. Mirror the new
   // etag into `_oc_meta.etag` so peers learn that the file on disk moved.
   watch(
@@ -1468,6 +1546,7 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
     isReady,
     isLockedForReload,
     isConflicted,
+    mayAutosave,
     markConflicted,
     error,
     wasWrittenByRoom,

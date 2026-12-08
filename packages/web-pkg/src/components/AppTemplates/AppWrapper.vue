@@ -996,6 +996,10 @@ function autosave() {
   if (unref(isConflicted) || saveFileTask.isRunning) {
     return
   }
+  // In a collaborative session only one writer autosaves the room.
+  if (yjsSession && !unref(yjsSession.mayAutosave)) {
+    return
+  }
   save()
 }
 

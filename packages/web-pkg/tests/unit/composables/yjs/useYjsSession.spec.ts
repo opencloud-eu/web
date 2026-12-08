@@ -331,6 +331,11 @@ function grantElsewhere(provider: MockProvider, key: string) {
   relay.grantHolders.set(grantSlot(provider, key), { socketId: 'a-peer', arg: key.split(':')[1] })
 }
 
+/** The seed requests a provider sent, without its other grant requests. */
+function seedRequests(provider: MockProvider) {
+  return provider.sendStateless.mock.calls.filter(([payload]) => payload === '_oc_seed_request')
+}
+
 function silenceConsoleError() {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 }
@@ -694,7 +699,7 @@ describe('useYjsSession — remote mode (yjsServerUrl set)', () => {
     await vi.advanceTimersByTimeAsync(1_000)
     await flushPromises()
 
-    expect(providerInstances[0].sendStateless).toHaveBeenCalledTimes(2)
+    expect(seedRequests(providerInstances[0])).toHaveLength(2)
     expect(s.ydoc!.getText(SHARED_TEXT_KEY).toString()).toBe('the file body')
     expect(unref(s.session.isReady)).toBe(true)
   })
@@ -730,7 +735,7 @@ describe('useYjsSession — remote mode (yjsServerUrl set)', () => {
     providerInstances[0].triggerSynced()
     await flushPromises()
 
-    expect(providerInstances[0].sendStateless).toHaveBeenCalledTimes(1)
+    expect(seedRequests(providerInstances[0])).toHaveLength(1)
     expect(yText.toString()).toBe('')
   })
 
@@ -749,7 +754,7 @@ describe('useYjsSession — remote mode (yjsServerUrl set)', () => {
     providerInstances[0].triggerSynced()
     await flushPromises()
 
-    expect(providerInstances[0].sendStateless).toHaveBeenCalledTimes(1)
+    expect(seedRequests(providerInstances[0])).toHaveLength(1)
     expect(s.ydoc!.getMap('_oc_meta').get('isStale')).toBeUndefined()
     expect(s.ydoc!.getText(SHARED_TEXT_KEY).toString()).toBe('the file body')
   })
@@ -2710,6 +2715,115 @@ describe('useYjsSession — unsolicited seed grant', () => {
 // An SSE event told the caller that the file changed on disk, it fetched the
 // new body, and hands it in. What happens next depends on whether anything in
 // the room is unsaved, and on who else is trying to do the same.
+// Every writer autosaves on its own interval, so in a room only the writer
+// holding the server's autosave grant may, or each interval adds one version
+// per writer.
+describe('useYjsSession — autosave grant', () => {
+  const URL = 'wss://example.test/yjs'
+  const AUTOSAVE_REQUEST = '_oc_grant_request:autosave'
+
+  async function connect(s: ReturnType<typeof setupSession>) {
+    await flushPromises()
+    providerInstances[0].triggerStatus('connected')
+    providerInstances[0].triggerSynced()
+    await flushPromises()
+    return s
+  }
+
+  it('may always autosave in local mode', async () => {
+    const s = setupSession({ currentContent: 'the file body' })
+    await flushPromises()
+
+    expect(unref(s.session.mayAutosave)).toBe(true)
+  })
+
+  it('may autosave once the server grants it', async () => {
+    const s = await connect(setupSession({ yjsServerUrl: URL, currentContent: 'the file body' }))
+
+    expect(providerInstances[0].sendStateless).toHaveBeenCalledWith(AUTOSAVE_REQUEST)
+    expect(unref(s.session.mayAutosave)).toBe(true)
+  })
+
+  it('may not autosave while another writer holds the grant', async () => {
+    const s = setupSession({ yjsServerUrl: URL, currentContent: 'the file body' })
+    await flushPromises()
+    grantElsewhere(providerInstances[0], 'autosave')
+    await connect(s)
+
+    expect(unref(s.session.mayAutosave)).toBe(false)
+  })
+
+  it('may autosave once the grant is passed on to it', async () => {
+    const s = setupSession({ yjsServerUrl: URL, currentContent: 'the file body' })
+    await flushPromises()
+    grantElsewhere(providerInstances[0], 'autosave')
+    await connect(s)
+
+    providerInstances[0].triggerStateless('_oc_grant_granted:autosave')
+
+    expect(unref(s.session.mayAutosave)).toBe(true)
+  })
+
+  it('never asks for the grant on a read-only client', async () => {
+    const s = await connect(
+      setupSession({ yjsServerUrl: URL, currentContent: 'the file body', isReadOnly: true })
+    )
+
+    expect(providerInstances[0].sendStateless).not.toHaveBeenCalledWith(AUTOSAVE_REQUEST)
+    expect(unref(s.session.mayAutosave)).toBe(false)
+  })
+
+  // The server passes the grant of a closed socket on, so the reconnected
+  // client may only autosave once it is granted again.
+  it('may not autosave while reconnecting and asks again once synced', async () => {
+    const s = await connect(setupSession({ yjsServerUrl: URL, currentContent: 'the file body' }))
+
+    providerInstances[0].triggerStatus('disconnected')
+    expect(unref(s.session.mayAutosave)).toBe(false)
+
+    await connect(s)
+    expect(
+      providerInstances[0].sendStateless.mock.calls.filter(([p]) => p === AUTOSAVE_REQUEST)
+    ).toHaveLength(2)
+    expect(unref(s.session.mayAutosave)).toBe(true)
+  })
+
+  it('hands the grant on when it turns read-only', async () => {
+    const s = await connect(setupSession({ yjsServerUrl: URL, currentContent: 'the file body' }))
+
+    s.isReadOnlyRef.value = true
+    await flushPromises()
+
+    expect(providerInstances[0].sendStateless).toHaveBeenCalledWith('_oc_grant_release:autosave')
+    expect(unref(s.session.mayAutosave)).toBe(false)
+  })
+
+  // Nobody else saves the edits of a client that left the room.
+  it('may autosave once it left the room for good', async () => {
+    silenceConsoleError()
+    const s = setupSession({ yjsServerUrl: URL, currentContent: 'the file body' })
+    await flushPromises()
+    grantElsewhere(providerInstances[0], 'autosave')
+    await connect(s)
+
+    providerInstances[0].triggerAuthFailed('access-denied')
+    await flushPromises()
+
+    expect(unref(s.session.mayAutosave)).toBe(true)
+  })
+
+  it('may autosave on a server from before the autosave grant', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    relay.seedGrantOnly = true
+    const s = await connect(setupSession({ yjsServerUrl: URL, currentContent: 'the file body' }))
+    expect(unref(s.session.mayAutosave)).toBe(false)
+
+    vi.advanceTimersByTime(5_000)
+
+    expect(unref(s.session.mayAutosave)).toBe(true)
+  })
+})
+
 describe('useYjsSession — external updates', () => {
   const URL = 'wss://example.test/yjs'
   const META_KEY = '_oc_meta'

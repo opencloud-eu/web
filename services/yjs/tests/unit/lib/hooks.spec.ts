@@ -571,16 +571,21 @@ describe('seeding arbitration', () => {
     expect(peer.sendStateless).toHaveBeenCalledWith(SEED_GRANTED)
   })
 
-  it.each(['', 'other', 'seed:x', 'recover', 'recover:', 'recover:' + 'x'.repeat(257)])(
-    'ignores a request for an unknown key or a malformed argument',
-    async (key) => {
-      const conn = connection('a')
+  it.each([
+    '',
+    'other',
+    'seed:x',
+    'recover',
+    'recover:',
+    'recover:' + 'x'.repeat(257),
+    'autosave:x'
+  ])('ignores a request for an unknown key or a malformed argument', async (key) => {
+    const conn = connection('a')
 
-      await getHooks().onStateless(statelessPayload(conn, 'doc', GrantMessage.Request + key))
+    await getHooks().onStateless(statelessPayload(conn, 'doc', GrantMessage.Request + key))
 
-      expect(conn.sendStateless).not.toHaveBeenCalled()
-    }
-  )
+    expect(conn.sendStateless).not.toHaveBeenCalled()
+  })
 })
 
 // Every clean writer hears about an external write and asks to rewrite the
@@ -757,5 +762,140 @@ describe('recovery arbitration', () => {
 
     expect(peer.sendStateless).toHaveBeenCalledOnce()
     expect(peer.sendStateless).toHaveBeenCalledWith(SEED_GRANTED)
+  })
+})
+
+// Every writer autosaves on its own interval, so a room with several writers
+// would get one version per writer and interval. One writer at a time may.
+describe('autosave arbitration', () => {
+  const AUTOSAVE = 'autosave'
+
+  function request(conn: FakeConnection) {
+    return statelessPayload(conn, 'doc', GrantMessage.Request + AUTOSAVE)
+  }
+
+  function release(conn: FakeConnection, remaining: FakeConnection[] = []) {
+    const payload = statelessPayload(conn, 'doc', GrantMessage.Release + AUTOSAVE)
+    payload.connection = { ...conn, document: { flush: vi.fn(), getConnections: () => remaining } }
+    return payload
+  }
+
+  it('grants the first writer and denies the next', async () => {
+    const hooks = getHooks()
+    const first = connection('a')
+    const second = connection('b')
+
+    await hooks.onStateless(request(first))
+    await hooks.onStateless(request(second))
+
+    expect(first.sendStateless).toHaveBeenCalledWith(GrantMessage.Granted + AUTOSAVE)
+    expect(second.sendStateless).toHaveBeenCalledWith(GrantMessage.Denied + AUTOSAVE)
+  })
+
+  it('denies a read-only connection', async () => {
+    const conn = connection('a', true)
+
+    await getHooks().onStateless(request(conn))
+
+    expect(conn.sendStateless).toHaveBeenCalledWith(GrantMessage.Denied + AUTOSAVE)
+  })
+
+  it('passes the grant on to the writer that asked first when the holder leaves', async () => {
+    const hooks = getHooks()
+    const holder = connection('a')
+    const first = connection('b')
+    const second = connection('c')
+
+    await hooks.onStateless(request(holder))
+    await hooks.onStateless(request(first))
+    await hooks.onStateless(request(second))
+    await hooks.onDisconnect(disconnectPayload({ socketId: 'a', remaining: [second, first] }))
+
+    expect(first.sendStateless).toHaveBeenLastCalledWith(GrantMessage.Granted + AUTOSAVE)
+    expect(second.sendStateless).toHaveBeenCalledOnce()
+    // The new holder is on record: a later request from the other writer is refused.
+    await hooks.onStateless(request(second))
+    expect(second.sendStateless).toHaveBeenLastCalledWith(GrantMessage.Denied + AUTOSAVE)
+  })
+
+  // A writer that never asked may not autosave at all, e.g. a client from
+  // before the autosave grant.
+  it('does not pass the grant on to a writer that never asked', async () => {
+    const hooks = getHooks()
+    const holder = connection('a')
+    const peer = connection('b')
+    const next = connection('c')
+
+    await hooks.onStateless(request(holder))
+    await hooks.onDisconnect(disconnectPayload({ socketId: 'a', remaining: [peer] }))
+    await hooks.onStateless(request(next))
+
+    expect(peer.sendStateless).not.toHaveBeenCalled()
+    expect(next.sendStateless).toHaveBeenCalledWith(GrantMessage.Granted + AUTOSAVE)
+  })
+
+  it('does not pass the grant on to a writer that left in the meantime', async () => {
+    const hooks = getHooks()
+    const holder = connection('a')
+    const gone = connection('b')
+    const peer = connection('c')
+
+    await hooks.onStateless(request(holder))
+    await hooks.onStateless(request(gone))
+    await hooks.onStateless(request(peer))
+    await hooks.onDisconnect(disconnectPayload({ socketId: 'b', remaining: [holder, peer] }))
+    await hooks.onDisconnect(disconnectPayload({ socketId: 'a', remaining: [peer] }))
+
+    expect(gone.sendStateless).toHaveBeenCalledOnce()
+    expect(peer.sendStateless).toHaveBeenLastCalledWith(GrantMessage.Granted + AUTOSAVE)
+  })
+
+  it('passes the grant on when the holder releases it', async () => {
+    const hooks = getHooks()
+    const holder = connection('a')
+    const peer = connection('b')
+
+    await hooks.onStateless(request(holder))
+    await hooks.onStateless(request(peer))
+    await hooks.onStateless(release(holder, [holder, peer]))
+
+    expect(peer.sendStateless).toHaveBeenLastCalledWith(GrantMessage.Granted + AUTOSAVE)
+  })
+
+  it('frees the grant when the holder releases it and nobody asked', async () => {
+    const hooks = getHooks()
+    const holder = connection('a')
+    const next = connection('b')
+
+    await hooks.onStateless(request(holder))
+    await hooks.onStateless(release(holder, [holder]))
+    await hooks.onStateless(request(next))
+
+    expect(next.sendStateless).toHaveBeenCalledWith(GrantMessage.Granted + AUTOSAVE)
+  })
+
+  it('ignores a release from anyone but the holder', async () => {
+    const hooks = getHooks()
+    const holder = connection('a')
+    const peer = connection('b')
+
+    await hooks.onStateless(request(holder))
+    await hooks.onStateless(request(peer))
+    await hooks.onStateless(release(peer, [holder, peer]))
+    await hooks.onDisconnect(disconnectPayload({ socketId: 'a', remaining: [peer] }))
+
+    expect(peer.sendStateless).toHaveBeenLastCalledWith(GrantMessage.Granted + AUTOSAVE)
+  })
+
+  it('grants seeding and autosave separately', async () => {
+    const hooks = getHooks()
+    const seeder = connection('a')
+    const saver = connection('b')
+
+    await hooks.onStateless(statelessPayload(seeder))
+    await hooks.onStateless(request(saver))
+
+    expect(seeder.sendStateless).toHaveBeenCalledWith(SEED_GRANTED)
+    expect(saver.sendStateless).toHaveBeenCalledWith(GrantMessage.Granted + AUTOSAVE)
   })
 })
