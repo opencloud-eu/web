@@ -268,6 +268,9 @@ describe('UnlockVault', () => {
         'This folder is not set up for end-to-end encryption yet, and you are not allowed to set it up.'
       )
       expect(wrapper.find('#vault-unlock-submit').exists()).toBe(false)
+      expect(wrapper.find('#vault-passphrase').exists()).toBe(false)
+      // the user gets told which folder this is about
+      expect(wrapper.find('[data-testid="vault-name"]').exists()).toBe(true)
       // the focused cancel button carries the hint for screen readers
       const hint = wrapper.find('[data-testid="vault-setup-not-allowed"]')
       expect(wrapper.find('#vault-unlock-cancel').attributes('aria-describedby')).toBe(
@@ -289,10 +292,12 @@ describe('UnlockVault', () => {
       focus.mockRestore()
     })
 
-    it('refuses to set up a vault space with the permission for the own personal space only', async () => {
+    it('lets a member set up a vault space without the permission to create one', async () => {
+      // somebody who may create vault spaces made this one, the server sees to that,
+      // so the password is up to the people who work in it
       const { wrapper } = await mountProbed({
         needsSetup: true,
-        abilities: [{ action: 'create', subject: 'Vault' }],
+        abilities: [],
         spaces: [
           {
             id: spaceId,
@@ -304,11 +309,26 @@ describe('UnlockVault', () => {
         ],
         query: { spaceId, vaultRoot: '/' }
       })
+      const vm = wrapper.vm as any
 
-      expect((wrapper.vm as any).cardTitle).toBe('Encrypted space not set up')
-      expect(wrapper.find('[data-testid="vault-setup-not-allowed"]').text()).toBe(
-        'This space is not set up for end-to-end encryption yet, and you are not allowed to set it up.'
-      )
+      expect(vm.cardTitle).toBe('Set up encrypted space')
+      expect(wrapper.find('vault-setup-stub').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="vault-setup-not-allowed"]').exists()).toBe(false)
+
+      vm.setupValid = true
+      await submit(wrapper)
+      expect(unlockVault).toHaveBeenCalledWith(expect.anything(), passphrase, { setUp: true })
+    })
+
+    it('refuses to set up a vault folder in a project space with the permission for the own personal space only', async () => {
+      const { wrapper } = await mountProbed({
+        needsSetup: true,
+        abilities: [{ action: 'create', subject: 'Vault' }],
+        spaces: [{ id: spaceId, driveType: 'project', driveAlias: 'project/team', name: 'Team' }]
+      })
+
+      expect(wrapper.find('vault-setup-stub').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="vault-setup-not-allowed"]').exists()).toBe(true)
     })
 
     it('lets the user set up a vault folder in their own personal space with the permission for it', async () => {
