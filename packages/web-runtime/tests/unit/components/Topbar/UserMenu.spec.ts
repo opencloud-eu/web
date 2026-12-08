@@ -1,4 +1,5 @@
 import UserMenu from '../../../../src/components/Topbar/UserMenu.vue'
+import { flushPromises } from '@vue/test-utils'
 import {
   defaultComponentMocks,
   defaultPlugins,
@@ -8,8 +9,8 @@ import {
 import { mock } from 'vitest-mock-extended'
 import { SpaceResource } from '@opencloud-eu/web-client'
 import { Quota } from '@opencloud-eu/web-client/graph/generated'
-import { AuthServiceInterface, WebThemeType } from '@opencloud-eu/web-pkg'
-import { OcButton } from '@opencloud-eu/design-system/components'
+import { AuthServiceInterface, useSpacesStore, WebThemeType } from '@opencloud-eu/web-pkg'
+import { OcButton, OcDrop } from '@opencloud-eu/design-system/components'
 
 const totalQuota = 1000
 const basicQuota = 300
@@ -198,6 +199,51 @@ describe('User Menu component', () => {
       )
     })
   })
+  describe('when the menu is opened', () => {
+    it('reloads the quota of the personal space', async () => {
+      const newQuota = { remaining: Number.MAX_SAFE_INTEGER, total: 0, used: 0 }
+      const { wrapper, mocks } = getWrapper({ used: basicQuota, total: totalQuota }, email)
+      mocks.$clientService.graphAuthenticated.drives.getDrive.mockResolvedValue(
+        mock<SpaceResource>({ spaceQuota: newQuota })
+      )
+
+      wrapper.findComponent(OcDrop).vm.$emit('showDrop')
+      await flushPromises()
+
+      expect(mocks.$clientService.graphAuthenticated.drives.getDrive).toHaveBeenCalledWith(
+        'personal-space-id'
+      )
+      const spacesStore = useSpacesStore()
+      expect(spacesStore.updateSpaceField).toHaveBeenCalledWith({
+        id: 'personal-space-id',
+        field: 'spaceQuota',
+        value: newQuota
+      })
+    })
+    it('ignores a response that arrives after the one of a later opening', async () => {
+      const olderQuota = { remaining: 700, total: totalQuota, used: basicQuota }
+      const newerQuota = { remaining: Number.MAX_SAFE_INTEGER, total: 0, used: 0 }
+      const { wrapper, mocks } = getWrapper({ used: basicQuota, total: totalQuota }, email)
+      let resolveOlder: (space: SpaceResource) => void
+      mocks.$clientService.graphAuthenticated.drives.getDrive
+        .mockReturnValueOnce(new Promise((resolve) => (resolveOlder = resolve)))
+        .mockResolvedValueOnce(mock<SpaceResource>({ spaceQuota: newerQuota }))
+
+      wrapper.findComponent(OcDrop).vm.$emit('showDrop')
+      wrapper.findComponent(OcDrop).vm.$emit('showDrop')
+      await flushPromises()
+      resolveOlder(mock<SpaceResource>({ spaceQuota: olderQuota }))
+      await flushPromises()
+
+      const spacesStore = useSpacesStore()
+      expect(spacesStore.updateSpaceField).toHaveBeenCalledTimes(1)
+      expect(spacesStore.updateSpaceField).toHaveBeenCalledWith({
+        id: 'personal-space-id',
+        field: 'spaceQuota',
+        value: newerQuota
+      })
+    })
+  })
 })
 
 const getMountedWrapper = (...args: Parameters<typeof getWrapper>) => getWrapper(...args).wrapper
@@ -245,6 +291,7 @@ const getWrapper = (
             spacesState: {
               spaces: [
                 mock<SpaceResource>({
+                  id: 'personal-space-id',
                   spaceQuota: quota,
                   isOwner: () => true,
                   driveType: 'personal'
