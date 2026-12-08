@@ -1,12 +1,14 @@
 # Changelog
 
-## [4.2.5](https://github.com/opencloud-eu/web/releases/tag/v4.2.5) - 2026-11-18
+## [4.2.5](https://github.com/opencloud-eu/web/releases/tag/v4.2.5) - 2026-12-08
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@v-scharf
+@kulmann, @v-scharf
 
+### 🔒 Security
 
+- [stable-4.2] fix: load EPUB resources that browsers render as documents as data URLs [[#4748](https://github.com/opencloud-eu/web/pull/4748)]
 
 ## [4.2.4](https://github.com/opencloud-eu/web/releases/tag/v4.2.4) - 2026-11-17
 
