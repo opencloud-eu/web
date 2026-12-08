@@ -1,4 +1,4 @@
-import { ShareResource } from '@opencloud-eu/web-client'
+import { IncomingShareResource, ShareResource } from '@opencloud-eu/web-client'
 import { SortDir } from '@opencloud-eu/design-system/helpers'
 import { SortField } from '../../composables/sort'
 import { $gettext } from '../../utils/dummyGettext'
@@ -20,12 +20,13 @@ function sortableDate(date: string) {
 }
 
 // sorts the sharees with users before groups and compares all of them, so that resources
-// shared with several sharees don't get mixed up with the ones shared with a single sharee
+// shared with several sharees don't get mixed up with the ones shared with a single sharee.
+// Sorts a copy, so that the avatars keep their order.
 function sortableSharedWith(sharedWith: ShareResource['sharedWith']) {
   if (!sharedWith.length) {
     return false
   }
-  return sharedWith
+  return [...sharedWith]
     .sort((a, b) => {
       if (a.shareType !== b.shareType) {
         return a.shareType < b.shareType ? -1 : 1
@@ -33,6 +34,14 @@ function sortableSharedWith(sharedWith: ShareResource['sharedWith']) {
       return a.displayName < b.displayName ? -1 : 1
     })
     .map((e) => e.displayName)
+    .join()
+}
+
+// compares all sharers in alphabetical order, since their order from the server isn't stable
+function sortableSharedBy(sharedBy: IncomingShareResource['sharedBy']) {
+  return sharedBy
+    .map(({ displayName }) => displayName || '')
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'accent', numeric: true }))
     .join()
 }
 
@@ -53,6 +62,11 @@ const sdateSort: SortField = { name: 'sdate', sortable: sortableDate, sortDir: S
 const sharedWithSort: SortField = {
   name: 'sharedWith',
   sortable: sortableSharedWith,
+  sortDir: SortDir.Asc
+}
+const sharedBySort: SortField = {
+  name: 'sharedBy',
+  sortable: sortableSharedBy,
   sortDir: SortDir.Asc
 }
 export const totalQuotaSort: SortField = {
@@ -101,6 +115,6 @@ export const filesSortFields: SortFieldsPreset = {
 
 /** Incoming and outgoing shares. */
 export const sharesSortFields: SortFieldsPreset = {
-  table: [nameSort, sharedWithSort, sdateSort],
+  table: [nameSort, sharedBySort, sharedWithSort, sdateSort],
   tiles: nameTiles
 }
