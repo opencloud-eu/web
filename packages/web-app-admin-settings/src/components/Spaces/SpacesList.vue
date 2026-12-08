@@ -69,7 +69,11 @@
     <template #usedQuota="{ item }"> {{ getUsedQuota(item) }}</template>
     <template #remainingQuota="{ item }"> {{ getRemainingQuota(item) }}</template>
     <template #indicators="{ item }">
-      <resource-status-indicators :space="item" :resource="item" />
+      <oc-status-indicators
+        v-if="statusIndicators[item.id]?.length"
+        :indicators="statusIndicators[item.id]"
+        :resource="item"
+      />
     </template>
     <template #mdate="{ item }">
       <span v-oc-tooltip="formatDate(item.mdate)" v-text="formatDateRelative(item.mdate)" />
@@ -103,7 +107,9 @@
       <pagination :pages="totalPages" :current-page="currentPage" />
       <div class="text-center w-full my-2">
         <p class="text-role-on-surface-variant">{{ footerTextTotal }}</p>
-        <p v-if="filterTerm" class="text-role-on-surface-variant">{{ footerTextFilter }}</p>
+        <p v-if="filterTerm || encryptedOnly" class="text-role-on-surface-variant">
+          {{ footerTextFilter }}
+        </p>
       </div>
     </template>
   </oc-table>
@@ -123,12 +129,21 @@ import {
   useSideBar,
   NoContentMessage,
   createVirtualCursorElement,
+  getSpaceVaultClaim,
   ProcessorType,
-  ResourceStatusIndicators,
+  ResourceIndicator,
   SpaceImage,
-  useLoadPreview
+  useExtensionRegistry,
+  useLoadPreview,
+  useResourceIndicators,
+  VAULT_LOCKED_INDICATOR_TYPE,
+  VAULT_UNLOCKED_INDICATOR_TYPE
 } from '@opencloud-eu/web-pkg'
-import { OcDrop, OcFilterHighlight } from '@opencloud-eu/design-system/components'
+import {
+  OcDrop,
+  OcFilterHighlight,
+  OcStatusIndicators
+} from '@opencloud-eu/design-system/components'
 import { ComponentPublicInstance, computed, onBeforeUnmount, ref, unref, watch } from 'vue'
 import { getSpaceManagers, SpaceResource } from '@opencloud-eu/web-client'
 import Fuse from 'fuse.js'
@@ -168,7 +183,11 @@ const { isSticky } = useIsTopBarSticky()
 const sharesStore = useSharesStore()
 const { openSideBar } = useSideBar()
 
-const { filterTerm = '' } = defineProps<{ filterTerm?: string }>()
+const { filterTerm = '', encryptedOnly = false } = defineProps<{
+  filterTerm?: string
+  /** Only list the spaces whose content is end-to-end encrypted. */
+  encryptedOnly?: boolean
+}>()
 
 const { y: fileListHeaderY } = useFileListHeaderPosition('#admin-settings-app-bar')
 const contextMenuDrops = ref<Record<string, ComponentPublicInstance<typeof OcDrop>>>({})
@@ -189,7 +208,13 @@ function filter(spaces: SpaceResource[], filterTerm: string) {
   return searchEngine.search(escapeFuseQuery(filterTerm)).map((r) => r.item)
 }
 
-const filteredSpaces = computed(() => filter(unref(spaces), filterTerm))
+const extensionRegistry = useExtensionRegistry()
+const isEncrypted = (space: SpaceResource) => !!getSpaceVaultClaim(extensionRegistry, space)
+
+const filteredSpaces = computed(() => {
+  const spacesMatchingTerm = filter(unref(spaces), filterTerm)
+  return encryptedOnly ? spacesMatchingTerm.filter(isEncrypted) : spacesMatchingTerm
+})
 
 function sortableMembers(permissions: unknown[]) {
   return permissions?.length || 1
@@ -258,6 +283,41 @@ const { setSelectionStart } = useKeyboardTableMouseActions(
   paginatedItems,
   selectedSpaces,
   lastSelectedSpaceId
+)
+
+const { getIndicators } = useResourceIndicators()
+
+function getEncryptedIndicator(space: SpaceResource): ResourceIndicator {
+  return {
+    id: `resource-space-encrypted-${space.getDomSelector()}`,
+    kind: 'tag',
+    accessibleDescription: $gettext('The files in this space are end-to-end encrypted'),
+    label: $gettext('End-to-end encrypted'),
+    category: 'space',
+    type: 'resource-space-encrypted'
+  }
+}
+
+// The padlock vaults get in the files app tells whether a vault is unlocked in this session,
+// which says nothing here. The tag says what matters to an admin instead.
+const vaultSessionIndicatorTypes = [VAULT_LOCKED_INDICATOR_TYPE, VAULT_UNLOCKED_INDICATOR_TYPE]
+const spaceStateIndicatorTypes = ['resource-space-enabled', 'resource-space-disabled']
+
+function getStatusIndicators(space: SpaceResource): ResourceIndicator[] {
+  const indicators = getIndicators({ space, resource: space }).filter(
+    ({ type }) => !vaultSessionIndicatorTypes.includes(type)
+  )
+  if (isEncrypted(space)) {
+    // next to the enabled or disabled tag, the other tag of a space
+    const stateIndex = indicators.findIndex(({ type }) => spaceStateIndicatorTypes.includes(type))
+    indicators.splice(stateIndex + 1 || indicators.length, 0, getEncryptedIndicator(space))
+  }
+  return indicators
+}
+
+// keyed by space id, so the indicators of a row are built once per render
+const statusIndicators = computed(() =>
+  Object.fromEntries(unref(paginatedItems).map((space) => [space.id, getStatusIndicators(space)]))
 )
 
 const { loadPreview } = useLoadPreview()

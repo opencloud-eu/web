@@ -3,7 +3,11 @@ import { mockDeep } from 'vitest-mock-extended'
 import {
   AppLoadingSpinner,
   ClientService,
+  getSpaceVaultClaim,
+  hasVaultExtension,
+  queryItemAsString,
   useAppDefaults,
+  VaultClaim,
   useMessages,
   useSpacesStore,
   ViewOptions,
@@ -21,11 +25,15 @@ import SpacesList from '../../../src/components/Spaces/SpacesList.vue'
 import AppTemplate from '../../../src/components/AppTemplate.vue'
 import { useSpaceSettingsStore } from '../../../src/composables'
 import { flushPromises } from '@vue/test-utils'
+import { reactive } from 'vue'
+import { RouteLocationNormalizedLoaded } from 'vue-router'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   queryItemAsString: vi.fn(),
-  useAppDefaults: vi.fn()
+  useAppDefaults: vi.fn(),
+  hasVaultExtension: vi.fn(),
+  getSpaceVaultClaim: vi.fn()
 }))
 vi.mocked(useAppDefaults).mockImplementation(() => useAppDefaultsMock({}))
 
@@ -200,6 +208,68 @@ describe('Spaces view', () => {
     await wrapper.find('#admin-settings-app-bar input').setValue('Some')
     expect(wrapper.findComponent(SpacesList).props('filterTerm')).toBe('Some')
   })
+  describe('filter for end-to-end encrypted spaces', () => {
+    afterEach(() => {
+      vi.mocked(hasVaultExtension).mockReset()
+      vi.mocked(getSpaceVaultClaim).mockReset()
+      vi.mocked(queryItemAsString).mockReset()
+    })
+
+    it('is offered when an app for end-to-end encryption is installed', async () => {
+      vi.mocked(hasVaultExtension).mockReturnValue(true)
+      const { wrapper } = getWrapper()
+      await flushPromises()
+      expect(wrapper.find('.admin-settings-spaces-filter-encrypted').exists()).toBeTruthy()
+      expect(wrapper.findComponent(SpacesList).props('encryptedOnly')).toBe(false)
+    })
+
+    it('is passed on to the spaces list from the route', async () => {
+      vi.mocked(hasVaultExtension).mockReturnValue(true)
+      vi.mocked(queryItemAsString).mockReturnValue('true')
+      const { wrapper } = getWrapper()
+      await flushPromises()
+      expect(wrapper.findComponent(SpacesList).props('encryptedOnly')).toBe(true)
+    })
+
+    it('drops the selected spaces it hides, so batch actions do not act on them', async () => {
+      vi.mocked(hasVaultExtension).mockReturnValue(true)
+      vi.mocked(getSpaceVaultClaim).mockImplementation((_registry, space) =>
+        space?.id === 'vault' ? ({ vaultRoot: '/' } as VaultClaim) : null
+      )
+      const vault = { id: 'vault', name: 'vault' } as SpaceResource
+      const plain = { id: 'plain', name: 'plain' } as SpaceResource
+      vi.mocked(queryItemAsString).mockImplementation((value) => value as string)
+      const currentRoute = reactive({ name: 'spaces', path: '/', query: {}, meta: {} })
+      getWrapper({
+        spaces: [vault, plain],
+        selectedSpaces: [vault, plain],
+        stubActions: false,
+        currentRoute: currentRoute as unknown as RouteLocationNormalizedLoaded
+      })
+      await flushPromises()
+      expect(useSpaceSettingsStore().selectedSpaces).toHaveLength(2)
+
+      currentRoute.query = { q_encrypted: 'true' }
+      await flushPromises()
+      expect(useSpaceSettingsStore().selectedSpaces.map(({ id }) => id)).toEqual(['vault'])
+
+      // a selected space that stops being encrypted gets hidden as well
+      vi.mocked(getSpaceVaultClaim).mockReturnValue(null)
+      useSpaceSettingsStore().setSelectedSpaces([{ ...vault }])
+      await flushPromises()
+      expect(useSpaceSettingsStore().selectedSpaces).toEqual([])
+    })
+
+    it('is not offered without an app for end-to-end encryption', async () => {
+      vi.mocked(hasVaultExtension).mockReturnValue(false)
+      vi.mocked(queryItemAsString).mockReturnValue('true')
+      const { wrapper } = getWrapper()
+      await flushPromises()
+      expect(wrapper.find('.admin-settings-spaces-filter-encrypted').exists()).toBeFalsy()
+      expect(wrapper.findComponent(SpacesList).props('encryptedOnly')).toBe(false)
+    })
+  })
+
   it('should render no content message if no spaces found', async () => {
     const { wrapper } = getWrapper({ spaces: [] })
     await flushPromises()
@@ -264,7 +334,8 @@ function getWrapper({
   stubActions = true,
   loadError,
   pendingSpaces = false,
-  errorHandler = undefined
+  errorHandler = undefined,
+  currentRoute = undefined
 }: {
   spaces?: SpaceResource[]
   selectedSpaces?: SpaceResource[]
@@ -272,6 +343,7 @@ function getWrapper({
   loadError?: Error
   pendingSpaces?: boolean
   errorHandler?: (err: unknown) => void
+  currentRoute?: RouteLocationNormalizedLoaded
 } = {}) {
   const $clientService = mockDeep<ClientService>()
   if (pendingSpaces) {
@@ -289,7 +361,7 @@ function getWrapper({
     count: 0
   })
   const mocks = {
-    ...defaultComponentMocks(),
+    ...defaultComponentMocks({ currentRoute }),
     $clientService
   }
 
