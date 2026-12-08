@@ -32,6 +32,7 @@ import {
   useRouter
 } from '@opencloud-eu/web-pkg'
 import { groupResourcesBySpace } from '../../../helpers/resource'
+import { useMoveResultMessage } from '../useMoveResultMessage'
 
 export const useFileActionsMove = () => {
   const router = useRouter()
@@ -44,17 +45,20 @@ export const useFileActionsMove = () => {
   const resourcesStore = useResourcesStore()
   const { currentFolder } = storeToRefs(resourcesStore)
   const { getParentFolderLink } = useFolderLink()
+  const { createUndoOperationId, showMoveResultMessage } = useMoveResultMessage()
 
   const moveSelectedFiles = async ({
     targetSpace,
     targetFolder,
     sourceSpace,
-    resources
+    resources,
+    operationId
   }: {
     targetSpace: SpaceResource
     targetFolder: Resource
     sourceSpace: SpaceResource
     resources: Resource[]
+    operationId: number
   }) => {
     const targetFolderRef = ref(targetFolder)
     const resourceTransfer = new ResourceTransfer(
@@ -77,7 +81,16 @@ export const useFileActionsMove = () => {
     const originalCurrentFolderId = unref(currentFolder)?.id
 
     startWorker(transferData, async ({ successful, failed }) => {
-      resourceTransfer.showResultMessage(failed, successful, effectiveTransferType)
+      showMoveResultMessage({
+        resourceTransfer,
+        transferData,
+        operationId,
+        sourceSpace,
+        targetFolder,
+        originalResources: resources,
+        successful,
+        failed
+      })
 
       if (!successful.length) {
         return
@@ -176,9 +189,10 @@ export const useFileActionsMove = () => {
     }
 
     const resourceSpaceMapping = groupResourcesBySpace(movableResources, getMatchingSpace)
+    const operationId = createUndoOperationId()
 
     const promises = resourceSpaceMapping.map(({ space: sourceSpace, resources }) =>
-      moveSelectedFiles({ targetSpace, targetFolder, sourceSpace, resources })
+      moveSelectedFiles({ targetSpace, targetFolder, sourceSpace, resources, operationId })
     )
     await Promise.all(promises)
   }

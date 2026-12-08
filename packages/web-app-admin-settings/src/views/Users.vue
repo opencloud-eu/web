@@ -177,6 +177,7 @@ const groups = ref<Group[]>([])
 const roles = ref<AppRole[]>([])
 const applicationId = ref<string>()
 const additionalUserDataLoadedForUserIds = ref<string[]>([])
+const additionalUserDataFailedForUserIds = ref<string[]>([])
 const sideBarLoading = ref(false)
 const isFilteringMandatory = configStore.options.userListRequiresFilter
 
@@ -288,7 +289,19 @@ const loadAdditionalUserDataTask = useTask(function* (signal, user: User) {
     return
   }
 
-  const data = yield* call(clientService.graphAuthenticated.users.getUser(user.id, {}, { signal }))
+  additionalUserDataFailedForUserIds.value = unref(additionalUserDataFailedForUserIds).filter(
+    (id) => id !== user.id
+  )
+  let data: User
+  try {
+    data = yield* call(clientService.graphAuthenticated.users.getUser(user.id, {}, { signal }))
+  } catch (e) {
+    // cancelling is no failure, e.g. when leaving the page
+    if (!signal.aborted) {
+      additionalUserDataFailedForUserIds.value.push(user.id)
+    }
+    throw e
+  }
   additionalUserDataLoadedForUserIds.value.push(user.id)
   Object.assign(user, data)
 })
@@ -304,6 +317,7 @@ function reloadUsers() {
     userSettingsStore.setSelectedUsers([])
   }
   additionalUserDataLoadedForUserIds.value = []
+  additionalUserDataFailedForUserIds.value = []
 }
 
 function reloadFilteredUsers() {
@@ -401,7 +415,10 @@ const sideBarAvailablePanels = [
       user: items.length === 1 ? items[0] : null,
       users: items,
       usersCount: unref(users).length,
-      roles: unref(roles)
+      roles: unref(roles),
+      // not while they are still loading, the panel shows a spinner then
+      userDetailsLoadFailed:
+        items.length === 1 && unref(additionalUserDataFailedForUserIds).includes(items[0].id)
     }),
     isRoot: () => true,
     isVisible: () => true

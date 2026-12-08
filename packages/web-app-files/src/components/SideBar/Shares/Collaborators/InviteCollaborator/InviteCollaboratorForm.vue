@@ -469,7 +469,7 @@ const share = async () => {
 
   errors.forEach((e) => {
     showErrorMessage({
-      title: $gettext('Failed to add share for "%{displayName}"', {
+      title: $gettext('Failed to add share for »%{displayName}«', {
         displayName: e.displayName
       }),
       errors: [e.error]

@@ -1,6 +1,6 @@
 import { mock } from 'vitest-mock-extended'
 import { unref } from 'vue'
-import { Resource, SpaceResource } from '@opencloud-eu/web-client'
+import { HttpError, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
   defaultComponentMocks,
   getComposableWrapper,
@@ -9,6 +9,7 @@ import {
 } from '@opencloud-eu/web-test-helpers'
 import { useFileActionsMove } from '../../../../../src/composables/actions/files'
 import {
+  Message,
   ResourceTransfer,
   TransferType,
   useGetMatchingSpace,
@@ -137,6 +138,129 @@ describe('useFileActionsMove', () => {
       })
     })
 
+    describe('undo', () => {
+      const fileA = getResource({ id: 'a', fileId: 'a', path: '/source/a.txt', name: 'a.txt' })
+      const fileB = getResource({ id: 'b', fileId: 'b', path: '/source/b.txt', name: 'b.txt' })
+      const movedA = { ...fileA, path: '/target/a.txt' }
+      const movedB = { ...fileB, path: '/target/b.txt' }
+
+      function pressCtrlZ() {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
+      }
+
+      it('offers an undo that moves the resources back', async () => {
+        const { mocks, space, workerCallback, showResultMessage } = await moveResources({
+          resources: [fileA],
+          transferType: TransferType.MOVE
+        })
+
+        await workerCallback({ successful: [movedA], failed: [] })
+        mocks.$clientService.webdav.getFileInfo.mockResolvedValue(movedA)
+        pressCtrlZ()
+
+        expect(showResultMessage).toHaveBeenCalledTimes(1)
+        expect(showResultMessage).toHaveBeenCalledWith(
+          [],
+          [movedA],
+          TransferType.MOVE,
+          expect.objectContaining({
+            timeout: 7,
+            actions: [expect.objectContaining({ name: 'undoMove' })],
+            actionOptions: expect.objectContaining({
+              movedResources: [{ original: fileA, moved: movedA }]
+            })
+          })
+        )
+        await vi.waitFor(() =>
+          expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
+            space,
+            { path: '/target/a.txt' },
+            space,
+            { path: '/source/a.txt' }
+          )
+        )
+      })
+
+      it('offers the undo only for the successfully moved resources', async () => {
+        const { workerCallback, showResultMessage } = await moveResources({
+          resources: [fileA, fileB],
+          transferType: TransferType.MOVE
+        })
+        const failed = [{ resourceName: 'b.txt', error: new HttpError('', undefined) }]
+
+        await workerCallback({ successful: [movedA], failed })
+
+        expect(showResultMessage).toHaveBeenCalledWith(
+          [],
+          [movedA],
+          TransferType.MOVE,
+          expect.objectContaining({
+            actionOptions: expect.objectContaining({
+              movedResources: [{ original: fileA, moved: movedA }]
+            })
+          })
+        )
+        expect(showResultMessage).toHaveBeenCalledWith(failed, [], TransferType.MOVE)
+      })
+
+      it.each([
+        { name: 'a copy into another space', transferType: TransferType.COPY, overwrite: false },
+        { name: 'a replaced resource', transferType: TransferType.MOVE, overwrite: true }
+      ])('offers no undo for $name', async ({ transferType, overwrite }) => {
+        const { mocks, workerCallback, showResultMessage } = await moveResources({
+          resources: [fileA],
+          transferType,
+          overwrite
+        })
+
+        await workerCallback({ successful: [movedA], failed: [] })
+        pressCtrlZ()
+
+        expect(showResultMessage).toHaveBeenCalledTimes(1)
+        expect(showResultMessage).toHaveBeenCalledWith([], [movedA], transferType)
+        expect(mocks.$clientService.webdav.moveFiles).not.toHaveBeenCalled()
+      })
+
+      it('moves back to the original location after the view update changed the resource in the store', async () => {
+        const resource = getResource({ id: 'a', fileId: 'a', path: '/source/a.txt', name: 'a.txt' })
+        const { mocks, space, workerCallback } = await moveResources({
+          resources: [resource],
+          transferType: TransferType.MOVE,
+          searchLocation: true,
+          storeResources: [resource]
+        })
+        const fetchedResource = { ...resource, path: '/target/a.txt', parentFolderId: 'target' }
+        mocks.$clientService.webdav.getFileInfo.mockResolvedValue(fetchedResource)
+        vi.mocked(useResourcesStore().upsertResource).mockImplementation((r) => {
+          Object.assign(resource, r)
+        })
+        await workerCallback({ successful: [{ ...resource, path: '/target/a.txt' }], failed: [] })
+        expect(resource.path).toBe('/target/a.txt')
+
+        pressCtrlZ()
+
+        await vi.waitFor(() =>
+          expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
+            space,
+            { path: '/target/a.txt' },
+            space,
+            { path: '/source/a.txt' }
+          )
+        )
+      })
+
+      it('does not move back an earlier move via Ctrl+Z if the latest one offers no undo', async () => {
+        const move = await moveResources({ resources: [fileA], transferType: TransferType.MOVE })
+        const copy = await moveResources({ resources: [fileB], transferType: TransferType.COPY })
+        await move.workerCallback({ successful: [movedA], failed: [] })
+        await copy.workerCallback({ successful: [movedB], failed: [] })
+
+        pressCtrlZ()
+
+        expect(move.mocks.$clientService.webdav.moveFiles).not.toHaveBeenCalled()
+      })
+    })
+
     describe('isVisible', () => {
       it('returns true for movable resources', () => {
         getWrapper({
@@ -242,21 +366,28 @@ async function moveResources({
   currentFolder = mock<Resource>({ id: 'cf-1', path: '/source' }),
   resources = [currentFolder],
   targetFolder = getResource({ id: 'target', path: '/target' }),
-  transferType
+  transferType,
+  overwrite = false,
+  searchLocation = false,
+  storeResources = []
 }: {
   currentFolder?: Resource
   resources?: Resource[]
   targetFolder?: Resource
   transferType: TransferType
+  overwrite?: boolean
+  searchLocation?: boolean
+  storeResources?: Resource[]
 }) {
   let workerCallback: WorkerCallback
+  const showResultMessage = vi.fn().mockReturnValue(mock<Message>())
   const startWorker = vi.fn<StartWorker>((_, callback) => {
     workerCallback = callback as WorkerCallback
   })
   vi.mocked(ResourceTransfer).mockImplementation(
     class {
-      getTransferData = vi.fn().mockResolvedValue([{ transferType }])
-      showResultMessage = vi.fn()
+      getTransferData = vi.fn().mockResolvedValue([{ transferType, overwrite }])
+      showResultMessage = showResultMessage
     } as unknown as typeof ResourceTransfer
   )
 
@@ -264,6 +395,8 @@ async function moveResources({
   const { mocks, space } = getWrapper({
     currentFolder,
     startWorker,
+    searchLocation,
+    storeResources,
     setup: ({ actions }) => {
       const { dispatchModal } = useModals()
       unref(actions)[0].handler({ space: mock<SpaceResource>(), resources })
@@ -275,18 +408,20 @@ async function moveResources({
   await callbackFn([targetFolder])
   expect(startWorker).toHaveBeenCalled()
 
-  return { mocks, space, workerCallback }
+  return { mocks, space, workerCallback, showResultMessage }
 }
 
 function getWrapper({
   currentFolder = mock<Resource>({ id: 'cf-1', path: '/source' }),
   searchLocation = false,
   startWorker = vi.fn(),
+  storeResources = [],
   setup
 }: {
   currentFolder?: Resource
   searchLocation?: boolean
   startWorker?: StartWorker
+  storeResources?: Resource[]
   setup: (instance: ReturnType<typeof useFileActionsMove>) => Promise<void> | void
 }) {
   const routeName = searchLocation ? 'files-common-search' : 'files-spaces-generic'
@@ -318,7 +453,7 @@ function getWrapper({
         pluginOptions: {
           piniaOptions: {
             spacesState: { spaces: [mock<SpaceResource>({ id: 'space-1' })] },
-            resourcesStore: { currentFolder }
+            resourcesStore: { currentFolder, resources: storeResources }
           }
         }
       }

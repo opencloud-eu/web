@@ -63,7 +63,7 @@ describe('CreateUserModal', () => {
       await setInput(wrapper, selectors.userName, 'jan')
       expect(getUser).toHaveBeenCalledWith('jan')
       expect(getInput(wrapper, selectors.userName).props('errorMessage')).toBe(
-        'User "jan" already exists'
+        'User »jan« already exists'
       )
     })
     it('disables the confirm button while the name check is running', async () => {

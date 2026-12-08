@@ -158,7 +158,7 @@ describe('EditPanel', () => {
       await setInput(wrapper, selectors.userNameInput, 'jan')
       expect(getUser).toHaveBeenCalledWith('jan')
       expect(getInput(wrapper, selectors.userNameInput).props('errorMessage')).toBe(
-        'User "jan" already exists'
+        'User »jan« already exists'
       )
     })
     it('accepts a valid user name', async () => {

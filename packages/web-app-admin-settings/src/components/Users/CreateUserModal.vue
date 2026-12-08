@@ -125,7 +125,7 @@ async function validateUserName() {
     return false
   }
   if (exists) {
-    return setFieldError('userName', $gettext('User "%{userName}" already exists', { userName }))
+    return setFieldError('userName', $gettext('User »%{userName}« already exists', { userName }))
   }
 
   return setFieldValid('userName')

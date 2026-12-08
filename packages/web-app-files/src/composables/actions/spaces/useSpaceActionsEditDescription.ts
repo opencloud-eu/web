@@ -44,7 +44,7 @@ export const useSpaceActionsEditDescription = () => {
     }
 
     dispatchModal({
-      title: $gettext('Change subtitle for space') + ' ' + resources[0].name,
+      title: $gettext('Change subtitle for space »%{name}«', { name: resources[0].name }),
       confirmText: $gettext('Confirm'),
       hasInput: true,
       inputLabel: $gettext('Space subtitle'),

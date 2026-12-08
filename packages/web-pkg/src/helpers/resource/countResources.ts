@@ -1,4 +1,5 @@
 import { isProjectSpaceResource, type Resource } from '@opencloud-eu/web-client'
+import { isHiddenResource } from './isHiddenResource'
 
 export type ResourcesCount = {
   files: number
@@ -19,12 +20,12 @@ export function countResources(resources: Resource[]): ResourcesCount {
   for (const resource of resources) {
     if (resource.type === 'file') {
       count.files++
-      if (resource.name.startsWith('.')) {
+      if (isHiddenResource(resource)) {
         count.hiddenFiles++
       }
     } else if (resource.type === 'folder') {
       count.folders++
-      if (resource.name.startsWith('.')) {
+      if (isHiddenResource(resource)) {
         count.hiddenFolders++
       }
     }

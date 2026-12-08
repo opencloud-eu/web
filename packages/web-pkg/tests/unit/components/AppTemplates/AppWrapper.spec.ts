@@ -1603,7 +1603,7 @@ describe('AppWrapper — deleting the open file', () => {
 
     expect(s.deleteFile).not.toHaveBeenCalled()
     expect(useMessages().showErrorMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Failed to delete "a.md"' })
+      expect.objectContaining({ title: 'Failed to delete »a.md«' })
     )
     // the changes are still there, and still unsaved
     void leaveRoute()
@@ -1623,7 +1623,7 @@ describe('AppWrapper — deleting the open file', () => {
     expect(s.putFileContents).not.toHaveBeenCalled()
     expect(s.deleteFile).not.toHaveBeenCalled()
     expect(useMessages().showErrorMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'Failed to delete "a.md"' })
+      expect.objectContaining({ title: 'Failed to delete »a.md«' })
     )
   })
 
@@ -2206,7 +2206,7 @@ describe('AppWrapper — flush content callback', () => {
 
       expect(s.putFileContents).not.toHaveBeenCalled()
       expect(useMessages().showErrorMessage).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Failed to save "a.md"' })
+        expect.objectContaining({ title: 'Failed to save »a.md«' })
       )
       expect(consoleErrorSpy).toHaveBeenCalled()
     })
@@ -2264,7 +2264,7 @@ describe('AppWrapper — flush content callback', () => {
       expect(s.putFileContents).not.toHaveBeenCalled()
       expect(s.deleteFile).not.toHaveBeenCalled()
       expect(useMessages().showErrorMessage).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Failed to delete "a.md"' })
+        expect.objectContaining({ title: 'Failed to delete »a.md«' })
       )
     })
 

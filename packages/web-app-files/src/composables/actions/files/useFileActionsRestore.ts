@@ -220,7 +220,7 @@ export const useFileActionsRestore = ({
       if (failed.length) {
         let translated: string
         if (failed.length === 1) {
-          translated = $gettext('Failed to restore "%{resource}"', {
+          translated = $gettext('Failed to restore »%{resource}«', {
             resource: failed[0].resource.name
           })
         } else {

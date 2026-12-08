@@ -172,7 +172,7 @@ const shareDate = computed(() => {
 const isExternalShare = computed(() => share.shareType === ShareTypes.remote.value)
 
 const sharedViaTooltip = computed(() =>
-  $gettext('Shared via the parent folder "%{sharedParentDir}"', {
+  $gettext('Shared via the parent folder »%{sharedParentDir}«', {
     sharedParentDir: unref(sharedParentDir)
   })
 )
@@ -211,10 +211,7 @@ const screenreaderShareDisplayName = computed(() => {
 })
 const hasExpirationDate = computed(() => !!share.expirationDateTime)
 const expirationDate = computed(() => {
-  return formatDateFromDateTime(
-    DateTime.fromISO(share.expirationDateTime).endOf('day'),
-    language.current
-  )
+  return formatDateFromDateTime(DateTime.fromISO(share.expirationDateTime), language.current)
 })
 const shareOwnerDisplayName = computed(() => share.sharedBy.displayName)
 const accessDetails = computed<ContextualHelperDataListItem[]>(() => {

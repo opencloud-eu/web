@@ -8,13 +8,14 @@ import {
   useClientService,
   isLocationCommonActive,
   isItemInCurrentFolder,
-  isMacOs,
   useRouter,
   useExtensionRegistry,
   resolveVaultEngine,
   decryptVaultPath
 } from '@opencloud-eu/web-pkg'
 import { useFileActionsRestore } from './useFileActionsRestore'
+import { getUndoShortcutLabel } from '../useUndoMessage'
+import { useLocationGuard } from '../useLocationGuard'
 import { storeToRefs } from 'pinia'
 import {
   isPersonalSpaceResource,
@@ -34,10 +35,12 @@ export const useFileActionsUndoDelete = () => {
   const { currentFolder } = storeToRefs(resourcesStore)
   const router = useRouter()
   const extensionRegistry = useExtensionRegistry()
+  const { captureLocation } = useLocationGuard()
 
   const { actions: restoreActions } = useFileActionsRestore({
     showSuccessMessage: false,
     onRestoreComplete: async ({ space, resources }) => {
+      const isSameLocation = captureLocation()
       const isFavoritesLocation = isLocationCommonActive(router, 'files-common-favorites')
 
       if (isFavoritesLocation) {
@@ -45,6 +48,9 @@ export const useFileActionsUndoDelete = () => {
           'is:favorite',
           { limit: 'all' }
         )
+        if (!isSameLocation()) {
+          return
+        }
 
         resourcesStore.upsertResources(
           children.filter(({ id }) => resources.some((s) => s.id === transformToTrashId(id)))
@@ -60,6 +66,9 @@ export const useFileActionsUndoDelete = () => {
             return Object.assign(resource, { highlights })
           })
         )
+        if (!isSameLocation()) {
+          return
+        }
         // upsert by id, search results can contain the same path from different spaces
         results
           .filter((r) => r.status === 'fulfilled')
@@ -70,6 +79,9 @@ export const useFileActionsUndoDelete = () => {
       if (isItemInCurrentFolder({ resourcesStore, parentFolderId: resources[0].parentFolderId })) {
         // update local folder
         const { children } = await webdav.listFiles(space, { path: unref(currentFolder).path })
+        if (!isSameLocation()) {
+          return
+        }
         resourcesStore.upsertResources(
           children.filter(({ id }) => resources.some((s) => s.id === transformToTrashId(id)))
         )
@@ -109,19 +121,12 @@ export const useFileActionsUndoDelete = () => {
     }
   }
 
-  const shortcutString = computed(() => {
-    if (isMacOs()) {
-      return $gettext('⌘ + Z')
-    }
-    return $gettext('Ctrl + Z')
-  })
-
   const actions = computed<Action<UndoActionOptions>[]>(() => {
     return [
       {
         name: 'undoDelete',
         icon: 'arrow-go-back',
-        shortcut: unref(shortcutString),
+        shortcut: getUndoShortcutLabel($gettext),
         isVisible: ({ space }) => {
           if (!capabilityStore.davTrashbin) {
             return false

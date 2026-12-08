@@ -24,7 +24,8 @@
         appearance="filled"
         size="large"
         class="oc-login-authorize-button w-full p-2"
-        :disabled="!password"
+        :disabled="!password || resolvePublicLinkTask.isRunning"
+        :show-spinner="resolvePublicLinkTask.isRunning"
         submit="submit"
       >
         <span v-text="$gettext('Continue')" />

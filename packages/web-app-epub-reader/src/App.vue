@@ -147,7 +147,8 @@ useReaderSwipe({ rendition, onSwipeLeft: next, onSwipeRight: prev })
 useBookContainerResize({ rendition, location, container: bookContainer })
 
 onMounted(() => {
-  open(currentContent, {
+  // the app wrapper fetches the file with `responseType: 'blob'`
+  open(currentContent as unknown as Blob, {
     container: unref(bookContainer),
     initialCfi: loadReadingPosition(resource.id)
   })

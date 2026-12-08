@@ -103,7 +103,7 @@ export const useFileActionsRename = () => {
       upsertResource(fileResource)
     } catch (error) {
       console.error(error)
-      let title = $gettext('Failed to rename "%{file}" to »%{newName}«', {
+      let title = $gettext('Failed to rename »%{file}« to »%{newName}«', {
         file: resource.name,
         newName
       })

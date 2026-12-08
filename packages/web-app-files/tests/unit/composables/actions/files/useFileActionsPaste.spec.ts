@@ -8,14 +8,13 @@ import {
 } from '@opencloud-eu/web-test-helpers'
 import {
   ClipboardActions,
+  Message,
   ResourceTransfer,
   TransferType,
   useGetMatchingSpace,
   usePasteWorker
 } from '@opencloud-eu/web-pkg'
 import { useFileActionsPaste } from '../../../../../src/composables/actions/files'
-
-const showResultMessage = vi.fn()
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<any>()),
@@ -26,12 +25,42 @@ vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
 
 describe('paste', () => {
   it('reports a move for cut & paste although the clipboard is cleared before the worker finishes', async () => {
-    await pasteWithTransferType(TransferType.MOVE)
+    const { workerCallback, showResultMessage } = await paste({ transferType: TransferType.MOVE })
+    await workerCallback({ successful: [], failed: [] })
     expect(showResultMessage).toHaveBeenCalledWith([], [], TransferType.MOVE)
   })
   it('reports a copy when a cut resource is copied into another space', async () => {
-    await pasteWithTransferType(TransferType.COPY)
+    const { workerCallback, showResultMessage } = await paste({ transferType: TransferType.COPY })
+    await workerCallback({ successful: [], failed: [] })
     expect(showResultMessage).toHaveBeenCalledWith([], [], TransferType.COPY)
+  })
+
+  it('wires the undo for cut & paste', async () => {
+    const moved = { ...getClipboardResource(), path: '/b/file.txt' }
+    const { mocks, space, workerCallback } = await paste({ transferType: TransferType.MOVE })
+    await workerCallback({ successful: [moved], failed: [] })
+
+    mocks.$clientService.webdav.getFileInfo.mockResolvedValue(moved)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
+
+    await vi.waitFor(() =>
+      expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
+        space,
+        { path: '/b/file.txt' },
+        space,
+        { path: '/a/file.txt' }
+      )
+    )
+  })
+  it('offers no undo for copy & paste', async () => {
+    const { workerCallback, showResultMessage } = await paste({
+      clipboardAction: ClipboardActions.Copy,
+      transferType: TransferType.COPY
+    })
+    const copied = { ...getClipboardResource(), path: '/b/file.txt' }
+    await workerCallback({ successful: [copied], failed: [] })
+
+    expect(showResultMessage).toHaveBeenCalledWith([], [copied], TransferType.COPY)
   })
 })
 
@@ -45,13 +74,13 @@ describe('isDisabled', () => {
     })
 
     it('is enabled when the current folder allows creating', () => {
-      const { actions } = getWrapper({ currentFolder: getCurrentFolder(true) })
+      const { actions } = getWrapper({ currentFolder: getCurrentFolder(true) }).instance
       expect(unref(actions)[0].isDisabled({ space })).toBe(false)
       expect(unref(actions)[0].disabledTooltip({ space })).toBe('')
     })
 
     it('is disabled when the current folder does not allow creating', () => {
-      const { actions } = getWrapper({ currentFolder: getCurrentFolder(false) })
+      const { actions } = getWrapper({ currentFolder: getCurrentFolder(false) }).instance
       expect(unref(actions)[0].isDisabled({ space })).toBe(true)
       expect(unref(actions)[0].disabledTooltip({ space })).toBe(
         'You have no permission to paste files here.'
@@ -64,9 +93,31 @@ function getCurrentFolder(canCreate: boolean) {
   return mock<Resource>({ id: 'cf-1', path: '/b', isInVault: false, canCreate: () => canCreate })
 }
 
-async function pasteWithTransferType(transferType: TransferType) {
+function getClipboardResource() {
+  return mock<Resource>({
+    id: 'r1',
+    fileId: 'r1',
+    name: 'file.txt',
+    storageId: 'space-1',
+    path: '/a/file.txt',
+    parentFolderId: 'a',
+    isInVault: false,
+    canBeDeleted: () => true,
+    isReceivedShare: () => false,
+    isMounted: () => false
+  })
+}
+
+async function paste({
+  clipboardAction = ClipboardActions.Cut,
+  transferType
+}: {
+  clipboardAction?: ClipboardActions
+  transferType: TransferType
+}) {
   const space = mock<SpaceResource>({ id: 'space-1' })
-  let workerCallback: (result: { successful: Resource[]; failed: unknown[] }) => void
+  const showResultMessage = vi.fn().mockReturnValue(mock<Message>())
+  let workerCallback: (result: { successful: Resource[]; failed: [] }) => Promise<void>
   vi.mocked(usePasteWorker).mockReturnValue({
     startWorker: vi.fn((_, callback) => {
       workerCallback = callback
@@ -83,15 +134,17 @@ async function pasteWithTransferType(transferType: TransferType) {
   )
 
   const resource = mock<Resource>({ id: 'r1', storageId: 'space-1', path: '/a/file.txt' })
-  const { actions } = getWrapper()
-  await unref(actions)[0].handler({ space, resources: [resource] })
+  const { mocks, instance } = getWrapper({ clipboardAction })
+  mocks.$clientService.webdav.getFileInfo.mockResolvedValue(mock<Resource>({ id: 'r1' }))
+  await unref(instance.actions)[0].handler({ space, resources: [resource] })
 
-  workerCallback({ successful: [], failed: [] })
+  return { mocks, space, workerCallback, showResultMessage }
 }
 
 function getWrapper({
-  currentFolder = mock<Resource>({ id: 'cf-1', path: '/b' })
-}: { currentFolder?: Resource } = {}) {
+  currentFolder = mock<Resource>({ id: 'cf-1', path: '/b' }),
+  clipboardAction = ClipboardActions.Cut
+}: { currentFolder?: Resource; clipboardAction?: ClipboardActions } = {}) {
   const mocks = defaultComponentMocks()
   let instance: ReturnType<typeof useFileActionsPaste>
   getComposableWrapper(
@@ -105,21 +158,13 @@ function getWrapper({
         piniaOptions: {
           stubActions: false,
           clipboardState: {
-            action: ClipboardActions.Cut,
-            resources: [
-              mock<Resource>({
-                id: 'r1',
-                storageId: 'space-1',
-                path: '/a/file.txt',
-                parentFolderId: 'a',
-                isInVault: false
-              })
-            ]
+            action: clipboardAction,
+            resources: [getClipboardResource()]
           },
           resourcesStore: { currentFolder }
         }
       }
     }
   )
-  return instance
+  return { mocks, instance }
 }

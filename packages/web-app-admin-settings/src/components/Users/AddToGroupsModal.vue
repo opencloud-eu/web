@@ -92,7 +92,7 @@ async function onConfirm() {
   if (succeeded.length) {
     const title =
       succeeded.length === 1 && unref(selectedOptions).length === 1 && users.length === 1
-        ? $gettext('Group assignment "%{group}" was added successfully', {
+        ? $gettext('Group assignment »%{group}« was added successfully', {
             group: unref(selectedOptions)[0].displayName
           })
         : $ngettext(
@@ -110,7 +110,7 @@ async function onConfirm() {
 
     const title =
       failed.length === 1 && unref(selectedOptions).length === 1 && users.length === 1
-        ? $gettext('Failed to add group assignment "%{group}"', {
+        ? $gettext('Failed to add group assignment »%{group}«', {
             group: unref(selectedOptions)[0].displayName
           })
         : $ngettext(

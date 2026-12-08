@@ -18,10 +18,7 @@ import {
   useResourcesStore,
   encryptResourcePathsForServer,
   useDeleteWorker,
-  useEventBus,
-  Key,
-  Modifier,
-  useKeyboardActions
+  useEventBus
 } from '@opencloud-eu/web-pkg'
 import { Resource, SpaceResource, dirname } from '@opencloud-eu/web-client'
 import { computed, ref, unref } from 'vue'
@@ -29,27 +26,11 @@ import { useGettext } from 'vue3-gettext'
 import { storeToRefs } from 'pinia'
 import { useFileActionsUndoDelete } from './files/useFileActionsUndoDelete'
 import { groupResourcesBySpace } from '../../helpers/resource'
-
-interface UndoKeyAction {
-  id: string
-  deletionId: number
-  remove: () => void
-}
-
-// Ctrl+Z only undoes the latest deletion. Kept at module level because every instance of this
-// composable has its own keyboard actions, but there must only be one undo shortcut for the app.
-let deletionCount = 0
-let latestNotifiedDeletionId = 0
-let undoKeyActions: UndoKeyAction[] = []
-
-function removeUndoKeyActions(predicate: (action: UndoKeyAction) => boolean) {
-  undoKeyActions.filter(predicate).forEach(({ remove }) => remove())
-  undoKeyActions = undoKeyActions.filter((action) => !predicate(action))
-}
+import { useUndoMessage } from './useUndoMessage'
 
 export const useFileActionsDeleteResources = () => {
   const configStore = useConfigStore()
-  const { showMessage, showErrorMessage, removeMessage } = useMessages()
+  const { showMessage, showErrorMessage } = useMessages()
   const router = useRouter()
   const language = useGettext()
   const { getMatchingSpace } = useGetMatchingSpace()
@@ -58,7 +39,7 @@ export const useFileActionsDeleteResources = () => {
   const { dispatchModal } = useModals()
   const spacesStore = useSpacesStore()
   const eventBus = useEventBus()
-  const { bindKeyAction, removeKeyAction } = useKeyboardActions()
+  const { createUndoOperationId, showUndoMessage } = useUndoMessage()
   const { startWorker } = useDeleteWorker({
     concurrentRequests: configStore.options.concurrentRequests.resourceBatchActions
   })
@@ -98,7 +79,7 @@ export const useFileActionsDeleteResources = () => {
   }) => {
     const title =
       deletedFiles.length === 1 && filesToDelete.length === 1
-        ? $gettext('"%{item}" was moved to trash bin', { item: deletedFiles[0].name })
+        ? $gettext('»%{item}« was moved to trash bin', { item: deletedFiles[0].name })
         : $ngettext(
             '%{itemCount} item was moved to trash bin',
             '%{itemCount} items were moved to trash bin',
@@ -106,53 +87,16 @@ export const useFileActionsDeleteResources = () => {
             { itemCount: deletedFiles.length.toString() }
           )
 
-    const messageTimeout = 7 // in seconds
     const undoAction = unref(undoActions)[0]
     const undoAvailable = undoAction.isVisible({ space, resources: deletedServerFiles })
 
-    // only the latest deletion can be undone via Ctrl+Z (one deletion in several spaces has one undo per space),
-    // an earlier deletion that finishes late only keeps the undo button of its message
-    const isLatestDeletion = deletionId >= latestNotifiedDeletionId
-    if (isLatestDeletion) {
-      latestNotifiedDeletionId = deletionId
-      removeUndoKeyActions((action) => action.deletionId !== deletionId)
-    }
-
-    let keyActionId: string | undefined
-    const message = showMessage({
-      title,
-      timeout: messageTimeout,
-      actions: [undoAction],
-      actionOptions: {
-        space,
-        resources: deletedServerFiles,
-        callback: () => {
-          removeMessage(message)
-          if (keyActionId) {
-            removeUndoKeyActions(({ id }) => id === keyActionId)
-          }
-        }
-      }
+    showUndoMessage({
+      operationId: deletionId,
+      undoAvailable,
+      undoAction,
+      actionOptions: { space, resources: deletedServerFiles },
+      showMessage: (undoMessageOptions) => showMessage({ title, ...undoMessageOptions })
     })
-
-    if (undoAvailable && isLatestDeletion) {
-      keyActionId = bindKeyAction({ primary: Key.Z, modifier: Modifier.Ctrl }, () => {
-        removeUndoKeyActions(({ id }) => id === keyActionId)
-        return undoAction.handler({
-          space,
-          resources: deletedServerFiles,
-          callback: () => {
-            removeMessage(message)
-          }
-        })
-      })
-      undoKeyActions.push({
-        id: keyActionId,
-        deletionId,
-        remove: () => removeKeyAction(keyActionId)
-      })
-      setTimeout(() => removeUndoKeyActions(({ id }) => id === keyActionId), messageTimeout * 1000)
-    }
   }
 
   const dialogTitle = computed(() => {
@@ -210,7 +154,7 @@ export const useFileActionsDeleteResources = () => {
         if (successful.length) {
           const title =
             successful.length === 1 && unref(resources).length === 1
-              ? $gettext('"%{item}" was deleted successfully', { item: successful[0].name })
+              ? $gettext('»%{item}« was deleted successfully', { item: successful[0].name })
               : $ngettext(
                   '%{itemCount} item was deleted successfully',
                   '%{itemCount} items were deleted successfully',
@@ -222,7 +166,7 @@ export const useFileActionsDeleteResources = () => {
         }
 
         failed.forEach(({ resource }) => {
-          const title = $gettext('Failed to delete "%{item}"', { item: resource.name })
+          const title = $gettext('Failed to delete »%{item}«', { item: resource.name })
           showErrorMessage({ title, errors: [new Error()] })
         })
 
@@ -239,7 +183,7 @@ export const useFileActionsDeleteResources = () => {
   }
 
   const filesList_delete = (resources: Resource[]) => {
-    const deletionId = ++deletionCount
+    const deletionId = createUndoOperationId()
     resourcesToDelete.value = [...resources]
     resourcesStore.addResourcesIntoDeleteQueue(unref(resourcesToDelete).map(({ id }) => id))
     unref(resourcesToDelete).forEach(({ id }) => resourcesStore.removeSelection(id))
@@ -290,9 +234,9 @@ export const useFileActionsDeleteResources = () => {
           resourcesStore.removeResourcesFromDeleteQueue([...deletedIds])
 
           failed.forEach(({ error, resource }) => {
-            let title = $gettext('Failed to delete "%{resource}"', { resource: resource.name })
+            let title = $gettext('Failed to delete »%{resource}«', { resource: resource.name })
             if (error.statusCode === 423) {
-              title = $gettext('Failed to delete "%{resource}" - the file is locked', {
+              title = $gettext('Failed to delete »%{resource}« - the file is locked', {
                 resource: resource.name
               })
             }

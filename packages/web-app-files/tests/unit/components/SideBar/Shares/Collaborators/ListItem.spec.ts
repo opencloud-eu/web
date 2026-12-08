@@ -19,6 +19,7 @@ import { mock } from 'vitest-mock-extended'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { RouteLocationNamedRaw } from 'vue-router'
 import { DateTime } from 'luxon'
+import { ContextualHelperDataListItem } from '@opencloud-eu/design-system/helpers'
 
 const selectors = {
   userAvatarImage: 'user-avatar-stub.files-collaborators-collaborator-indicator',
@@ -110,6 +111,19 @@ describe('Collaborator ListItem component', () => {
         share: getShareMock({ expirationDateTime: '2000-01-01' })
       })
       expect(wrapper.find(selectors.expirationDateIcon).exists()).toBeTruthy()
+    })
+    it('shows the exact share expiration time in the access details', () => {
+      const { wrapper } = createWrapper({
+        share: getShareMock({ expirationDateTime: '2030-01-01T10:30:00' })
+      })
+      const accessDetails: ContextualHelperDataListItem[] = wrapper
+        .findComponent<typeof EditDropdown>('edit-dropdown-stub')
+        .props('accessDetails')
+      const expiresIndex = accessDetails.findIndex(
+        ({ headline, text }) => headline && text === 'Access expires'
+      )
+      expect(expiresIndex).not.toBe(-1)
+      expect(accessDetails[expiresIndex + 1].text).toMatch(/^Jan 1, 2030, 10:30\sAM$/)
     })
   })
   describe('modifiable property', () => {

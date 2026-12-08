@@ -93,7 +93,7 @@ export class Link {
     await po.clickOnCancelButton(this.#page)
   }
 
-  copyLinkToClipboard(args: Omit<po.copyLinkArgs, 'page'>): Promise<string> {
+  copyLinkToClipboard(args: Omit<po.copyLinkArgs, 'page'> & { url: string }): Promise<void> {
     return po.copyLinkToClipboard({ ...args, page: this.#page })
   }
 
