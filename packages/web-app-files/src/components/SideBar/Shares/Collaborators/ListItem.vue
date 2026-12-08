@@ -172,7 +172,7 @@ const shareDate = computed(() => {
 const isExternalShare = computed(() => share.shareType === ShareTypes.remote.value)
 
 const sharedViaTooltip = computed(() =>
-  $gettext('Shared via the parent folder "%{sharedParentDir}"', {
+  $gettext('Shared via the parent folder »%{sharedParentDir}«', {
     sharedParentDir: unref(sharedParentDir)
   })
 )

@@ -27,7 +27,7 @@ export function useGroupActionsDelete() {
     if (succeeded.length) {
       const title =
         succeeded.length === 1 && groups.length === 1
-          ? $gettext('Group "%{group}" was deleted successfully', { group: groups[0].displayName })
+          ? $gettext('Group »%{group}« was deleted successfully', { group: groups[0].displayName })
           : $ngettext(
               '%{groupCount} group was deleted successfully',
               '%{groupCount} groups were deleted successfully',

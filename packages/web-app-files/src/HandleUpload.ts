@@ -312,7 +312,7 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
       this.messageStore.showErrorMessage({
         title: $gettext('Insufficient quota'),
         desc: $gettext(
-          'Insufficient quota on %{spaceName}. You need additional %{missingSpace} to upload these files',
+          'Insufficient quota on »%{spaceName}«. You need additional %{missingSpace} to upload these files',
           {
             spaceName,
             missingSpace: formatFileSize(

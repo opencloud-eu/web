@@ -7,7 +7,7 @@
   <div v-else-if="isFileNotFound" class="size-full flex flex-col items-center justify-center">
     <oc-icon name="file-damage" size-class="size-12" color="var(--oc-role-error)" />
     <p class="px-4 text-center wrap-anywhere">
-      {{ $gettext('Failed to load "%{filename}"', { filename: requestedFileName }) }}
+      {{ $gettext('Failed to load »%{filename}«', { filename: requestedFileName }) }}
     </p>
   </div>
   <div
@@ -51,13 +51,13 @@
             data-testid="media-unsupported-message"
           >
             {{
-              $gettext('"%{filename}" cannot be displayed in this browser', {
+              $gettext('»%{filename}« cannot be displayed in this browser', {
                 filename: activeMediaFile.name
               })
             }}
           </p>
           <p v-else class="px-4 wrap-anywhere">
-            {{ $gettext('Failed to load "%{filename}"', { filename: activeMediaFile.name }) }}
+            {{ $gettext('Failed to load »%{filename}«', { filename: activeMediaFile.name }) }}
           </p>
         </div>
         <media-motion-photo

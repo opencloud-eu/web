@@ -388,7 +388,7 @@ async function flushContent({ reportFailure = true } = {}) {
     console.error('Error running the app flush content callback', e)
     if (reportFailure) {
       showErrorMessage({
-        title: $gettext('Failed to save "%{resource}"', { resource: unref(resource).name }),
+        title: $gettext('Failed to save »%{resource}«', { resource: unref(resource).name }),
         desc: $gettext('The app could not provide your latest changes.')
       })
     }
@@ -554,7 +554,7 @@ function* loadResource(signal: AbortSignal) {
   // which is only safe for the types they registered.
   if (!isResourceSupportedByApp(fileInfo)) {
     throw new Error(
-      $gettext('"%{fileName}" can\'t be opened with this app.', { fileName: fileInfo.name })
+      $gettext("»%{fileName}« can't be opened with this app.", { fileName: fileInfo.name })
     )
   }
   resource.value = fileInfo
@@ -911,7 +911,7 @@ const saveFileTask = useTask(function* () {
         if (space) {
           errorPopup(
             new HttpError(
-              $gettext('Insufficient quota on "%{spaceName}" to save this file', {
+              $gettext('Insufficient quota on »%{spaceName}« to save this file', {
                 spaceName: space.name
               }),
               e.response
@@ -1093,7 +1093,7 @@ async function deleteFileActionInterceptor(
     const saved = !unref(isConflicted) && (await save()) !== false
     if (!saved) {
       showErrorMessage({
-        title: $gettext('Failed to delete "%{resource}"', { resource: unref(resource).name }),
+        title: $gettext('Failed to delete »%{resource}«', { resource: unref(resource).name }),
         desc: $gettext('Your unsaved changes could not be saved.')
       })
       return

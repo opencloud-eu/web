@@ -476,7 +476,7 @@ describe('Preview app', () => {
       await nextTick()
 
       expect(wrapper.findComponent(component).exists()).toBe(false)
-      expect(wrapper.text()).toContain(`Failed to load "${name}"`)
+      expect(wrapper.text()).toContain(`Failed to load »${name}«`)
     })
 
     it('shows the error state when the video reload returns the same url', async () => {
@@ -504,7 +504,7 @@ describe('Preview app', () => {
       expect(getUrlForResource).toHaveBeenCalledTimes(2)
       expect(revokeUrl).not.toHaveBeenCalled()
       expect(wrapper.findComponent(MediaVideo).exists()).toBe(false)
-      expect(wrapper.text()).toContain('Failed to load "clip.mp4"')
+      expect(wrapper.text()).toContain('Failed to load »clip.mp4«')
     })
   })
 
@@ -517,7 +517,7 @@ describe('Preview app', () => {
       })
       await flushPromises()
 
-      expect(wrapper.text()).toContain('Failed to load "plain.txt"')
+      expect(wrapper.text()).toContain('Failed to load »plain.txt«')
       expect(wrapper.find('.stage').exists()).toBe(false)
       expect(requestedNames(mocks)).toEqual([])
       expect(wrapper.emitted('update:resource')).toBeUndefined()
@@ -541,7 +541,7 @@ describe('Preview app', () => {
       })
       await flushPromises()
 
-      expect(wrapper.text()).toContain('Failed to load "plain.txt"')
+      expect(wrapper.text()).toContain('Failed to load »plain.txt«')
       expect(wrapper.emitted('update:resource')).toEqual([[textFile]])
     })
 
@@ -556,7 +556,7 @@ describe('Preview app', () => {
         isFolderLoading: false
       })
       await flushPromises()
-      expect(wrapper.text()).toContain('Failed to load "plain.txt"')
+      expect(wrapper.text()).toContain('Failed to load »plain.txt«')
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true }))
 

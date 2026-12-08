@@ -119,7 +119,7 @@ async function validateDisplayName() {
       return false
     }
     if (exists) {
-      formData.value.displayName.errorMessage = $gettext('Group "%{groupName}" already exists', {
+      formData.value.displayName.errorMessage = $gettext('Group »%{groupName}« already exists', {
         groupName: displayName
       })
       return false

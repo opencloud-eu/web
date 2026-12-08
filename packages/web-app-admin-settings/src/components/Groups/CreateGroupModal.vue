@@ -79,7 +79,7 @@ async function validateDisplayName() {
   }
   if (exists) {
     return setDisplayNameError(
-      $gettext('Group "%{groupName}" already exists', { groupName: displayName })
+      $gettext('Group »%{groupName}« already exists', { groupName: displayName })
     )
   }
 
