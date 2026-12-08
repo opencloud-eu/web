@@ -107,12 +107,15 @@ const createLinkModal = '.oc-modal-body'
 const removePublicLinkPasswordButton =
   '//div[contains(@id,"edit-public-link-dropdown")]//button/span[text()="Remove password"]'
 
-const getRecentLinkUrl = async (page: Page, name: string): Promise<string> => {
-  const linkElement = page.locator(util.format(copyLinkButton, name))
+// the copy buttons write to the clipboard asynchronously after the click
+async function expectClipboardToBe(page: Page, expected: string): Promise<void> {
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(expected)
+}
 
-  await linkElement.click()
-  const handle = await page.evaluateHandle(() => navigator.clipboard.readText())
-  return handle.jsonValue()
+const getRecentLinkUrl = async (page: Page, name: string, url: string): Promise<string> => {
+  await page.locator(util.format(copyLinkButton, name)).click()
+  await expectClipboardToBe(page, url)
+  return url
 }
 
 const getRecentLinkName = async (page: Page): Promise<string> => {
@@ -184,7 +187,7 @@ export const createLink = async (args: createLinkArgs): Promise<string> => {
   } else {
     const name =
       process.env.RUN_LOCALIZATION_TEST_FOR_LANG === 'de' ? 'Unbenannter Link' : 'Unnamed link'
-    return await getRecentLinkUrl(page, name)
+    return await getRecentLinkUrl(page, name, responseBody.link.webUrl)
   }
 }
 
@@ -295,8 +298,7 @@ export const showOrHidePassword = async (args: {
 export const copyEnteredPassword = async (page: Page): Promise<void> => {
   const enteredPassword = await page.locator(editPublicLinkPasswordInput).inputValue()
   await page.locator(copyPasswordButton).click()
-  const copiedPassword = await page.evaluate('navigator.clipboard.readText()')
-  expect(enteredPassword).toBe(copiedPassword)
+  await expectClipboardToBe(page, enteredPassword)
 }
 
 export const generatePassword = async (page: Page): Promise<void> => {
@@ -387,13 +389,13 @@ export const clickOnCancelButton = async (page: Page): Promise<void> => {
   await page.locator(cancelButton).click()
 }
 
-export const copyLinkToClipboard = async (args: copyLinkArgs): Promise<string> => {
-  const { page, resource } = args
+export const copyLinkToClipboard = async (args: copyLinkArgs & { url: string }): Promise<void> => {
+  const { page, resource, url } = args
   await sidebar.open({ page: page, resource: resource })
   await sidebar.openPanel({ page: page, name: 'sharing' })
 
   await page.getByLabel('Copy link to clipboard').click()
-  return await page.evaluate('navigator.clipboard.readText()')
+  await expectClipboardToBe(page, url)
 }
 
 export const deletePassword = async (args: createLinkArgs): Promise<void> => {
