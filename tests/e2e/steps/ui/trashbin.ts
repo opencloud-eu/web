@@ -106,7 +106,7 @@ Then(
       if (actionType === 'should') {
         const message = await resourceObject.deleteTrashBin({ resource: info.resource })
         const paths = info.resource.split('/')
-        expect(message).toBe(`"${paths[paths.length - 1]}" was deleted successfully`)
+        expect(message).toBe(`»${paths[paths.length - 1]}« was deleted successfully`)
       } else {
         await resourceObject.expectThatDeleteTrashBinButtonIsNotVisible({ resource: info.resource })
       }

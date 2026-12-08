@@ -14,6 +14,7 @@ import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-t
 import { computed, unref } from 'vue'
 import { Resource, SearchResource, SpaceResource } from '@opencloud-eu/web-client'
 import { RouteLocation } from 'vue-router'
+import type { ListFilesResult } from '@opencloud-eu/web-client/webdav'
 
 vi.mock('../../../../../src/composables/actions/files/useFileActionsRestore')
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
@@ -163,17 +164,39 @@ describe('undoDelete', () => {
   })
 })
 
+describe('restore complete in the current folder', () => {
+  it('does not add the restored resources if the user navigated away meanwhile', async () => {
+    const currentFolder = mock<Resource>({ id: 'folder', fileId: 'folder', path: '/folder' })
+    const { mocks } = getWrapper({ currentFolder, setup: vi.fn() })
+    let resolveListFiles: (result: ListFilesResult) => void
+    mocks.$clientService.webdav.listFiles.mockReturnValue(
+      new Promise((resolve) => (resolveListFiles = resolve))
+    )
+    const resources = [{ id: '3', parentFolderId: 'folder' } as Resource]
+
+    const { onRestoreComplete } = vi.mocked(useFileActionsRestore).mock.lastCall[0]
+    const pending = onRestoreComplete({ space: mock<SpaceResource>(), resources })
+    useResourcesStore().currentFolder = mock<Resource>({ id: 'other', path: '/other' })
+    resolveListFiles({ resource: currentFolder, children: [{ id: '1$2!3' } as Resource] })
+    await pending
+
+    expect(useResourcesStore().upsertResources).not.toHaveBeenCalled()
+  })
+})
+
 function getWrapper({
   trashBinEnabled = true,
   currentRouteName = '',
   stubActions = true,
   resources = [],
+  currentFolder = null,
   setup
 }: {
   trashBinEnabled?: boolean
   currentRouteName?: string
   stubActions?: boolean
   resources?: Resource[]
+  currentFolder?: Resource
   setup?: (instance: ReturnType<typeof useFileActionsUndoDelete>) => void
 } = {}) {
   const restoreHandlerMock = vi.fn()
@@ -203,7 +226,7 @@ function getWrapper({
         piniaOptions: {
           stubActions,
           capabilityState: { capabilities },
-          resourcesStore: { resources }
+          resourcesStore: { resources, currentFolder }
         }
       }
     }
