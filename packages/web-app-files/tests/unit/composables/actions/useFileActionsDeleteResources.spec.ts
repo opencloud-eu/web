@@ -5,6 +5,7 @@ import { FolderResource, Resource, SpaceResource } from '@opencloud-eu/web-clien
 import {
   defaultComponentMocks,
   getComposableWrapper,
+  RouteLocation,
   useGetMatchingSpaceMock
 } from '@opencloud-eu/web-test-helpers'
 import {
@@ -14,7 +15,8 @@ import {
   useModals,
   useResourcesStore,
   useMessages,
-  eventBus
+  eventBus,
+  resourcesChangedEventTopic
 } from '@opencloud-eu/web-pkg'
 import { computed } from 'vue'
 
@@ -80,7 +82,62 @@ describe('deleteResources', () => {
       expect(routerRef.push).toHaveBeenCalledTimes(1)
     })
 
-    it('should publish event "runtime.resource.deleted"', async () => {
+    it('leaves the current folder when it got deleted, even if the quota reload fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const deleted = { id: 'sub', storageId: 'space', path: '/folder/sub', isFolder: true }
+      let pending: ReturnType<ReturnType<typeof useFileActionsDeleteResources>['filesList_delete']>
+      const finishedWorkers: (() => Promise<void>)[] = []
+      const { mocks } = getWrapper({
+        currentFolder: deleted,
+        result: [deleted],
+        routeName: 'files-spaces-generic',
+        finishedWorkers,
+        setup: ({ filesList_delete }, { clientService }) => {
+          clientService.graphAuthenticated.drives.getDrive.mockRejectedValue(new Error('quota'))
+          pending = filesList_delete([deleted])
+        }
+      })
+      await Promise.all(pending)
+      await finishedWorkers[0]()
+      expect(mocks.$router.push).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports the deleted resources as changes after the list update, then reloads the quota', async () => {
+      const filesToDelete = [{ id: '2', path: '/folder/subfolder', isFolder: true }]
+      const spyBus = vi.spyOn(eventBus, 'publish')
+
+      let pending: ReturnType<ReturnType<typeof useFileActionsDeleteResources>['filesList_delete']>
+      const { mocks } = getWrapper({
+        currentFolder,
+        result: filesToDelete,
+        routeName: 'files-spaces-generic',
+        setup: ({ filesList_delete }, { clientService }) => {
+          clientService.graphAuthenticated.drives.getDrive.mockResolvedValue(
+            mock<SpaceResource>({ id: 'space' })
+          )
+          pending = filesList_delete(filesToDelete)
+        }
+      })
+      await Promise.all(pending)
+
+      expect(spyBus).toHaveBeenCalledWith(resourcesChangedEventTopic, {
+        kind: 'deleted',
+        space: expect.anything(),
+        resources: filesToDelete
+      })
+      // deprecated, for extensions that still listen to it
+      expect(spyBus).toHaveBeenCalledWith('runtime.resource.deleted', filesToDelete)
+
+      const publishCall = spyBus.mock.calls.findIndex(([topic]) => {
+        return topic === resourcesChangedEventTopic
+      })
+      const publishOrder = spyBus.mock.invocationCallOrder[publishCall]
+      const { removeResources } = useResourcesStore()
+      const { getDrive } = mocks.$clientService.graphAuthenticated.drives
+      expect(vi.mocked(removeResources).mock.invocationCallOrder[0]).toBeLessThan(publishOrder)
+      expect(vi.mocked(getDrive).mock.invocationCallOrder[0]).toBeGreaterThan(publishOrder)
+    })
+    it('reports the deleted resources once', async () => {
       const filesToDelete = [{ id: '2', path: '/folder/fileToDelete.txt' }]
       const spyBus = vi.spyOn(eventBus, 'publish')
 
@@ -97,7 +154,13 @@ describe('deleteResources', () => {
 
       const { addResourcesIntoDeleteQueue } = useResourcesStore()
       expect(addResourcesIntoDeleteQueue).toHaveBeenCalledWith(['2'])
-      expect(spyBus).toHaveBeenCalledWith('runtime.resource.deleted', filesToDelete)
+      const changes = spyBus.mock.calls.filter(([topic]) => topic === resourcesChangedEventTopic)
+      expect(changes).toEqual([
+        [
+          resourcesChangedEventTopic,
+          { kind: 'deleted', space: expect.anything(), resources: filesToDelete }
+        ]
+      ])
     })
 
     describe('undo via Ctrl+Z', () => {
@@ -155,7 +218,11 @@ describe('deleteResources', () => {
             actionOptions: expect.objectContaining({ resources: [encryptedFileA] })
           })
         )
-        expect(spyBus).toHaveBeenCalledWith('runtime.resource.deleted', [fileA])
+        expect(spyBus).toHaveBeenCalledWith(resourcesChangedEventTopic, {
+          kind: 'deleted',
+          space: expect.anything(),
+          resources: [fileA]
+        })
 
         pressCtrlZ()
 
@@ -266,7 +333,8 @@ function getWrapper({
   setup,
   result = [],
   undoAvailable = true,
-  finishedWorkers
+  finishedWorkers,
+  routeName = ''
 }: {
   currentFolder: FolderResource
   setup: (
@@ -277,14 +345,16 @@ function getWrapper({
     }: {
       space: SpaceResource
       router: ReturnType<typeof defaultComponentMocks>['$router']
+      clientService: ReturnType<typeof defaultComponentMocks>['$clientService']
     }
   ) => void
   result?: Resource[]
   undoAvailable?: boolean
   finishedWorkers?: (() => void)[]
+  routeName?: string
 }) {
   const mocks = {
-    ...defaultComponentMocks(),
+    ...defaultComponentMocks({ currentRoute: mock<RouteLocation>({ name: routeName, path: '' }) }),
     space: mockDeep<SpaceResource>()
   }
   mocks.$clientService.webdav.deleteFile.mockResolvedValue(undefined)
@@ -318,7 +388,11 @@ function getWrapper({
     wrapper: getComposableWrapper(
       () => {
         const instance = useFileActionsDeleteResources()
-        setup(instance, { space: mocks.space, router: mocks.$router })
+        setup(instance, {
+          space: mocks.space,
+          router: mocks.$router,
+          clientService: mocks.$clientService
+        })
       },
       {
         mocks,

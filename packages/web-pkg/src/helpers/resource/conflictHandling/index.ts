@@ -1,4 +1,5 @@
 export * from './conflictDialog'
 export * from './conflictUtils'
+export * from './succeededTransfers'
 export * from './transfer'
 export * from './types'

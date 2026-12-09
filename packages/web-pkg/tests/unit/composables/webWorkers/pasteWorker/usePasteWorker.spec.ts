@@ -13,7 +13,8 @@ import {
   TransferType,
   type TransferData
 } from '../../../../../src/helpers/resource/conflictHandling'
-import type { ClientService, LoadingService } from '../../../../../src/services'
+import { eventBus, type ClientService, type LoadingService } from '../../../../../src/services'
+import { transferFinishedEventTopic } from '../../../../../src/helpers/resource'
 
 describe('usePasteWorker', () => {
   describe('method "startWorker"', () => {
@@ -36,6 +37,64 @@ describe('usePasteWorker', () => {
           expect(data.withCredentials).toBe(guestContextReady)
         }
       })
+    })
+  })
+
+  describe('finished transfers', () => {
+    function finish(workerMock: WebWorker, successful: Partial<Resource>[]) {
+      workerMock.worker.value.onmessage(
+        new MessageEvent('message', { data: JSON.stringify({ successful, failed: [] }) })
+      )
+    }
+
+    it('reports a transfer with successful resources', () => {
+      const listener = vi.fn()
+      const token = eventBus.subscribe(transferFinishedEventTopic, listener)
+      getWrapper({
+        setup: ({ startWorker }, { workerMock }) => {
+          const transferData = [mock<TransferData>()]
+          startWorker(transferData, () => undefined)
+          finish(workerMock, [{ id: '1', path: '/archive/docs' }])
+
+          expect(listener).toHaveBeenCalledWith({
+            transferData,
+            successful: [{ id: '1', path: '/archive/docs' }]
+          })
+        }
+      })
+      eventBus.unsubscribe(transferFinishedEventTopic, token)
+    })
+    it('hands the result to the callback after reporting the transfer', () => {
+      const listener = vi.fn()
+      const token = eventBus.subscribe(transferFinishedEventTopic, listener)
+      getWrapper({
+        setup: ({ startWorker }, { workerMock }) => {
+          const callback = vi.fn()
+          startWorker([mock<TransferData>()], callback)
+          finish(workerMock, [{ id: '1', path: '/archive/docs' }])
+
+          expect(callback).toHaveBeenCalledWith({
+            successful: [{ id: '1', path: '/archive/docs' }],
+            failed: []
+          })
+          expect(listener.mock.invocationCallOrder[0]).toBeLessThan(
+            callback.mock.invocationCallOrder[0]
+          )
+        }
+      })
+      eventBus.unsubscribe(transferFinishedEventTopic, token)
+    })
+    it('reports nothing when no resource got transferred', () => {
+      const listener = vi.fn()
+      const token = eventBus.subscribe(transferFinishedEventTopic, listener)
+      getWrapper({
+        setup: ({ startWorker }, { workerMock }) => {
+          startWorker([mock<TransferData>()], () => undefined)
+          finish(workerMock, [])
+          expect(listener).not.toHaveBeenCalled()
+        }
+      })
+      eventBus.unsubscribe(transferFinishedEventTopic, token)
     })
   })
 
