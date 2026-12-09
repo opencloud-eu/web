@@ -12,6 +12,7 @@ const CommonSection = z.object({
   slogan: z.string().optional(),
   logo: z.string().optional(),
   logoMobile: z.string().optional(),
+  logoLink: z.string().optional(),
   urls: z
     .object({
       accessDeniedHelp: z.string().optional(),
