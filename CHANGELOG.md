@@ -24,6 +24,7 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update node.js to v26.15.0 [[#4786](https://github.com/opencloud-eu/web/pull/4786)]
 - chore(deps): update traefik docker tag to v3.8.1 [[#4754](https://github.com/opencloud-eu/web/pull/4754)]
 - chore(deps): update dependency eslint-config-prettier to v10.2.0 [[#4774](https://github.com/opencloud-eu/web/pull/4774)]
 - chore(deps): update dependency typescript-eslint to v8.75.0 [[#4749](https://github.com/opencloud-eu/web/pull/4749)]
