@@ -176,6 +176,22 @@ describe('UsersList', () => {
       }
     )
   })
+  describe('login column', () => {
+    it.each([
+      { accountEnabled: false, label: 'Forbidden', classes: ['!bg-red-200', '!text-red-900'] },
+      { accountEnabled: true, label: 'Allowed', classes: ['!bg-green-200', '!text-green-900'] },
+      { accountEnabled: undefined, label: 'Allowed', classes: ['!bg-green-200', '!text-green-900'] }
+    ])(
+      'shows a status badge "$label" if "accountEnabled" is $accountEnabled',
+      ({ accountEnabled, label, classes }) => {
+        const users = [{ id: '1', accountEnabled }] as User[]
+        const { wrapper } = getWrapper({ mountType: mount, users })
+        const badge = wrapper.find('.oc-table-data-cell-accountEnabled .oc-tag')
+        expect(badge.text()).toBe(label)
+        expect(badge.classes()).toEqual(expect.arrayContaining(classes))
+      }
+    )
+  })
   describe('squashed table', () => {
     it.each([true, false])(
       'sets the squashed class depending on the side bar being open (%s)',
