@@ -317,10 +317,13 @@ function getWrapper({
 } = {}) {
   const moveResources = vi.fn().mockResolvedValue(undefined)
   vi.mocked(useResourcesMove).mockReturnValue({ moveResources })
-  const loadFolders = vi.fn()
   const refreshFolder = vi.fn()
   const loadSpacePermissions = vi.fn()
-  vi.mocked(useNavTreeLoader).mockReturnValue({ loadFolders, refreshFolder, loadSpacePermissions })
+  vi.mocked(useNavTreeLoader).mockReturnValue({
+    loadFolders: vi.fn(),
+    refreshFolder,
+    loadSpacePermissions
+  })
   const moveAction = mock<FileAction>({ isVisible: vi.fn(() => isMoveVisible) })
   moveAction.isDisabled = undefined
 
@@ -357,7 +360,6 @@ function getWrapper({
     canExpandOnDragOver: (event: DragEvent) => result.canExpandOnDragOver(event, dropTarget),
     moveAction,
     moveResources,
-    loadFolders,
     refreshFolder,
     loadSpacePermissions,
     navTreeStore

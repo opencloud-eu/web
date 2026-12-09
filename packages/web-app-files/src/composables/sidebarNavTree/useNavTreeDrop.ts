@@ -46,7 +46,7 @@ interface DropEvaluation {
 /**
  * Drops of resources onto folders of the sidebar nav tree, or the roots of spaces: dropping moves
  * them there. See getNavTreeDraggedResources for the drags that count. Created once per tree, the
- * nodes get their drop targets from it.
+ * nodes get their drop targets from it, and for the Personal and Spaces nav items.
  */
 export function useNavTreeDrop() {
   const { $gettext } = useGettext()

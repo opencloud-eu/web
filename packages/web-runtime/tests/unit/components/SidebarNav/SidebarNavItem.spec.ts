@@ -7,6 +7,10 @@ import { defineComponent, h } from 'vue'
 
 const exampleNavItem = sidebarNavItemFixtures[0]
 
+const ExpandableContent = defineComponent({
+  render: () => h('div', { class: 'expandable-content' })
+})
+
 const propsData = {
   navItemId: exampleNavItem.id,
   name: exampleNavItem.name,
@@ -54,10 +58,6 @@ describe('OcSidebarNav', () => {
   })
 
   describe('expandable content', () => {
-    const ExpandableContent = defineComponent({
-      render: () => h('div', { class: 'expandable-content' })
-    })
-
     function getToggle(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
       return wrapper.find('.oc-sidebar-nav-item-toggle')
     }
@@ -93,10 +93,6 @@ describe('OcSidebarNav', () => {
   })
 
   describe('expand on drag over', () => {
-    const ExpandableContent = defineComponent({
-      render: () => h('div', { class: 'expandable-content' })
-    })
-
     beforeEach(() => {
       vi.useFakeTimers()
     })

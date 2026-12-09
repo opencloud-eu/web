@@ -36,7 +36,7 @@ export interface DragDropTarget {
 export function useDragDropTarget({
   drop,
   element,
-  context = undefined
+  context
 }: {
   drop: MaybeRefOrGetter<DragDropTarget | undefined>
   /** the element that shows the tooltip */
