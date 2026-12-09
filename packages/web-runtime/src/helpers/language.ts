@@ -6,6 +6,7 @@ import runtimeTranslations from 'virtual:l10n/web-runtime'
 import clientTranslations from 'virtual:l10n/web-client'
 import pkgTranslations from 'virtual:l10n/web-pkg'
 import designSystemTranslations from 'virtual:l10n/design-system'
+import { supportedLanguages } from '../defaults/languages'
 
 const coreTranslations = [
   runtimeTranslations,
@@ -54,7 +55,9 @@ export const resolveInitialLanguage = ({
   browserLanguage: string
 }): string => {
   const stored = getStoredLanguage()
-  const currentLanguage = stored || normalizeLanguage(browserLanguage) || 'en'
+  const browserLanguageCode = normalizeLanguage(browserLanguage)
+  const isBrowserLanguageSupported = Object.hasOwn(supportedLanguages, browserLanguageCode)
+  const currentLanguage = stored || (isBrowserLanguageSupported ? browserLanguageCode : 'en')
 
   setDocumentLanguage(currentLanguage)
   return currentLanguage
