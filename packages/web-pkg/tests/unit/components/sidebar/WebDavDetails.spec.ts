@@ -2,7 +2,8 @@ import WebDavDetails from '../../../../src/components/SideBar/WebDavDetails.vue'
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { OcIcon } from '@opencloud-eu/design-system/components'
 import { flushPromises } from '@vue/test-utils'
-import { Resource, SpaceResource } from '@opencloud-eu/web-client'
+import { buildSpace, Resource, SpaceResource } from '@opencloud-eu/web-client'
+import { Drive } from '@opencloud-eu/web-client/graph/generated'
 import { mock } from 'vitest-mock-extended'
 import { defineComponent, h, ref } from 'vue'
 
@@ -41,6 +42,18 @@ describe('WebDavDetails', () => {
     expect(values.at(1).attributes('title')).toBe('https://example.com/dav/spaces/1/file.txt')
   })
 
+  it('shows the percent-encoded WebDAV URL', () => {
+    const space = buildSpace({ id: 'a$b', serverUrl: 'https://example.com' } as Drive & {
+      serverUrl: string
+    })
+    const wrapper = getWrapper({ space, path: '/my #1.txt' })
+    const values = wrapper.findAll('dd .truncate')
+
+    expect(values.at(1).attributes('title')).toBe(
+      'https://example.com/dav/spaces/a%24b/my%20%231.txt'
+    )
+  })
+
   it.each([
     { index: 0, copied: '/dav/spaces/1/file.txt' },
     { index: 1, copied: 'https://example.com/dav/spaces/1/file.txt' }
@@ -68,11 +81,13 @@ describe('WebDavDetails', () => {
   })
 })
 
-function getWrapper() {
-  const space = mock<SpaceResource>({
+function getWrapper({
+  space = mock<SpaceResource>({
     getWebDavUrl: () => 'https://example.com/dav/spaces/1/file.txt'
-  })
-  const resource = mock<Resource>({ path: '/file.txt', webDavPath: '/dav/spaces/1/file.txt' })
+  }),
+  path = '/file.txt'
+}: { space?: SpaceResource; path?: string } = {}) {
+  const resource = mock<Resource>({ path, webDavPath: '/dav/spaces/1/file.txt' })
 
   return mount(WebDavDetails, {
     props: { space },

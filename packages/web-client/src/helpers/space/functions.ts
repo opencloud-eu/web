@@ -15,7 +15,7 @@ import {
 
 import { DavProperty } from '../../webdav/constants'
 import { buildWebDavPublicPath, buildWebDavOcmPath } from '../publicLink'
-import { urlJoin } from '../../utils'
+import { encodePath, urlJoin } from '../../utils'
 import { Drive, DriveItem, Permission } from '@opencloud-eu/web-client/graph/generated'
 import { CollaboratorShare, GraphSharePermission, ShareRole } from '../share'
 
@@ -186,11 +186,11 @@ export function buildSpace(
   const webDavPath = urlJoin(data.webDavPath || buildWebDavSpacesPath(data.id), {
     leadingSlash: true
   })
-  const webDavUrl = urlJoin(data.serverUrl, 'dav', webDavPath)
+  const webDavUrl = urlJoin(data.serverUrl, 'dav', encodePath(webDavPath))
   const webDavTrashPath = urlJoin(data.webDavTrashPath || buildWebDavSpacesTrashPath(data.id), {
     leadingSlash: true
   })
-  const webDavTrashUrl = urlJoin(data.serverUrl, 'dav', webDavTrashPath)
+  const webDavTrashUrl = urlJoin(data.serverUrl, 'dav', encodePath(webDavTrashPath))
 
   const s = {
     id: data.id,
