@@ -13,7 +13,7 @@ export interface TransferFinishedEvent {
   /** every requested transfer, also failed ones, getSucceededTransfers picks the others */
   transferData: TransferData[]
   /**
-   * the transferred resources as plain data of the worker (no methods), moved ones keep their id,
+   * the transferred resources as plain data (don't rely on methods), moved ones keep their id,
    * copies have none
    */
   successful: Resource[]
