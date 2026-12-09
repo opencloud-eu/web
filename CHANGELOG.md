@@ -8,6 +8,7 @@
 
 ### 📈 Enhancement
 
+- feat: report own resource changes and finished transfers on the event bus [[#4779](https://github.com/opencloud-eu/web/pull/4779)]
 - feat: make the top bar logo link configurable via theme [[#4787](https://github.com/opencloud-eu/web/pull/4787)]
 - feat: set browser theme-color from the active theme [[#4785](https://github.com/opencloud-eu/web/pull/4785)]
 - feat: show error on login page when login fails [[#4783](https://github.com/opencloud-eu/web/pull/4783)]
