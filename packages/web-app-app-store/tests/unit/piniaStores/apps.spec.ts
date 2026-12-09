@@ -83,7 +83,7 @@ describe('useAppsStore', () => {
   })
 
   it.each([
-    ['assumes a setup if the flag is missing', undefined, true],
+    ['assumes no setup if the flag is missing', undefined, false],
     ['takes an explicit true', true, true],
     ['takes an explicit false', false, false]
   ])('%s for requiresSetup', async (_, requiresSetup, expected) => {

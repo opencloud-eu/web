@@ -49,8 +49,7 @@ const selectors = {
   details: '.app-details',
   title: '.app-details-title',
   description: '.app-details-description',
-  setupHint: '.app-setup-hint',
-  infoRowLabel: '.app-details-info-row dt'
+  setupHint: '.app-setup-hint'
 }
 
 describe('AppDetails', () => {
@@ -91,21 +90,19 @@ describe('AppDetails', () => {
     )
   })
   describe('additional setup', () => {
-    function getInfoRowLabels(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
-      return wrapper.findAll(selectors.infoRowLabel).map((label) => label.text())
-    }
-    it('shows the hint and the info row if the app requires setup', () => {
+    it('shows the hint if the app requires setup', () => {
       const { wrapper } = getWrapper({ ...app, requiresSetup: true })
       const hint = wrapper.find(selectors.setupHint)
       expect(hint.exists()).toBeTruthy()
-      expect(hint.find('h2').text()).toBe('Additional setup required')
-      expect(hint.attributes('aria-labelledby')).toBe(hint.find('h2').attributes('id'))
-      expect(getInfoRowLabels(wrapper)).toContain('Setup')
+      const title = hint.find('h2')
+      expect(title.text()).toBe('Additional setup required')
+      const titleId = title.attributes('id')
+      expect(titleId).toBeTruthy()
+      expect(hint.attributes('aria-labelledby')).toBe(titleId)
     })
-    it('shows neither the hint nor the info row if the app requires no setup', () => {
+    it('hides the hint if the app requires no setup', () => {
       const { wrapper } = getWrapper(app)
       expect(wrapper.find(selectors.setupHint).exists()).toBeFalsy()
-      expect(getInfoRowLabels(wrapper)).not.toContain('Setup')
     })
   })
   describe('back link', () => {

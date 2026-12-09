@@ -62,8 +62,7 @@ export const RawAppSchema = z.object({
   coverImage: AppImageSchema.optional(),
   screenshots: z.array(AppImageSchema).optional().default([]),
   resources: z.array(AppResourceSchema).optional().default([]), // e.g. documentation, github, etc.
-  // assume setup is needed as long as not every catalog provides the flag
-  requiresSetup: z.boolean().optional().default(true)
+  requiresSetup: z.boolean().optional().default(false)
 })
 
 export const AppSchema = RawAppSchema.extend({

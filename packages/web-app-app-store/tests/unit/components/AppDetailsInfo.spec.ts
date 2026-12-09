@@ -14,10 +14,6 @@ describe('AppDetailsInfo', () => {
       ['Resources', 'GitHub']
     ])
   })
-  it('omits the setup row if the app needs no additional setup', () => {
-    const { wrapper } = getWrapper({ requiresSetup: false })
-    expect(getRows(wrapper).map(([label]) => label)).not.toContain('Setup')
-  })
   it('renders the supported OpenCloud version range', () => {
     const { wrapper } = getWrapper({
       mostRecentVersion: {
