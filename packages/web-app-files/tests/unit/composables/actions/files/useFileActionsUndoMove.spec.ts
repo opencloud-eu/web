@@ -221,6 +221,31 @@ describe('useFileActionsUndoMove', () => {
       })
     })
 
+    it('navigates to the new location of the current folder if a folder above it was moved', async () => {
+      const movedResource = getMovedResource({ id: '1', name: 'folder' })
+      movedResource.original.isFolder = movedResource.moved.isFolder = true
+      movedResource.original.storageId = movedResource.moved.storageId = space.id
+      const currentFolder = mock<Resource>({
+        id: 'inner',
+        fileId: 'inner',
+        storageId: space.id,
+        path: '/target/folder/inner'
+      })
+      const { instance, mocks } = getWrapper({ currentFolder })
+      space.getDriveAliasAndItem.mockImplementation(({ path }) => `personal${path}`)
+
+      await unref(instance.actions)[0].handler({
+        space,
+        targetFolder,
+        movedResources: [movedResource]
+      })
+
+      expect(mocks.$router.push).toHaveBeenCalledWith({
+        params: { driveAliasAndItem: 'personal/source/folder/inner' },
+        query: { fileId: 'inner' }
+      })
+    })
+
     describe('reports the move back like any other move, e.g. for the sidebar folder trees', () => {
       let listener: Mock<(event: unknown) => void>
       let token: string
