@@ -1,6 +1,6 @@
 import { Resource, SpaceResource, dirname, isShareSpaceResource } from '@opencloud-eu/web-client'
 import { storeToRefs } from 'pinia'
-import { ref, unref } from 'vue'
+import { unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import {
   createFileRouteOptions,
@@ -21,6 +21,11 @@ import { useMoveResultMessage } from '../actions/useMoveResultMessage'
 
 export interface MoveResourcesOptions {
   resources: Resource[]
+  /**
+   * the space all resources are in, e.g. the open space of a drop. when left out, the space of
+   * each resource is resolved via getMatchingSpace and the resources are grouped by it.
+   */
+  sourceSpace?: SpaceResource
   targetSpace: SpaceResource
   targetFolder: Resource
   /** gets called with the moved resources once a move succeeded for at least one of them */
@@ -69,13 +74,13 @@ export function useResourcesMove() {
     onMoved?: MoveResourcesOptions['onMoved']
     onFailed?: MoveResourcesOptions['onFailed']
   }) {
-    const targetFolderRef = ref(targetFolder)
+    // the open folder lets the transfer refuse replacing it or one of its ancestors with a moved folder
     const resourceTransfer = new ResourceTransfer(
       sourceSpace,
       resources,
       targetSpace,
       targetFolder,
-      targetFolderRef,
+      currentFolder,
       clientService,
       $gettext,
       $ngettext
@@ -184,14 +189,18 @@ export function useResourcesMove() {
 
   async function moveResources({
     resources,
+    sourceSpace,
     targetSpace,
     targetFolder,
     onMoved,
     onFailed
   }: MoveResourcesOptions) {
+    const getSourceSpace = sourceSpace ? () => sourceSpace : getMatchingSpace
     const movableResources = resources.filter((resource) => {
-      const sourceSpace = getMatchingSpace(resource)
-      return sourceSpace.id !== targetSpace.id || dirname(resource.path) !== targetFolder.path
+      return (
+        getSourceSpace(resource).id !== targetSpace.id ||
+        dirname(resource.path) !== targetFolder.path
+      )
     })
 
     if (!movableResources.length) {
@@ -202,12 +211,12 @@ export function useResourcesMove() {
     }
 
     const operationId = createUndoOperationId()
-    const promises = groupResourcesBySpace(movableResources, getMatchingSpace).map(
-      ({ space: sourceSpace, resources: spaceResources }) =>
+    const promises = groupResourcesBySpace(movableResources, getSourceSpace).map(
+      ({ space, resources: spaceResources }) =>
         moveSelectedFiles({
           targetSpace,
           targetFolder,
-          sourceSpace,
+          sourceSpace: space,
           resources: spaceResources,
           operationId,
           onMoved,

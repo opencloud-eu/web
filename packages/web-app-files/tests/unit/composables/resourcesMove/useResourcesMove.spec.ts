@@ -1,3 +1,4 @@
+import { Ref, unref } from 'vue'
 import { mock } from 'vitest-mock-extended'
 import { HttpError, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
@@ -77,6 +78,38 @@ describe('useResourcesMove', () => {
       { sourceSpace: spaceB, resources: [b1], targetSpace: spaceA, targetFolder }
     ])
   })
+  it('moves all resources from the given source space instead of resolving their spaces', async () => {
+    const { moveResources, transfers } = getWrapper()
+    const a1 = resource('a1', 'space-a', '/source/a1')
+    const b1 = resource('b1', 'space-b', '/source/b1')
+
+    await moveResources({
+      resources: [a1, b1],
+      sourceSpace: spaceB,
+      targetSpace: spaceB,
+      targetFolder
+    })
+
+    expect(transfers).toEqual([
+      { sourceSpace: spaceB, resources: [a1, b1], targetSpace: spaceB, targetFolder }
+    ])
+  })
+  it('skips resources of the given source space that already are in the target folder', async () => {
+    const { moveResources, transfers } = getWrapper()
+    const inTarget = resource('a1', 'space-a', '/target/a1')
+    const elsewhere = resource('a2', 'space-a', '/source/a2')
+
+    await moveResources({
+      resources: [inTarget, elsewhere],
+      sourceSpace: spaceB,
+      targetSpace: spaceB,
+      targetFolder
+    })
+
+    expect(transfers).toEqual([
+      { sourceSpace: spaceB, resources: [elsewhere], targetSpace: spaceB, targetFolder }
+    ])
+  })
   it('skips resources that already are in the target folder', async () => {
     const { moveResources, transfers } = getWrapper()
     const inTarget = resource('a1', 'space-a', '/target/a1')
@@ -149,6 +182,29 @@ describe('useResourcesMove', () => {
 
     expect(onMoved).not.toHaveBeenCalled()
   })
+  it('starts no worker if there is nothing to move, e.g. after cancelling the conflict dialog', async () => {
+    const { moveResources, startWorker } = getWrapper({ transferData: [] })
+
+    await moveResources({
+      resources: [resource('a1', 'space-a', '/source/a1')],
+      targetSpace: spaceA,
+      targetFolder
+    })
+
+    expect(startWorker).not.toHaveBeenCalled()
+  })
+  it('lets the transfer know the open folder, to refuse replacing it or one of its ancestors', async () => {
+    const openFolder = { id: 'open', path: '/source' } as Resource
+    const { moveResources, openFolders } = getWrapper({ currentFolder: openFolder })
+
+    await moveResources({
+      resources: [resource('a1', 'space-a', '/source/a1')],
+      targetSpace: spaceA,
+      targetFolder
+    })
+
+    expect(openFolders).toEqual([openFolder])
+  })
   it('starts a worker for each transfer', async () => {
     const { moveResources, startWorker } = getWrapper()
 
@@ -162,8 +218,13 @@ describe('useResourcesMove', () => {
   })
 })
 
-function getWrapper({ transferError }: { transferError?: Error } = {}) {
+function getWrapper({
+  transferError,
+  transferData = [{ transferType: TransferType.MOVE }],
+  currentFolder = null
+}: { transferError?: Error; transferData?: unknown[]; currentFolder?: Resource } = {}) {
   const showResultMessage = vi.fn()
+  const openFolders: Resource[] = []
   const transfers: {
     sourceSpace: SpaceResource
     resources: Resource[]
@@ -176,13 +237,15 @@ function getWrapper({ transferError }: { transferError?: Error } = {}) {
         sourceSpace: SpaceResource,
         resources: Resource[],
         targetSpace: SpaceResource,
-        targetFolder: Resource
+        targetFolder: Resource,
+        openFolder: Ref<Resource>
       ) {
         transfers.push({ sourceSpace, resources, targetSpace, targetFolder })
+        openFolders.push(unref(openFolder))
       }
       getTransferData = transferError
         ? vi.fn().mockRejectedValue(transferError)
-        : vi.fn().mockResolvedValue([{ transferType: TransferType.MOVE }])
+        : vi.fn().mockResolvedValue(transferData)
       showResultMessage = showResultMessage
     } as unknown as typeof ResourceTransfer
   )
@@ -202,7 +265,17 @@ function getWrapper({ transferError }: { transferError?: Error } = {}) {
     () => {
       instance = useResourcesMove()
     },
-    { mocks, provide: mocks }
+    {
+      mocks,
+      provide: mocks,
+      pluginOptions: { piniaOptions: { resourcesStore: { currentFolder } } }
+    }
   )
-  return { moveResources: instance.moveResources, transfers, startWorker, showResultMessage }
+  return {
+    moveResources: instance.moveResources,
+    transfers,
+    openFolders,
+    startWorker,
+    showResultMessage
+  }
 }
