@@ -2,15 +2,6 @@ import type { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import type { TransferData } from './conflictHandling/types'
 import { eventBus } from '../../services/eventBus'
 
-// what got reported is done, a failing subscriber must not make it look failed
-function publishSafely(topic: string, event: unknown) {
-  try {
-    eventBus.publish(topic, event)
-  } catch (error) {
-    console.error(error)
-  }
-}
-
 /**
  * Published on the event bus when a transfer (move or copy) finished, wherever it got started
  * (clipboard, location picker, drag and drop), so others can update to it. Only published when at
@@ -29,7 +20,7 @@ export interface TransferFinishedEvent {
 }
 
 export function publishTransferFinished(event: TransferFinishedEvent) {
-  publishSafely(transferFinishedEventTopic, event)
+  eventBus.publish(transferFinishedEventTopic, event)
 }
 
 /**
@@ -73,9 +64,9 @@ export type ResourcesChangedEvent =
     }
 
 export function publishResourcesChanged(event: ResourcesChangedEvent) {
-  publishSafely(resourcesChangedEventTopic, event)
+  eventBus.publish(resourcesChangedEventTopic, event)
   if (event.kind === 'deleted') {
     // for extensions that still listen to it
-    publishSafely(resourceDeletedEventTopic, event.resources)
+    eventBus.publish(resourceDeletedEventTopic, event.resources)
   }
 }

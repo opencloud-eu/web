@@ -64,18 +64,22 @@ describe('usePasteWorker', () => {
       })
       eventBus.unsubscribe(transferFinishedEventTopic, token)
     })
-    it('updates the view of the transfer, whatever a subscriber does with the report', () => {
-      vi.spyOn(console, 'error').mockImplementation(() => undefined)
-      const token = eventBus.subscribe(transferFinishedEventTopic, () => {
-        throw new Error('failing subscriber')
-      })
+    it('hands the result to the callback after reporting the transfer', () => {
+      const listener = vi.fn()
+      const token = eventBus.subscribe(transferFinishedEventTopic, listener)
       getWrapper({
         setup: ({ startWorker }, { workerMock }) => {
           const callback = vi.fn()
           startWorker([mock<TransferData>()], callback)
-
           finish(workerMock, [{ id: '1', path: '/archive/docs' }])
-          expect(callback).toHaveBeenCalledOnce()
+
+          expect(callback).toHaveBeenCalledWith({
+            successful: [{ id: '1', path: '/archive/docs' }],
+            failed: []
+          })
+          expect(listener.mock.invocationCallOrder[0]).toBeLessThan(
+            callback.mock.invocationCallOrder[0]
+          )
         }
       })
       eventBus.unsubscribe(transferFinishedEventTopic, token)
