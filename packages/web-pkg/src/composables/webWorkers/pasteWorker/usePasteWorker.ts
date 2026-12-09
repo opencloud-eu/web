@@ -52,7 +52,7 @@ export const usePasteWorker = () => {
       })
 
       syncVaultEngines(transferData, successful)
-      // before the callback of what started the transfer, which can build on what others did with it
+      // before the callback of what started the transfer, which can fail
       if (successful.length) {
         publishTransferFinished({ transferData, successful })
       }
