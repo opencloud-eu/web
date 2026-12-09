@@ -8,6 +8,7 @@
 
 ### 📈 Enhancement
 
+- feat: show error on login page when login fails [[#4783](https://github.com/opencloud-eu/web/pull/4783)]
 - feat: show the login state of users as a status badge [[#4776](https://github.com/opencloud-eu/web/pull/4776)]
 - feat: let the sidebar get wider by dragging its edge [[#4743](https://github.com/opencloud-eu/web/pull/4743)]
 - feat: add undo to the move action and name the target folder in copy and move toasts [[#4739](https://github.com/opencloud-eu/web/pull/4739)]
