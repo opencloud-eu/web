@@ -11,9 +11,6 @@
       <app-details-info-row v-if="versionRange" :label="$gettext('Requires')">
         {{ versionRange }}
       </app-details-info-row>
-      <app-details-info-row v-if="app.requiresSetup" :label="$gettext('Setup')">
-        {{ $gettext('Additional setup required') }}
-      </app-details-info-row>
       <app-details-info-row v-if="app.resources.length" :label="$gettext('Resources')" stacked>
         <app-resources :app="app" />
       </app-details-info-row>
