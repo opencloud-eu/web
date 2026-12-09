@@ -115,7 +115,8 @@ export interface YjsSession {
   /**
    * Whether the caller may autosave. In a room only the writer holding the
    * room's autosave grant does, so the edits of all writers land in one
-   * version per interval. Without a room nobody else saves ours, so always.
+   * version per interval. Without a room nobody else saves ours, so always,
+   * and the same once the room has been out of reach for a while.
    */
   mayAutosave: ComputedRef<boolean>
   /**
@@ -219,6 +220,13 @@ const AUTOSAVE_GRANT = 'autosave'
  * before. Drop once none is around.
  */
 const AUTOSAVE_GRANT_TIMEOUT_MS = 5_000
+/**
+ * How long a writer goes without the room before it autosaves on its own
+ * again. A short drop is left to the grant holder, whose save covers our
+ * edits once we are back. A long one, e.g. the Yjs server is down, would
+ * leave the edits of every writer unsaved.
+ */
+const AUTOSAVE_DISCONNECT_FALLBACK_MS = 30_000
 function grantRequest(key: string) {
   return key === SEED_GRANT ? SEED_REQUEST : GRANT_REQUEST + key
 }
@@ -358,13 +366,36 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
   const holdsAutosaveGrant = shallowRef(false)
   /** The provider was stopped for good, the session carries on without a room. */
   const hasLeftRoom = shallowRef(false)
+  /** The socket has been away for `AUTOSAVE_DISCONNECT_FALLBACK_MS`. */
+  const isDisconnectedTooLong = shallowRef(false)
   let autosaveGrantTimer: number | undefined
+  let disconnectTimer: number | undefined
 
   /** See {@link YjsSession.mayAutosave}. */
   const mayAutosave = computed(() => {
     if (unref(status) === YjsStatus.Local || unref(hasLeftRoom)) return true
+    if (unref(isDisconnectedTooLong)) return true
     return unref(status) === YjsStatus.Connected && unref(holdsAutosaveGrant)
   })
+
+  /** Start or stop the clock of `AUTOSAVE_DISCONNECT_FALLBACK_MS`. */
+  function trackDisconnect(isConnected: boolean) {
+    if (isConnected) {
+      resetDisconnect()
+      return
+    }
+    if (disconnectTimer !== undefined || unref(isDisconnectedTooLong)) return
+    disconnectTimer = window.setTimeout(() => {
+      disconnectTimer = undefined
+      isDisconnectedTooLong.value = true
+    }, AUTOSAVE_DISCONNECT_FALLBACK_MS)
+  }
+
+  function resetDisconnect() {
+    window.clearTimeout(disconnectTimer)
+    disconnectTimer = undefined
+    isDisconnectedTooLong.value = false
+  }
 
   // Unset `yjsServerUrl` runs every session in local mode: a Y.Doc and
   // Awareness still spin up so the editor binding stays on one codepath, but
@@ -1107,6 +1138,7 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
         status.value = isAuthPending ? YjsStatus.Connecting : socketStatus
         // The server passes the grant of a closed socket on.
         if (socketStatus !== YjsStatus.Connected) dropAutosaveGrant()
+        trackDisconnect(socketStatus === YjsStatus.Connected)
       },
       onAuthenticated() {
         if (tokenRenewal === 'idle') return
@@ -1436,6 +1468,7 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
       isConflicted.value = false
       isReady.value = false
       hasLeftRoom.value = false
+      resetDisconnect()
       hasLocalOnlyContent = false
       // `undoResyncWipe` leaves this up for good when it cannot restore.
       isRewritingDoc = false
@@ -1486,6 +1519,7 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
         if (activeReporter === reporter) activeReporter = null
         clearConnectTimer()
         abandonGrants()
+        resetDisconnect()
         meta.map.unobserve(metaObserver)
         doc.off('update', reporter.onDocUpdate)
         if (prov) {
@@ -1505,9 +1539,15 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
   )
 
   // A writer that turned read-only can't autosave any more: hand the grant on.
+  // One that turned writable again asks for it, like after a sync.
   watch(effectiveReadOnly, (readOnly) => {
     const prov = unref(provider)
-    if (!readOnly || !unref(holdsAutosaveGrant) || !prov) return
+    if (!prov) return
+    if (!readOnly) {
+      if (unref(status) === YjsStatus.Connected) requestAutosaveGrant(prov)
+      return
+    }
+    if (!unref(holdsAutosaveGrant)) return
     releaseGrant(prov, AUTOSAVE_GRANT)
     dropAutosaveGrant()
   })

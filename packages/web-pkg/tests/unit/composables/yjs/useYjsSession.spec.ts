@@ -2788,6 +2788,55 @@ describe('useYjsSession — autosave grant', () => {
     expect(unref(s.session.mayAutosave)).toBe(true)
   })
 
+  // A long drop, e.g. the Yjs server is down, would otherwise leave every
+  // writer's edits unsaved.
+  it('may autosave once the room has been out of reach for 30 s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const s = setupSession({ yjsServerUrl: URL, currentContent: 'the file body' })
+    await flushPromises()
+    grantElsewhere(providerInstances[0], 'autosave')
+    await connect(s)
+
+    providerInstances[0].triggerStatus('disconnected')
+    vi.advanceTimersByTime(29_000)
+    expect(unref(s.session.mayAutosave)).toBe(false)
+
+    vi.advanceTimersByTime(1_000)
+    expect(unref(s.session.mayAutosave)).toBe(true)
+
+    // Back in the room, the grant decides again.
+    await connect(s)
+    expect(unref(s.session.mayAutosave)).toBe(false)
+  })
+
+  it('does not count a short drop towards the 30 s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const s = setupSession({ yjsServerUrl: URL, currentContent: 'the file body' })
+    await flushPromises()
+    grantElsewhere(providerInstances[0], 'autosave')
+    await connect(s)
+
+    providerInstances[0].triggerStatus('disconnected')
+    vi.advanceTimersByTime(20_000)
+    await connect(s)
+    providerInstances[0].triggerStatus('disconnected')
+    vi.advanceTimersByTime(20_000)
+
+    expect(unref(s.session.mayAutosave)).toBe(false)
+  })
+
+  it('asks for the grant again when it turns writable', async () => {
+    const s = await connect(
+      setupSession({ yjsServerUrl: URL, currentContent: 'the file body', isReadOnly: true })
+    )
+
+    s.isReadOnlyRef.value = false
+    await flushPromises()
+
+    expect(providerInstances[0].sendStateless).toHaveBeenCalledWith(AUTOSAVE_REQUEST)
+    expect(unref(s.session.mayAutosave)).toBe(true)
+  })
+
   it('hands the grant on when it turns read-only', async () => {
     const s = await connect(setupSession({ yjsServerUrl: URL, currentContent: 'the file body' }))
 

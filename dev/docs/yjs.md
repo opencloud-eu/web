@@ -490,7 +490,8 @@ N times. Instead, every writer asks for the room's `autosave` grant once it is s
 all but the one granted; manual saves are not affected. The grant is held for as long as the holder stays. When it
 leaves or releases it, e.g. by turning read-only, the server passes it on to the writer that asked first, and only to
 one that asked. A writer that reconnects asks again, since the grant of its old socket was passed on, and does not
-autosave in the meantime. A session without a room - local mode, or one that left the room for good - always
+autosave in the meantime - unless the room was out of reach for 30 s, e.g. while the Yjs server is down, then it
+autosaves on its own until it is back. A session without a room - local mode, or one that left the room for good - always
 autosaves, nobody else saves its edits. A Yjs server from before the autosave grant never answers, so after 5 s every
 writer autosaves as before.
 
