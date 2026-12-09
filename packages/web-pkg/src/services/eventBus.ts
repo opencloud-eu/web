@@ -20,7 +20,14 @@ export class EventBus {
   public publish(topic: string, data?: unknown): void {
     const subscriptions = this.topics.get(topic) || []
 
-    subscriptions.forEach((subscription) => subscription.callback(data))
+    // a failing subscriber must not keep the others from getting the event, nor fail what published it
+    subscriptions.forEach((subscription) => {
+      try {
+        subscription.callback(data)
+      } catch (error) {
+        console.error(error)
+      }
+    })
   }
 
   public unsubscribe(topic: string, token: string): void {
