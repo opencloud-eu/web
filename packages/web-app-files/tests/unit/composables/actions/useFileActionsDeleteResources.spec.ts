@@ -107,7 +107,7 @@ describe('deleteResources', () => {
       expect(mocks.$router.push).toHaveBeenCalledTimes(1)
     })
 
-    it('reports the deleted resources as changes, e.g. for the sidebar folder trees', async () => {
+    it('reports the deleted resources as changes after the list update, then reloads the quota', async () => {
       const filesToDelete = [{ id: '2', path: '/folder/subfolder', isFolder: true }]
       const spyBus = vi.spyOn(eventBus, 'publish')
 
@@ -132,26 +132,15 @@ describe('deleteResources', () => {
       })
       // deprecated, for extensions that still listen to it
       expect(spyBus).toHaveBeenCalledWith('runtime.resource.deleted', filesToDelete)
-    })
-    it('reports the change also when the quota reload fails', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => undefined)
-      const filesToDelete = [{ id: '2', path: '/folder/subfolder', isFolder: true }]
-      const finishedWorkers: (() => Promise<void>)[] = []
-      const spyBus = vi.spyOn(eventBus, 'publish')
 
       const publishCall = spyBus.mock.calls.findIndex(([topic]) => {
         return topic === resourcesChangedEventTopic
       })
-      await Promise.all(pending)
-      mocks.$clientService.graphAuthenticated.drives.getDrive.mockRejectedValue(new Error('quota'))
-
-      await finishedWorkers[0]()
-
-      expect(spyBus).toHaveBeenCalledWith(
-        resourcesChangedEventTopic,
-        expect.objectContaining({ kind: 'deleted', resources: filesToDelete })
-      )
-      expect(mocks.$clientService.graphAuthenticated.drives.getDrive).toHaveBeenCalled()
+      const publishOrder = spyBus.mock.invocationCallOrder[publishCall]
+      const { removeResources } = useResourcesStore()
+      const { getDrive } = mocks.$clientService.graphAuthenticated.drives
+      expect(vi.mocked(removeResources).mock.invocationCallOrder[0]).toBeLessThan(publishOrder)
+      expect(vi.mocked(getDrive).mock.invocationCallOrder[0]).toBeGreaterThan(publishOrder)
     })
     it('reports the deleted resources once', async () => {
       const filesToDelete = [{ id: '2', path: '/folder/fileToDelete.txt' }]

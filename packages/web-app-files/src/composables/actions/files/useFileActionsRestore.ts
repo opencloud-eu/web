@@ -207,8 +207,7 @@ export const useFileActionsRestore = ({
           resourcesStore.resetSelection()
         }
 
-        // e.g. the undo of a delete lists the restored resources again, the folder trees follow
-        // that list
+        // e.g. the undo of a delete lists the restored resources again
         try {
           await onRestoreComplete?.({ space, resources: successful })
         } catch (error) {

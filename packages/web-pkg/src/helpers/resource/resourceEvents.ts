@@ -26,7 +26,8 @@ export function publishTransferFinished(event: TransferFinishedEvent) {
 /**
  * Published on the event bus when the user's own actions changed resources: renamed, deleted
  * (moved to the trash) or restored from the trash, once the action and the update of its view are
- * done. Changes of others, e.g. via server sent events, don't get published.
+ * done. Changes of others, e.g. via server sent events, and renames of received shares, which
+ * rename their share space, don't get published.
  */
 export const resourcesChangedEventTopic = 'runtime.resources.changed'
 
@@ -53,7 +54,10 @@ export type ResourcesChangedEvent =
   | {
       kind: 'restored'
       space: SpaceResource
-      /** the restored resources at their original paths, encrypted ones inside an unlocked vault */
+      /**
+       * the restored resources at their original paths, in server form inside an unlocked vault, as
+       * plain data of the worker (no methods)
+       */
       resources: Resource[]
       /** missing parent folders that got created for the restored resources, same paths */
       createdFolderPaths: string[]
@@ -61,4 +65,8 @@ export type ResourcesChangedEvent =
 
 export function publishResourcesChanged(event: ResourcesChangedEvent) {
   eventBus.publish(resourcesChangedEventTopic, event)
+  if (event.kind === 'deleted') {
+    // for extensions that still listen to it
+    eventBus.publish(resourceDeletedEventTopic, event.resources)
+  }
 }
