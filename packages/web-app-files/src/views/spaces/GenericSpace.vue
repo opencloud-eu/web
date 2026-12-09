@@ -119,15 +119,12 @@ import {
 } from '@opencloud-eu/web-client'
 
 import {
-  ResourceTransfer,
-  TransferType,
   canBeMoved,
   getVaultClaim,
   useExtensionRegistry,
   useFileActions,
   useLoadPreview,
   useMessages,
-  usePasteWorker,
   useResourcesStore,
   useRouter,
   useUserStore,
@@ -164,8 +161,7 @@ import ResourceDetails from '../../components/FilesList/ResourceDetails.vue'
 import WhitespaceContextMenu from '../../components/Spaces/WhitespaceContextMenu.vue'
 import QuickCreateBar from '../../components/AppBar/QuickCreate/QuickCreateBar.vue'
 import { eventBus } from '@opencloud-eu/web-pkg'
-import { useFileUpload, useResourcesViewDefaults } from '../../composables'
-import { useMoveResultMessage } from '../../composables/actions/useMoveResultMessage'
+import { useFileUpload, useResourcesMove, useResourcesViewDefaults } from '../../composables'
 import { BreadcrumbItem } from '@opencloud-eu/design-system/helpers'
 import {
   useKeyboardFileMouseActions,
@@ -196,8 +192,7 @@ const { isTablet } = useIsMobile()
 const { showMessage, showErrorMessage } = useMessages()
 const extensionRegistry = useExtensionRegistry()
 const clientService = useClientService()
-const { startWorker } = usePasteWorker()
-const { createUndoOperationId, showMoveResultMessage } = useMoveResultMessage()
+const { moveResources } = useResourcesMove()
 const { breadcrumbsFromPath, concatBreadcrumbs } = useBreadcrumbsFromPath()
 const { triggerDefaultAction } = useFileActions()
 const clipboardStore = useClipboardStore()
@@ -208,7 +203,6 @@ const space = computed(() => props.space)
 useFileUpload(space)
 
 const resourcesStore = useResourcesStore()
-const { removeResources, resetSelection } = resourcesStore
 const { currentFolder, totalResourcesCount, ancestorMetaData } = storeToRefs(resourcesStore)
 
 let loadResourcesEventToken: string
@@ -485,7 +479,7 @@ onBeforeUnmount(() => {
 const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
   const selected = [...unref(selectedResources)]
   // the space may change until the move has finished, keep the space of the drop
-  const sourceSpace = unref(space)
+  const dropSpace = unref(space)
   let targetFolder: Resource = null
   if (typeof fileTarget === 'string') {
     targetFolder = unref(paginatedResources).find((e) => e.id === fileTarget)
@@ -494,7 +488,7 @@ const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
       return
     }
   } else if (fileTarget instanceof Object) {
-    const spaceRootLocation = { params: { driveAliasAndItem: sourceSpace.driveAlias } }
+    const spaceRootLocation = { params: { driveAliasAndItem: dropSpace.driveAlias } }
     const spaceRootRoutePath = router.resolve(
       authStore.isGuestContext
         ? createLocationGuest('files-guest-link', spaceRootLocation)
@@ -505,7 +499,7 @@ const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
     const path = decodeURIComponent(fileTarget.path.slice(splitIndex, fileTarget.path.length))
 
     try {
-      targetFolder = await clientService.webdav.getFileInfo(sourceSpace, { path })
+      targetFolder = await clientService.webdav.getFileInfo(dropSpace, { path })
     } catch (e) {
       console.error(e)
       return
@@ -523,7 +517,7 @@ const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
   // getFileInfo (which doesn't carry the isInVault flag).
   if (
     selected.some((r) => r.isInVault) ||
-    getVaultClaim(extensionRegistry, sourceSpace, targetFolder.path)
+    getVaultClaim(extensionRegistry, dropSpace, targetFolder.path)
   ) {
     showMessage({
       title: $gettext('Moving items into or out of a vault by drag and drop is not supported')
@@ -543,36 +537,12 @@ const fileDropped = async (fileTarget: string | RouteLocationRaw) => {
     return
   }
 
-  const resourceTransfer = new ResourceTransfer(
-    sourceSpace,
-    selected,
-    sourceSpace,
-    targetFolder,
-    currentFolder,
-    clientService,
-    $gettext,
-    $ngettext
-  )
-
-  const transferData = await resourceTransfer.getTransferData(TransferType.MOVE)
-  if (!transferData.length) {
-    return
-  }
-
-  const operationId = createUndoOperationId()
-  startWorker(transferData, ({ successful, failed }) => {
-    showMoveResultMessage({
-      resourceTransfer,
-      transferData,
-      operationId,
-      sourceSpace,
-      targetFolder,
-      originalResources: selected,
-      successful,
-      failed
-    })
-    removeResources(successful)
-    resetSelection()
+  // drops always stay in the open space
+  await moveResources({
+    resources: selected,
+    sourceSpace: dropSpace,
+    targetSpace: dropSpace,
+    targetFolder
   })
 }
 

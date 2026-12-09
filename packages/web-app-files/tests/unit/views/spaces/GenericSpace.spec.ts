@@ -1,9 +1,9 @@
 import { computed, ref } from 'vue'
 import { mock, mockDeep } from 'vitest-mock-extended'
-import { HttpError, Resource, SpaceResource } from '@opencloud-eu/web-client'
-import { ListFilesResult } from '@opencloud-eu/web-client/webdav'
+import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import GenericSpace from '../../../../src/views/spaces/GenericSpace.vue'
 import { useResourcesViewDefaults } from '../../../../src/composables/resourcesViewDefaults'
+import { useResourcesMove } from '../../../../src/composables/resourcesMove'
 import { useResourcesViewDefaultsMock } from '../../../../tests/mocks/useResourcesViewDefaultsMock'
 import {
   defaultPlugins,
@@ -16,13 +16,10 @@ import {
 } from '@opencloud-eu/web-test-helpers'
 import {
   AppBar,
-  ConflictDialog,
   eventBus,
   ResourceTable,
   useBreadcrumbsFromPath,
   useMessages,
-  usePasteWorker,
-  ResolveStrategy,
   filesSortFields
 } from '@opencloud-eu/web-pkg'
 import { useBreadcrumbsFromPathMock } from '../../../mocks/useBreadcrumbsFromPathMock'
@@ -43,9 +40,9 @@ vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   useBreadcrumbsFromPath: vi.fn(),
   useExtensionRegistry: vi.fn(() => extensionRegistryMock),
   useEmbedMode: vi.fn().mockImplementation(() => mockUseEmbedMode()),
-  useFileActions: vi.fn(() => ({})),
-  usePasteWorker: vi.fn(() => ({ startWorker: vi.fn() }))
+  useFileActions: vi.fn(() => ({}))
 }))
+vi.mock('../../../../src/composables/resourcesMove')
 
 vi.mock('../../../../src/composables/actions/files', async (importOriginal) => ({
   ...(await importOriginal<any>()),
@@ -333,13 +330,13 @@ describe('GenericSpace view', () => {
     })
   })
   describe('drag and drop move', () => {
-    function getFile({ canBeDeleted = true } = {}) {
+    function getFile({ canBeDeleted = true, isInVault = false } = {}) {
       return mock<Resource>({
         id: 'file',
         name: 'f.txt',
         path: '/f.txt',
         type: 'file',
-        isInVault: false,
+        isInVault,
         canBeDeleted: () => canBeDeleted,
         isReceivedShare: () => false,
         isMounted: () => false
@@ -357,117 +354,127 @@ describe('GenericSpace view', () => {
       })
     }
 
-    async function dropFileOnFolder({
+    async function dropOnRow({
       file,
       folder,
-      children = []
+      target = 'folder',
+      vaultRoots = []
     }: {
       file: Resource
       folder: Resource
-      children?: Resource[]
+      target?: string
+      vaultRoots?: string[]
     }) {
       const { mocks, wrapper } = getMountedWrapper({
         files: [file, folder],
-        selectedResources: [file]
+        selectedResources: [file],
+        vaultRoots
       })
-      mocks.$clientService.webdav.listFiles.mockResolvedValue({ children } as ListFilesResult)
       wrapper
         .findComponent<typeof ResourceTable>('resource-table-stub')
-        .vm.$emit('fileDropped', 'folder')
+        .vm.$emit('fileDropped', target)
       await flushPromises()
       return { mocks, wrapper }
     }
 
-    it('shows an error message when the move fails', async () => {
-      const startWorker = vi.fn()
-      vi.mocked(usePasteWorker).mockReturnValue({ startWorker })
-      await dropFileOnFolder({ file: getFile(), folder: getFolder() })
+    function dropOnBreadcrumb(wrapper: ReturnType<typeof getMountedWrapper>['wrapper']) {
+      wrapper
+        .findComponent<typeof AppBar>('app-bar-stub')
+        .vm.$emit('itemDropped', { path: '/files/spaces/personal/admin/x' })
+    }
 
-      const [, callback] = startWorker.mock.calls[0]
-      callback({
-        successful: [],
-        failed: [{ resourceName: 'f.txt', error: new HttpError('Forbidden', undefined, 403) }]
+    it('moves the selection into the folder dropped on', async () => {
+      const file = getFile()
+      const folder = getFolder()
+      const { mocks, wrapper } = await dropOnRow({ file, folder })
+
+      expect(mocks.moveResources).toHaveBeenCalledExactlyOnceWith({
+        resources: [file],
+        sourceSpace: wrapper.props('space'),
+        targetSpace: wrapper.props('space'),
+        targetFolder: folder
       })
-
-      const { showErrorMessage } = useMessages()
-      expect(showErrorMessage).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Failed to move »f.txt«' })
-      )
     })
-    it('wires the undo for the move', async () => {
-      const startWorker = vi.fn()
-      vi.mocked(usePasteWorker).mockReturnValue({ startWorker })
+    it('moves the selection into the folder of the breadcrumb item dropped on', async () => {
       const file = getFile()
-      const { mocks } = await dropFileOnFolder({ file, folder: getFolder() })
-
-      const [, callback] = startWorker.mock.calls[0]
-      const moved = { ...file, path: '/x/f.txt' }
-      callback({ successful: [moved], failed: [] })
-      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(moved)
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
-
-      await vi.waitFor(() =>
-        expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
-          expect.objectContaining({ id: '1' }),
-          { path: '/x/f.txt' },
-          expect.objectContaining({ id: '1' }),
-          { path: '/f.txt' }
-        )
+      const folder = getFolder()
+      const { mocks, wrapper } = getMountedWrapper({ files: [file], selectedResources: [file] })
+      mocks.$router.resolve.mockReturnValue(
+        mock<ReturnType<typeof mocks.$router.resolve>>({ path: '/files/spaces/personal/admin' })
       )
-    })
-    it('undoes the move in the space of the drop after switching to another space', async () => {
-      const startWorker = vi.fn()
-      vi.mocked(usePasteWorker).mockReturnValue({ startWorker })
-      const file = getFile()
-      const { mocks, wrapper } = await dropFileOnFolder({ file, folder: getFolder() })
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(folder)
 
+      dropOnBreadcrumb(wrapper)
+      await flushPromises()
+
+      expect(mocks.$clientService.webdav.getFileInfo).toHaveBeenCalledWith(wrapper.props('space'), {
+        path: '/x'
+      })
+      expect(mocks.moveResources).toHaveBeenCalledExactlyOnceWith({
+        resources: [file],
+        sourceSpace: wrapper.props('space'),
+        targetSpace: wrapper.props('space'),
+        targetFolder: folder
+      })
+    })
+    it('moves within the space of the drop after switching to another space', async () => {
+      const file = getFile()
+      const folder = getFolder()
+      const { mocks, wrapper } = getMountedWrapper({ files: [file], selectedResources: [file] })
+      const space = wrapper.props('space')
+      mocks.$router.resolve.mockReturnValue(
+        mock<ReturnType<typeof mocks.$router.resolve>>({ path: '/files/spaces/personal/admin' })
+      )
+      let resolveFolder: (folder: Resource) => void
+      mocks.$clientService.webdav.getFileInfo.mockReturnValue(
+        new Promise((resolve) => (resolveFolder = resolve))
+      )
+
+      dropOnBreadcrumb(wrapper)
       await wrapper.setProps({ space: mock<SpaceResource>({ id: 'other' }) })
-      const [, callback] = startWorker.mock.calls[0]
-      const moved = { ...file, path: '/x/f.txt' }
-      callback({ successful: [moved], failed: [] })
-      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(moved)
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
+      resolveFolder(folder)
+      await flushPromises()
 
-      await vi.waitFor(() =>
-        expect(mocks.$clientService.webdav.moveFiles).toHaveBeenCalledWith(
-          expect.objectContaining({ id: '1' }),
-          { path: '/x/f.txt' },
-          expect.objectContaining({ id: '1' }),
-          { path: '/f.txt' }
-        )
+      expect(mocks.moveResources).toHaveBeenCalledWith(
+        expect.objectContaining({ sourceSpace: space, targetSpace: space })
       )
     })
-    it('does not move anything when the conflict dialog is closed', async () => {
-      const startWorker = vi.fn()
-      vi.mocked(usePasteWorker).mockReturnValue({ startWorker })
-      const resolveFileExists = vi
-        .spyOn(ConflictDialog.prototype, 'resolveFileExists')
-        .mockResolvedValue({ strategy: ResolveStrategy.CANCEL, doForAllConflicts: false })
-      onTestFinished(() => resolveFileExists.mockRestore())
+    it('does not move when dropped on a selected resource', async () => {
+      const { mocks } = await dropOnRow({ file: getFile(), folder: getFolder(), target: 'file' })
 
-      await dropFileOnFolder({
-        file: getFile(),
-        folder: getFolder(),
-        children: [mock<Resource>({ name: 'f.txt', path: '/x/f.txt', isFolder: false })]
-      })
-
-      expect(resolveFileExists).toHaveBeenCalledTimes(1)
-      expect(startWorker).not.toHaveBeenCalled()
+      expect(mocks.moveResources).not.toHaveBeenCalled()
     })
+    it.each([
+      { isInVault: true, vaultRoots: [] },
+      { isInVault: false, vaultRoots: ['/x'] }
+    ])(
+      'does not move into or out of a vault (isInVault: $isInVault, vaultRoots: $vaultRoots)',
+      async ({ isInVault, vaultRoots }) => {
+        const { mocks } = await dropOnRow({
+          file: getFile({ isInVault }),
+          folder: getFolder(),
+          vaultRoots
+        })
+
+        expect(mocks.moveResources).not.toHaveBeenCalled()
+        const { showMessage } = useMessages()
+        expect(showMessage).toHaveBeenCalledWith({
+          title: 'Moving items into or out of a vault by drag and drop is not supported'
+        })
+      }
+    )
     it.each([
       { canUpload: false, canBeDeleted: true },
       { canUpload: true, canBeDeleted: false }
     ])(
       'does not move and shows an error message without permission (canUpload: $canUpload, canBeDeleted: $canBeDeleted)',
       async ({ canUpload, canBeDeleted }) => {
-        const startWorker = vi.fn()
-        vi.mocked(usePasteWorker).mockReturnValue({ startWorker })
-        await dropFileOnFolder({
+        const { mocks } = await dropOnRow({
           file: getFile({ canBeDeleted }),
           folder: getFolder({ canUpload })
         })
 
-        expect(startWorker).not.toHaveBeenCalled()
+        expect(mocks.moveResources).not.toHaveBeenCalled()
         const { showErrorMessage } = useMessages()
         expect(showErrorMessage).toHaveBeenCalledWith({
           title: 'You have no permission to move this item here.'
@@ -568,6 +575,8 @@ function getMountedWrapper({
     storeItems: ref(files)
   })
   vi.mocked(useResourcesViewDefaults).mockImplementation(() => resourcesViewDetailsMock)
+  const moveResources = vi.fn()
+  vi.mocked(useResourcesMove).mockReturnValue({ moveResources })
   vi.mocked(useBreadcrumbsFromPath).mockImplementation(() =>
     useBreadcrumbsFromPathMock({ breadcrumbsFromPath: vi.fn(() => breadcrumbsFromPath) })
   )
@@ -585,7 +594,7 @@ function getMountedWrapper({
   }
 
   return {
-    mocks: { ...defaultMocks, ...resourcesViewDetailsMock },
+    mocks: { ...defaultMocks, ...resourcesViewDetailsMock, moveResources },
     wrapper: mount(GenericSpace, {
       props: propsData,
       global: {
