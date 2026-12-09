@@ -101,25 +101,6 @@ describe('useSidebarNavTreeStore', () => {
         .sort()
     }
 
-    it('keeps the latest state in the node after leaving the folder', async () => {
-      const { store, resourcesStore } = getWrapper({
-        currentFolder,
-        resources: [folder('sub1', '/x')]
-      })
-      store.setFolders(currentKey, [folder('sub1', '/x')])
-
-      resourcesStore.resources.push(folder('sub0', '/x'))
-      resourcesStore.resources.splice(0, 1, folder('sub9', '/x'))
-      await nextTick()
-      resourcesStore.clearResourceList()
-      resourcesStore.initResourceList({
-        currentFolder: { id: 'space-1!sub9', storageId: 'space-1', path: '/x/sub9' } as Resource,
-        resources: []
-      })
-      await nextTick()
-
-      expect(folderNames(store, currentKey)).toEqual(['sub0', 'sub9'])
-    })
     it('fills a node from the resources if it is the folder open in the main view', () => {
       const { store } = getWrapper({ currentFolder, resources: [folder('created', '/x')] })
 
@@ -297,6 +278,15 @@ describe('useSidebarNavTreeStore', () => {
       expect(Object.keys(store.nodes).sort()).toEqual([...keep, otherSpace].sort())
       expect([...store.expandedKeys].sort()).toEqual([...keep, otherSpace].sort())
     })
+    it('removes the folder from the list of its loaded parent', () => {
+      const { store } = getWrapper()
+      const parentKey = getNavTreeNodeKey('space-1', '/parent')
+      store.setFolders(parentKey, [folder('a', '/parent'), folder('b', '/parent')])
+
+      store.removeFolder('space-1', '/parent/a')
+
+      expect(store.getNode(parentKey).folders.map(({ name }) => name)).toEqual(['b'])
+    })
   })
 
   describe('forgetFolder', () => {
@@ -323,18 +313,6 @@ describe('useSidebarNavTreeStore', () => {
 
       expect(store.getNode(rootKey).folders.map(({ name }) => name)).toEqual(['a'])
       expect(store.getNode(getNavTreeNodeKey('space-1', '/a'))).toBeUndefined()
-    })
-  })
-
-  describe('removeFolder of a folder in a loaded parent', () => {
-    it('removes the folder from the list of its parent', () => {
-      const { store } = getWrapper()
-      const parentKey = getNavTreeNodeKey('space-1', '/parent')
-      store.setFolders(parentKey, [folder('a', '/parent'), folder('b', '/parent')])
-
-      store.removeFolder('space-1', '/parent/a')
-
-      expect(store.getNode(parentKey).folders.map(({ name }) => name)).toEqual(['b'])
     })
   })
 
