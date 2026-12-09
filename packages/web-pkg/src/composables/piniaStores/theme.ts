@@ -80,6 +80,24 @@ const setFavicon = (url: string) => {
   link.href = url
 }
 
+// lets browsers tint their UI (e.g. Safari's tab bar) to match the app frame
+function setThemeColorMeta() {
+  const color = getComputedStyle(document.documentElement)
+    .getPropertyValue('--oc-role-chrome')
+    .trim()
+  let meta = document.querySelector<HTMLMetaElement>("meta[name='theme-color']")
+  if (!color) {
+    meta?.remove()
+    return
+  }
+  if (!meta) {
+    meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    document.head.appendChild(meta)
+  }
+  meta.content = color
+}
+
 export const useThemeStore = defineStore('theme', () => {
   const currentLocalStorageThemeName = useLocalStorage(themeStorageKey, null)
   const currentLocalStorageThemeIsDark = useLocalStorage<boolean | null>(
@@ -219,6 +237,7 @@ export const useThemeStore = defineStore('theme', () => {
     }
 
     appliedCustomProps = appliedProps
+    setThemeColorMeta()
 
     if (theme.favicon) {
       setFavicon(theme.favicon)
