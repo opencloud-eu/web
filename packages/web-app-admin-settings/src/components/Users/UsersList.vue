@@ -75,16 +75,22 @@
         <template v-if="item.appRoleAssignments">{{ getRoleDisplayNameByUser(item) }}</template>
       </template>
       <template #accountEnabled="{ item }">
-        <span v-if="item.accountEnabled === false" class="flex items-center">
-          <oc-icon name="stop-circle" fill-type="line" class="me-2" /><span
-            v-text="$gettext('Forbidden')"
-          />
-        </span>
-        <span v-else class="flex items-center">
-          <oc-icon name="play-circle" fill-type="line" class="me-2" /><span
-            v-text="$gettext('Allowed')"
-          />
-        </span>
+        <oc-tag
+          v-if="item.accountEnabled === false"
+          appearance="filled"
+          size="small"
+          class="border-0 !rounded-sm !bg-red-200 !text-red-900"
+        >
+          <span v-text="$gettext('Forbidden')" />
+        </oc-tag>
+        <oc-tag
+          v-else
+          appearance="filled"
+          size="small"
+          class="border-0 !rounded-sm !bg-green-200 !text-green-900"
+        >
+          <span v-text="$gettext('Allowed')" />
+        </oc-tag>
       </template>
       <template #actions="{ item }">
         <oc-button
