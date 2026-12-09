@@ -12,7 +12,8 @@ import {
   TransferType,
   useGetMatchingSpace,
   useMessages,
-  usePasteWorker
+  usePasteWorker,
+  useResourcesStore
 } from '@opencloud-eu/web-pkg'
 import { useResourcesMove } from '../../../../src/composables/resourcesMove'
 
@@ -205,6 +206,28 @@ describe('useResourcesMove', () => {
 
     expect(openFolders).toEqual([openFolder])
   })
+  it('lists the resources copied into the open folder that could be loaded', async () => {
+    const { moveResources, startWorker, mocks } = getWrapper({
+      transferData: [{ transferType: TransferType.COPY }],
+      currentFolder: targetFolder
+    })
+    const copied = resource('a1', 'space-a', '/target/a1')
+    const notLoaded = resource('a2', 'space-a', '/target/a2')
+    const loaded = { ...copied, name: 'a1' } as Resource
+    mocks.$clientService.webdav.getFileInfo.mockImplementation((_space, { path }) =>
+      path === copied.path ? Promise.resolve(loaded) : Promise.reject(new Error('not found'))
+    )
+
+    await moveResources({
+      resources: [resource('a1', 'space-b', '/source/a1'), resource('a2', 'space-b', '/source/a2')],
+      targetSpace: spaceA,
+      targetFolder
+    })
+    await startWorker.mock.calls[0][1]({ successful: [copied, notLoaded], failed: [] })
+
+    const { upsertResource } = useResourcesStore()
+    expect(upsertResource).toHaveBeenCalledExactlyOnceWith(loaded)
+  })
   it('starts a worker for each transfer', async () => {
     const { moveResources, startWorker } = getWrapper()
 
@@ -273,6 +296,7 @@ function getWrapper({
   )
   return {
     moveResources: instance.moveResources,
+    mocks,
     transfers,
     openFolders,
     startWorker,

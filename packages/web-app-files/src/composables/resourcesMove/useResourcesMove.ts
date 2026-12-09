@@ -57,6 +57,83 @@ export function useResourcesMove() {
   const { currentFolder } = storeToRefs(resourcesStore)
   const { createUndoOperationId, showMoveResultMessage } = useMoveResultMessage()
 
+  // favorites and search results list resources of several folders
+  function isCommonView() {
+    return (
+      isLocationCommonActive(router, 'files-common-favorites') ||
+      isLocationCommonActive(router, 'files-common-search')
+    )
+  }
+
+  // a move out of a folder view takes the resources out of it, favorites and search results stay
+  function isMoveOutOfFolderView(transferType: TransferType) {
+    return transferType === TransferType.MOVE && !isCommonView()
+  }
+
+  // the transferred resources show up in the view if they are listed there or went into the open
+  // folder
+  async function upsertTransferredResources(
+    targetSpace: SpaceResource,
+    targetFolder: Resource,
+    successful: Resource[]
+  ) {
+    const loaded = await Promise.allSettled(
+      successful.map((resource) => clientService.webdav.getFileInfo(targetSpace, resource))
+    )
+    const isDestinationActiveFolder = unref(currentFolder)?.id === targetFolder.id
+    for (const result of loaded) {
+      if (result.status !== 'fulfilled') {
+        continue
+      }
+      const resource = result.value
+      if (isShareSpaceResource(targetSpace)) {
+        resource.remoteItemId = targetSpace.id
+      }
+      const isResourceInCurrentList = resourcesStore.resources.some(({ id }) => id === resource.id)
+      if (isResourceInCurrentList || isDestinationActiveFolder) {
+        resourcesStore.upsertResource(resource)
+      }
+    }
+  }
+
+  /**
+   * a move out of a folder view removes the moved resources from it, or follows the open folder if
+   * it got moved itself. a copy into another space or a move in favorites or search results
+   * updates the listed resources instead.
+   */
+  function updateResourceView({
+    transferData,
+    successful,
+    sourceSpace,
+    targetSpace,
+    targetFolder
+  }: {
+    transferData: TransferData[]
+    successful: Resource[]
+    sourceSpace: SpaceResource
+    targetSpace: SpaceResource
+    targetFolder: Resource
+  }) {
+    // the transfer type is copy for a move into another space
+    if (isMoveOutOfFolderView(transferData[0].transferType)) {
+      const movedCurrentFolder = successful.find((resource) =>
+        isSameResource(resource, unref(currentFolder))
+      )
+      if (movedCurrentFolder) {
+        return router.push(
+          createFileRouteOptions(sourceSpace, {
+            path: movedCurrentFolder.path,
+            fileId: movedCurrentFolder.fileId
+          })
+        )
+      }
+
+      resourcesStore.removeResources(successful)
+      return
+    }
+    return upsertTransferredResources(targetSpace, targetFolder, successful)
+  }
+
   async function moveSelectedFiles({
     targetSpace,
     targetFolder,
@@ -99,11 +176,9 @@ export function useResourcesMove() {
     if (!transferData.length) {
       return
     }
-    // effectiveTransferType will be copy, when we want to move cross-space
-    const effectiveTransferType = transferData[0].transferType
     const originalCurrentFolderId = unref(currentFolder)?.id
 
-    startWorker(transferData, async ({ successful, failed }) => {
+    startWorker(transferData, ({ successful, failed }) => {
       showMoveResultMessage({
         resourceTransfer,
         transferData,
@@ -129,60 +204,12 @@ export function useResourcesMove() {
       }
 
       resourcesStore.resetSelection()
-
-      const shouldRemoveResourcesFromView =
-        effectiveTransferType === TransferType.MOVE &&
-        !isLocationCommonActive(router, 'files-common-favorites') &&
-        !isLocationCommonActive(router, 'files-common-search')
-
-      if (shouldRemoveResourcesFromView) {
-        const movedCurrentFolder = successful.find((resource) =>
-          isSameResource(resource, unref(currentFolder))
-        )
-        if (movedCurrentFolder) {
-          return router.push(
-            createFileRouteOptions(sourceSpace, {
-              path: movedCurrentFolder.path,
-              fileId: movedCurrentFolder.fileId
-            })
-          )
-        }
-
-        resourcesStore.removeResources(successful)
-        return
-      }
-
-      const loadingResources: Promise<void>[] = []
-      const fetchedResources: Resource[] = []
-
-      for (const resource of successful) {
-        loadingResources.push(
-          (async () => {
-            const movedResource = await clientService.webdav.getFileInfo(targetSpace, resource)
-            fetchedResources.push(movedResource)
-          })()
-        )
-      }
-
-      await Promise.allSettled(loadingResources)
-
-      if (isShareSpaceResource(targetSpace)) {
-        fetchedResources.forEach((resource) => {
-          resource.remoteItemId = targetSpace.id
-        })
-      }
-
-      const isDestinationActiveFolder = unref(currentFolder)?.id === targetFolder.id
-      fetchedResources.forEach((resource) => {
-        const isResourceInCurrentList = resourcesStore.resources.some(
-          (existingResource) => existingResource.id === resource.id
-        )
-
-        if (!isResourceInCurrentList && !isDestinationActiveFolder) {
-          return
-        }
-
-        resourcesStore.upsertResource(resource)
+      return updateResourceView({
+        transferData,
+        successful,
+        sourceSpace,
+        targetSpace,
+        targetFolder
       })
     })
   }
