@@ -6,6 +6,16 @@
 
 @AlexAndBear, @JammingBen, @treee111, @v-scharf
 
+### 📈 Enhancement
+
+- feat: make the top bar logo link configurable via theme [[#4787](https://github.com/opencloud-eu/web/pull/4787)]
+- feat: set browser theme-color from the active theme [[#4785](https://github.com/opencloud-eu/web/pull/4785)]
+- feat: show error on login page when login fails [[#4783](https://github.com/opencloud-eu/web/pull/4783)]
+- feat: show the login state of users as a status badge [[#4776](https://github.com/opencloud-eu/web/pull/4776)]
+- feat: let the sidebar get wider by dragging its edge [[#4743](https://github.com/opencloud-eu/web/pull/4743)]
+- feat: add undo to the move action and name the target folder in copy and move toasts [[#4739](https://github.com/opencloud-eu/web/pull/4739)]
+- feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
+
 ### 🐛 Bug Fixes
 
 - fix: keep publishing an event to the other subscribers when one fails [[#4778](https://github.com/opencloud-eu/web/pull/4778)]
@@ -13,15 +23,6 @@
 - fix: say when the groups and quota of a user could not be loaded [[#4689](https://github.com/opencloud-eu/web/pull/4689)]
 - fix: wrap entity names in »« in all messages [[#4738](https://github.com/opencloud-eu/web/pull/4738)]
 - fix: show actual share expiration time in access details [[#4753](https://github.com/opencloud-eu/web/pull/4753)]
-
-### 📈 Enhancement
-
-- feat: set browser theme-color from the active theme [[#4785](https://github.com/opencloud-eu/web/pull/4785)]
-- feat: show error on login page when login fails [[#4783](https://github.com/opencloud-eu/web/pull/4783)]
-- feat: show the login state of users as a status badge [[#4776](https://github.com/opencloud-eu/web/pull/4776)]
-- feat: let the sidebar get wider by dragging its edge [[#4743](https://github.com/opencloud-eu/web/pull/4743)]
-- feat: add undo to the move action and name the target folder in copy and move toasts [[#4739](https://github.com/opencloud-eu/web/pull/4739)]
-- feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
 
 ### 📦️ Dependencies
 
