@@ -4,8 +4,9 @@ import { useUserStore } from '../piniaStores'
 
 /**
  * Whether the user may create end-to-end encrypted vaults. The server cannot scan their
- * content, so admins grant this per role: in every space with `create-all`, or only in the
- * user's own personal space with `create`.
+ * content, so the role of the user decides: `create-all` allows vaults in every space, `create`
+ * only in the user's own personal space. All default roles hold `create-all`, admins can take it
+ * away with custom roles.
  */
 export function useCanCreateVault() {
   const { can } = useAbility()

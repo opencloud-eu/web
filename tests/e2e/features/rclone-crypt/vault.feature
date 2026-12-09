@@ -8,10 +8,6 @@ Feature: Work with an rclone-crypt encrypted vault
     Given "Admin" creates following user using API
       | id    |
       | Alice |
-    # only users with the permission to create vaults get the encryption switch
-    And "Admin" assigns following role to the users using API
-      | id    | role        |
-      | Alice | Space Admin |
 
   Scenario: create and upload a file into a vault encrypts it on the server
     When "Alice" logs in
@@ -129,14 +125,6 @@ Feature: Work with an rclone-crypt encrypted vault
       | PARENT     |
     And "Alice" logs out
 
-  Scenario: A user without the permission to create vaults is not offered to encrypt a folder
-    Given "Admin" creates following user using API
-      | id    |
-      | Brian |
-    When "Brian" logs in
-    Then "Brian" should not be offered to encrypt a new folder
-    And "Brian" logs out
-
   Scenario: A wrong passphrase is rejected
     When "Alice" logs in
     And "Alice" creates the following resource
@@ -241,6 +229,9 @@ Feature: Work with an rclone-crypt encrypted vault
     Given "Admin" creates following user using API
       | id    |
       | Brian |
+    And "Admin" assigns following role to the users using API
+      | id    | role        |
+      | Alice | Space Admin |
     And "Alice" creates the project space using API "ourspace"
     When "Alice" logs in
     And "Alice" navigates to the project space "ourspace"
