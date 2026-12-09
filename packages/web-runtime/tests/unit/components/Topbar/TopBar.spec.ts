@@ -55,6 +55,25 @@ describe('Top Bar component', () => {
       const { wrapper } = getWrapper({ hideLogo: true })
       expect(wrapper.find('router-link-stub').exists()).toBeFalsy()
     })
+    it('links to the configured logo link', () => {
+      const { wrapper } = getWrapper({ theme: { logoLink: 'https://example.com' } })
+      expect(wrapper.find('router-link-stub').exists()).toBeFalsy()
+      expect(wrapper.find('.oc-logo-wrapper a').attributes('href')).toBe('https://example.com')
+    })
+    it('ignores the configured logo link in embed mode', () => {
+      mockUseEmbedMode.mockReturnValueOnce({ isEnabled: computed(() => true) })
+      const { wrapper } = getWrapper({ theme: { logoLink: 'https://example.com' } })
+      expect(wrapper.find('router-link-stub').exists()).toBeTruthy()
+      expect(wrapper.find('.oc-logo-wrapper a').exists()).toBeFalsy()
+    })
+    it('names the logo link target in its alt text', () => {
+      const { wrapper } = getWrapper({
+        theme: { name: 'OpenCloud', logoLink: 'https://example.com' }
+      })
+      expect(wrapper.find('.oc-logo-image').attributes('alt')).toBe(
+        'Navigate to https://example.com'
+      )
+    })
   })
   describe('sidebar toggle', () => {
     it('is enabled on a files route', () => {
@@ -112,11 +131,11 @@ describe('Top Bar component', () => {
       { easyLanguage: 'https://easy-language.url' },
       { signLanguage: 'https://sign-language.url' }
     ])('shows if a url is set (%o)', (urls) => {
-      const { wrapper } = getWrapper({ themeUrls: urls })
+      const { wrapper } = getWrapper({ theme: { urls } })
       expect(wrapper.find('universal-access-dropdown-stub').exists()).toBeTruthy()
     })
     it('hides if no url is set', () => {
-      const { wrapper } = getWrapper({ themeUrls: {} })
+      const { wrapper } = getWrapper({ theme: { urls: {} } })
       expect(wrapper.find('universal-access-dropdown-stub').exists()).toBeFalsy()
     })
   })
@@ -174,14 +193,14 @@ const getWrapper = ({
   guestContextReady = false,
   hideLogo = false,
   currentRoute = mock<RouteLocationNormalizedLoaded>({ name: '', path: '', matched: [] }),
-  themeUrls
+  theme
 }: {
   capabilities?: Partial<Capabilities['capabilities']>
   userContextReady?: boolean
   guestContextReady?: boolean
   hideLogo?: boolean
   currentRoute?: RouteLocationNormalizedLoaded
-  themeUrls?: WebThemeType['urls']
+  theme?: Partial<WebThemeType>
 } = {}) => {
   const mocks = { ...defaultComponentMocks({ currentRoute }) }
 
@@ -190,7 +209,7 @@ const getWrapper = ({
       authState: { userContextReady, guestContextReady },
       capabilityState: { capabilities },
       configState: { options: { disableFeedbackLink: false, hideLogo } },
-      ...(themeUrls && { themeState: { currentTheme: { urls: themeUrls } as WebThemeType } })
+      ...(theme && { themeState: { currentTheme: theme as WebThemeType } })
     }
   })
 
