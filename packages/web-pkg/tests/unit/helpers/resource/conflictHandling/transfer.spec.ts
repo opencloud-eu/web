@@ -1069,13 +1069,17 @@ describe('resourcesTransfer', () => {
       resource,
       target,
       targetItems,
-      space = targetSpace
+      space = targetSpace,
+      source = sourceSpace,
+      currentFolderStorageId
     }: {
       currentFolder: string
       resource: string
       target: string
       targetItems: string[]
       space?: SpaceResource
+      source?: SpaceResource
+      currentFolderStorageId?: string
     }) {
       const folder = {
         id: resource,
@@ -1084,11 +1088,11 @@ describe('resourcesTransfer', () => {
         type: 'folder'
       }
       const transfer = new ResourceTransfer(
-        sourceSpace,
+        source,
         [folder],
         space,
         { id: target, path: target, webDavPath: target },
-        computed(() => mock<Resource>({ path: currentFolder })),
+        computed(() => ({ path: currentFolder, storageId: currentFolderStorageId }) as Resource),
         clientServiceMock,
         vi.fn(),
         vi.fn()
@@ -1150,6 +1154,48 @@ describe('resourcesTransfer', () => {
           space: buildSpace({ id: 'other-space' } as unknown as Drive)
         })
       ).toBe(false)
+    })
+
+    const replaceAncestor = {
+      currentFolder: '/a/b',
+      resource: '/X/a',
+      target: '/',
+      targetItems: ['/a', '/X']
+    }
+
+    describe.each(['personal', 'project'])('in a %s space', (driveType) => {
+      const space = buildSpace({ id: 'space-id', driveType } as Drive)
+
+      it('is true when the current folder is in the target space', () => {
+        expect(
+          check({ ...replaceAncestor, space, source: space, currentFolderStorageId: 'space-id' })
+        ).toBe(true)
+      })
+      it('is false when the current folder is in another space', () => {
+        expect(
+          check({
+            ...replaceAncestor,
+            space,
+            source: space,
+            currentFolderStorageId: 'other-space-id'
+          })
+        ).toBe(false)
+      })
+      it('is true when the current folder has no storage id', () => {
+        expect(check({ ...replaceAncestor, space, source: space })).toBe(true)
+      })
+    })
+
+    it('is true in a share space, whose id is no storage id of its resources', () => {
+      const space = buildSpace({ id: 'share-id', driveType: 'share' } as Drive)
+      expect(
+        check({
+          ...replaceAncestor,
+          space,
+          source: space,
+          currentFolderStorageId: 'owner-space-id'
+        })
+      ).toBe(true)
     })
   })
 })
