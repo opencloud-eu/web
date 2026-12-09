@@ -1,5 +1,15 @@
 # Changelog
 
+## [8.2.5](https://github.com/opencloud-eu/web/releases/tag/v8.2.5) - 2026-12-09
+
+### ❤️ Thanks to all contributors! ❤️
+
+@v-scharf
+
+### 📦️ Dependencies
+
+- [stable-8.2][full-ci] chore: bump opencloud for tests to v9.1.2 [[#4767](https://github.com/opencloud-eu/web/pull/4767)]
+
 ## [8.2.4](https://github.com/opencloud-eu/web/releases/tag/v8.2.4) - 2026-12-08
 
 ### ❤️ Thanks to all contributors! ❤️
