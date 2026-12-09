@@ -10,8 +10,8 @@ describe('getExtensionNavItems', () => {
   function getExtensionRegistry() {
     const extensionRegistry = mock<ExtensionRegistry>()
     extensionRegistry.requestExtensions.mockReturnValue([
-      { navItem: userItem } as SidebarNavExtension,
-      { navItem: guestItem } as SidebarNavExtension
+      { id: 'user-item', navItem: userItem } as SidebarNavExtension,
+      { id: 'guest-item', navItem: guestItem } as SidebarNavExtension
     ])
     return extensionRegistry
   }
@@ -21,7 +21,7 @@ describe('getExtensionNavItems', () => {
       extensionRegistry: getExtensionRegistry(),
       appId: 'files'
     })
-    expect(items).toEqual([userItem])
+    expect(items).toEqual([{ ...userItem, id: 'user-item' }])
   })
   it('returns guest items for the guest context', () => {
     const items = getExtensionNavItems({
@@ -29,6 +29,6 @@ describe('getExtensionNavItems', () => {
       appId: 'files',
       authContext: 'guest'
     })
-    expect(items).toEqual([guestItem])
+    expect(items).toEqual([{ ...guestItem, id: 'guest-item' }])
   })
 })
