@@ -1168,6 +1168,17 @@ describe('resourcesTransfer', () => {
         })
       ).toBe(true)
     })
+    it.each([
+      { name: 'a folder', target: '/B', currentFolder: '/B/a/b', replaced: '/B/a' },
+      { name: 'the space root', target: '/', currentFolder: '/a/b', replaced: '/a' }
+    ])(
+      'is true for a folder from elsewhere replacing an ancestor of the current folder in $name, e.g. dragged in a folder tree',
+      ({ target, currentFolder, replaced }) => {
+        expect(check({ currentFolder, resource: '/X/a', target, targetItems: [replaced] })).toBe(
+          true
+        )
+      }
+    )
     it('is false for a folder that only starts with the same name as an ancestor', () => {
       expect(
         check({

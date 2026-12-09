@@ -1,10 +1,9 @@
 import { Resource, SpaceResource, dirname, isShareSpaceResource } from '@opencloud-eu/web-client'
 import { storeToRefs } from 'pinia'
-import { nextTick, unref } from 'vue'
+import { unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import {
   createFileRouteOptions,
-  eventBus,
   getSucceededTransfers,
   ResourceTransfer,
   TransferData,
@@ -20,7 +19,7 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { groupResourcesBySpace } from '../../helpers/resource'
 import { useMoveResultMessage } from '../actions/useMoveResultMessage'
-import { isFolderAbove, isPathAtOrBelow, normalizePath } from '../../helpers/path'
+import { isFolderAbove, normalizePath } from '../../helpers/path'
 
 export interface MoveResourcesOptions {
   resources: Resource[]
@@ -96,26 +95,9 @@ export function useResourcesMove() {
     return transferType === TransferType.MOVE && !isCommonView()
   }
 
-  // the folder that took the place of the open folder or of a folder above it, e.g. one dragged in
-  // a folder tree and dropped with "Replace". the open folder is gone then.
-  function getReplacementOfOpenFolder(transfers: TransferData[], successful: Resource[]) {
-    const openFolder = unref(currentFolder)
-    if (!openFolder) {
-      return null
-    }
-    const replacing = transfers.find(({ overwrite, targetSpace, path }) => {
-      const isInSpaceOfOpenFolder = targetSpace.id === openFolder.storageId
-      return overwrite && isInSpaceOfOpenFolder && isPathAtOrBelow(openFolder.path, path)
-    })
-    if (!replacing) {
-      return null
-    }
-    const replacement = successful.find(({ id }) => id === replacing.resource.id)
-    return { path: replacing.path, fileId: replacement?.fileId }
-  }
-
   // where the main view goes after a move that took its open folder along: the folder got moved
-  // itself or with a folder above it (e.g. one dragged in a folder tree), or it got replaced
+  // itself or with a folder above it (e.g. one dragged in a folder tree). replacing it or a folder
+  // above it gets refused before the move starts, see ResourceTransfer.
   function getMovedOpenFolderLocation(transferData: TransferData[], successful: Resource[]) {
     const movedOpenFolder = successful.find((resource) =>
       isSameResource(resource, unref(currentFolder))
@@ -127,11 +109,11 @@ export function useResourcesMove() {
     const movedAbove = transfers.find(({ resource }) =>
       isFolderAbove(resource, unref(currentFolder))
     )
-    if (movedAbove) {
-      const { path, fileId } = unref(currentFolder)
-      return { path: `${movedAbove.path}${path.slice(movedAbove.resource.path.length)}`, fileId }
+    if (!movedAbove) {
+      return null
     }
-    return getReplacementOfOpenFolder(transfers, successful)
+    const { path, fileId } = unref(currentFolder)
+    return { path: `${movedAbove.path}${path.slice(movedAbove.resource.path.length)}`, fileId }
   }
 
   // a resource that got replaced in the open folder is listed with another id than the one that
@@ -174,24 +156,10 @@ export function useResourcesMove() {
     }
   }
 
-  // the folder view loads again when its path changes. a folder that replaced the open folder is
-  // at the same path, so the view gets told to load it.
-  async function followOpenFolder(
-    space: SpaceResource,
-    location: { path: string; fileId: string }
-  ) {
-    const isSamePath = location.path === unref(currentFolder).path
-    await router.push(createFileRouteOptions(space, location))
-    if (isSamePath) {
-      await nextTick()
-      eventBus.publish('app.files.list.load')
-    }
-  }
-
   /**
    * a move out of a folder view removes the moved resources from it, or follows the open folder if
-   * it got moved or replaced. a copy into another space, a move into the open folder or a move in
-   * favorites or search results updates the listed resources instead.
+   * it got moved. a copy into another space, a move into the open folder or a move in favorites or
+   * search results updates the listed resources instead.
    */
   function updateResourceView({
     transferData,
@@ -210,7 +178,7 @@ export function useResourcesMove() {
     if (isMoveOutOfFolderView(transferData[0].transferType)) {
       const location = getMovedOpenFolderLocation(transferData, successful)
       if (location) {
-        return followOpenFolder(sourceSpace, location)
+        return router.push(createFileRouteOptions(sourceSpace, location))
       }
 
       resourcesStore.removeResources(successful)
