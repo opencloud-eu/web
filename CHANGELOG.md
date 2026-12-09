@@ -1,5 +1,15 @@
 # Changelog
 
+## [4.2.6](https://github.com/opencloud-eu/web/releases/tag/v4.2.6) - 2026-12-09
+
+### ❤️ Thanks to all contributors! ❤️
+
+@v-scharf
+
+### 📦️ Dependencies
+
+- [stable-4.2][full-ci] chore: bump opencloud for tests to v4.0.11 [[#4762](https://github.com/opencloud-eu/web/pull/4762)]
+
 ## [4.2.5](https://github.com/opencloud-eu/web/releases/tag/v4.2.5) - 2026-12-08
 
 ### ❤️ Thanks to all contributors! ❤️
