@@ -1,5 +1,15 @@
 # Changelog
 
+## [7.1.9](https://github.com/opencloud-eu/web/releases/tag/v7.1.9) - 2026-12-09
+
+### ❤️ Thanks to all contributors! ❤️
+
+@v-scharf
+
+### 📦️ Dependencies
+
+- [stable-7.1][full-ci] chore: bump opencloud for tests to v7.2.7 [[#4766](https://github.com/opencloud-eu/web/pull/4766)]
+
 ## [7.1.8](https://github.com/opencloud-eu/web/releases/tag/v7.1.8) - 2026-12-08
 
 ### ❤️ Thanks to all contributors! ❤️
