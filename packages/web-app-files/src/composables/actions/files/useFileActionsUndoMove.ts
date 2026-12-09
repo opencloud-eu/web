@@ -2,12 +2,14 @@ import { computed, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { storeToRefs } from 'pinia'
 import PQueue from 'p-queue'
-import type { Action } from '@opencloud-eu/web-pkg'
+import type { Action, TransferData } from '@opencloud-eu/web-pkg'
 import {
   canBeMoved,
   createFileRouteOptions,
   isItemInCurrentFolder,
   isSameResource,
+  publishTransferFinished,
+  TransferType,
   useClientService,
   useConfigStore,
   useMessages,
@@ -15,7 +17,7 @@ import {
   useRouter,
   useVaultStore
 } from '@opencloud-eu/web-pkg'
-import { isShareSpaceResource, Resource, SpaceResource } from '@opencloud-eu/web-client'
+import { dirname, isShareSpaceResource, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { getUndoShortcutLabel } from '../useUndoMessage'
 import { useLocationGuard } from '../useLocationGuard'
 
@@ -84,6 +86,29 @@ export const useFileActionsUndoMove = () => {
       })
   }
 
+  // moving back is a move as well, others follow it like any other one, e.g. the folder trees
+  function publishMovedBack(
+    space: SpaceResource,
+    movedResources: MovedResource[],
+    movedBack: MovedResource[]
+  ) {
+    const transferData = movedResources.map<TransferData>(({ original, moved }) => ({
+      resource: moved,
+      sourceSpace: space,
+      targetSpace: space,
+      targetFolder: {
+        id: original.parentFolderId,
+        storageId: original.storageId,
+        path: dirname(original.path),
+        isFolder: true
+      },
+      path: original.path,
+      overwrite: false,
+      transferType: TransferType.MOVE
+    }))
+    publishTransferFinished({ transferData, successful: movedBack.map(({ original }) => original) })
+  }
+
   async function undoMoveHandler({
     space,
     targetFolder,
@@ -115,6 +140,7 @@ export const useFileActionsUndoMove = () => {
 
     const movedBack = results.filter((r) => r.status === 'fulfilled').map(({ value }) => value)
     if (movedBack.length) {
+      publishMovedBack(space, movedResources, movedBack)
       await updateView({ space, targetFolder, movedResources: movedBack })
     }
 
