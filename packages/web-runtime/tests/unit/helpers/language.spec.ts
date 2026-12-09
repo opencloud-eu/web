@@ -68,6 +68,26 @@ describe('language helpers', () => {
     expect(document.documentElement.lang).toBe('de')
   })
 
+  it('falls back to english when browser language is not supported', () => {
+    const lang = resolveInitialLanguage({
+      browserLanguage: 'xx-XX'
+    })
+
+    expect(lang).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+  })
+
+  it('keeps a stored language even if it is not a supported core language', () => {
+    window.localStorage.setItem(currentLanguageLocalStorageKey, 'xx')
+
+    const lang = resolveInitialLanguage({
+      browserLanguage: 'de-DE'
+    })
+
+    expect(lang).toBe('xx')
+    expect(document.documentElement.lang).toBe('xx')
+  })
+
   it('falls back to english when browser language is missing', () => {
     const lang = resolveInitialLanguage({
       browserLanguage: ''
