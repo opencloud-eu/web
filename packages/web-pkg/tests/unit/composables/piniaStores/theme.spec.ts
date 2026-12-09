@@ -354,5 +354,68 @@ describe('useThemeStore', () => {
 
       expect(document.documentElement.dataset.theme).toBe('my-theme')
     })
+
+    describe('theme-color meta tag', () => {
+      function getThemeColor() {
+        return document.querySelector<HTMLMetaElement>("meta[name='theme-color']")?.content
+      }
+
+      afterEach(() => {
+        document.querySelector("meta[name='theme-color']")?.remove()
+        document.documentElement.style.removeProperty('--oc-role-chrome')
+        document.documentElement.style.removeProperty('--oc-role-surface-container')
+      })
+
+      it('uses the chrome color of the theme', () => {
+        const store = useThemeStore()
+        store.setAndApplyTheme({
+          label: 'a',
+          isDark: false,
+          designTokens: { roles: { chrome: '#123456' } }
+        })
+
+        expect(getThemeColor()).toBe('#123456')
+      })
+
+      it('falls back to the surface container color when the theme has no chrome color', () => {
+        const store = useThemeStore()
+        store.setAndApplyTheme({
+          label: 'a',
+          isDark: false,
+          designTokens: { roles: { surfaceContainer: '#abcdef' } }
+        })
+
+        expect(getThemeColor()).toBe('#abcdef')
+      })
+
+      it('updates the existing tag when the theme changes', () => {
+        const store = useThemeStore()
+        store.setAndApplyTheme({
+          label: 'a',
+          isDark: false,
+          designTokens: { roles: { chrome: '#111111' } }
+        })
+        store.setAndApplyTheme({
+          label: 'b',
+          isDark: true,
+          designTokens: { roles: { chrome: '#222222' } }
+        })
+
+        expect(document.querySelectorAll("meta[name='theme-color']")).toHaveLength(1)
+        expect(getThemeColor()).toBe('#222222')
+      })
+
+      it('removes the tag when no chrome color is available', () => {
+        const store = useThemeStore()
+        store.setAndApplyTheme({
+          label: 'a',
+          isDark: false,
+          designTokens: { roles: { chrome: '#111111' } }
+        })
+        store.setAndApplyTheme({ label: 'b', isDark: false, designTokens: {} })
+
+        expect(getThemeColor()).toBeUndefined()
+      })
+    })
   })
 })
