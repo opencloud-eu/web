@@ -10,8 +10,13 @@ describe('AppDetailsInfo', () => {
       ['Author', 'OpenCloud GmbH'],
       ['Version', '2.0.0'],
       ['Requires', 'OpenCloud 6.0.0+'],
+      ['Setup', 'Additional setup required'],
       ['Resources', 'GitHub']
     ])
+  })
+  it('omits the setup row if the app needs no additional setup', () => {
+    const { wrapper } = getWrapper({ requiresSetup: false })
+    expect(getRows(wrapper).map(([label]) => label)).not.toContain('Setup')
   })
   it('renders the supported OpenCloud version range', () => {
     const { wrapper } = getWrapper({
@@ -28,6 +33,7 @@ describe('AppDetailsInfo', () => {
     const { wrapper } = getWrapper({
       authors: [],
       resources: [],
+      requiresSetup: false,
       mostRecentVersion: { version: '2.0.0', url: 'https://example.com/app.zip' }
     })
     expect(getRows(wrapper)).toEqual([['Version', '2.0.0']])
@@ -48,6 +54,7 @@ function getWrapper(app: Partial<App> = {}) {
           ...mock<App>(),
           authors: [{ name: 'OpenCloud GmbH' }],
           resources: [{ label: 'GitHub', url: 'https://github.com/opencloud-eu' }],
+          requiresSetup: true,
           mostRecentVersion: {
             version: '2.0.0',
             url: 'https://example.com/app.zip',

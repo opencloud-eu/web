@@ -83,6 +83,21 @@ describe('useAppsStore', () => {
   })
 
   it.each([
+    ['assumes a setup if the flag is missing', undefined, true],
+    ['takes an explicit true', true, true],
+    ['takes an explicit false', false, false]
+  ])('%s for requiresSetup', async (_, requiresSetup, expected) => {
+    const store = getStore({
+      [repos[0].url]: () => new Response(JSON.stringify({ apps: [{ ...rawApp, requiresSetup }] })),
+      [repos[1].url]: () => new Response(JSON.stringify({ apps: [] }))
+    })
+
+    await store.loadApps()
+
+    expect(store.getById('app').requiresSetup).toBe(expected)
+  })
+
+  it.each([
     ['not a date', 'yesterday'],
     ['a wrong format', '01.09.2026'],
     ['a wrong type', 20260901],

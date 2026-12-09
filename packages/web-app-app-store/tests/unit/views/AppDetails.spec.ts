@@ -39,6 +39,7 @@ const app: App = {
   screenshots: [],
   coverImage: undefined,
   badge: undefined,
+  requiresSetup: false,
   versions: [{ version: '1.0.0', url: 'https://example.com/app.zip' }],
   mostRecentVersion: { version: '1.0.0', url: 'https://example.com/app.zip' }
 }
@@ -47,7 +48,9 @@ const selectors = {
   notFound: '#app-store-app-not-found',
   details: '.app-details',
   title: '.app-details-title',
-  description: '.app-details-description'
+  description: '.app-details-description',
+  setupHint: '.app-setup-hint',
+  infoRowLabel: '.app-details-info-row dt'
 }
 
 describe('AppDetails', () => {
@@ -86,6 +89,24 @@ describe('AppDetails', () => {
     expect(wrapper.findComponent({ name: 'TextEditorViewer' }).attributes('aria-label')).toBe(
       'App description'
     )
+  })
+  describe('additional setup', () => {
+    function getInfoRowLabels(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
+      return wrapper.findAll(selectors.infoRowLabel).map((label) => label.text())
+    }
+    it('shows the hint and the info row if the app requires setup', () => {
+      const { wrapper } = getWrapper({ ...app, requiresSetup: true })
+      const hint = wrapper.find(selectors.setupHint)
+      expect(hint.exists()).toBeTruthy()
+      expect(hint.find('h2').text()).toBe('Additional setup required')
+      expect(hint.attributes('aria-labelledby')).toBe(hint.find('h2').attributes('id'))
+      expect(getInfoRowLabels(wrapper)).toContain('Setup')
+    })
+    it('shows neither the hint nor the info row if the app requires no setup', () => {
+      const { wrapper } = getWrapper(app)
+      expect(wrapper.find(selectors.setupHint).exists()).toBeFalsy()
+      expect(getInfoRowLabels(wrapper)).not.toContain('Setup')
+    })
   })
   describe('back link', () => {
     it('returns to the previous list including its filters', () => {
