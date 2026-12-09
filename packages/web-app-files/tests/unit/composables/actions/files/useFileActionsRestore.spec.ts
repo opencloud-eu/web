@@ -6,10 +6,13 @@ import {
   RouteLocation
 } from '@opencloud-eu/web-test-helpers'
 import {
+  FileActionOptions,
   ConflictDialog,
+  eventBus,
   getVaultClaim,
   getVaultNameMaxBytes,
   resolveVaultEngine,
+  resourcesChangedEventTopic,
   ResolveConflict,
   ResolveStrategy,
   useMessages,
@@ -104,6 +107,59 @@ describe('restore', () => {
       })
     })
 
+    describe('when done', () => {
+      it('reports the restore after the view got updated, then reloads the quota', async () => {
+        const resourcesToRestore = [{ id: '1', path: '/a/1' }] as TrashResource[]
+        const publish = vi.spyOn(eventBus, 'publish')
+        const viewUpdate = Promise.withResolvers<void>()
+        const onRestoreComplete = vi.fn().mockReturnValue(viewUpdate.promise)
+        const { instance, mocks } = getWrapper({
+          onRestoreComplete,
+          restoreResult: { successful: resourcesToRestore, failed: [] }
+        })
+        const { getDrive } = mocks.$clientService.graphAuthenticated.drives
+
+        instance.restoreResources(mocks.space, resourcesToRestore, ['/a'])
+        await flushPromises()
+
+        expect(onRestoreComplete).toHaveBeenCalledOnce()
+        expect(publish).not.toHaveBeenCalledWith(resourcesChangedEventTopic, expect.anything())
+        expect(getDrive).not.toHaveBeenCalled()
+
+        viewUpdate.resolve()
+        await flushPromises()
+
+        expect(publish).toHaveBeenCalledWith(resourcesChangedEventTopic, {
+          kind: 'restored',
+          space: mocks.space,
+          resources: resourcesToRestore,
+          createdFolderPaths: ['/a']
+        })
+        const publishCall = publish.mock.calls.findIndex(([topic]) => {
+          return topic === resourcesChangedEventTopic
+        })
+        const publishOrder = publish.mock.invocationCallOrder[publishCall]
+        const { removeResources } = useResourcesStore()
+        expect(vi.mocked(removeResources).mock.invocationCallOrder[0]).toBeLessThan(publishOrder)
+        expect(vi.mocked(getDrive).mock.invocationCallOrder[0]).toBeGreaterThan(publishOrder)
+      })
+      it('reports the restore also when the view update fails', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const resourcesToRestore = [{ id: '1', path: '/a/1' }] as TrashResource[]
+        const publish = vi.spyOn(eventBus, 'publish')
+        const onRestoreComplete = vi.fn().mockRejectedValue(new Error('list failed'))
+        const { instance, mocks } = getWrapper({
+          onRestoreComplete,
+          restoreResult: { successful: resourcesToRestore, failed: [] }
+        })
+
+        instance.restoreResources(mocks.space, resourcesToRestore, [])
+        await flushPromises()
+
+        expect(onRestoreComplete).toHaveBeenCalledOnce()
+        expect(publish).toHaveBeenCalledWith(resourcesChangedEventTopic, expect.anything())
+      })
+    })
     it('should show message on error', () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined)
       const resourcesToRestore = [{ id: '1', path: '/1' }] as TrashResource[]
@@ -740,9 +796,11 @@ describe('restore', () => {
 function getWrapper({
   driveType = 'personal',
   restoreResult = { successful: [], failed: [] },
+  onRestoreComplete,
   setup
 }: {
   driveType?: string
+  onRestoreComplete?: (result: FileActionOptions) => void | Promise<void>
   restoreResult?: {
     successful: TrashResource[]
     failed: { resource: TrashResource; error: HttpError }[]
@@ -780,7 +838,7 @@ function getWrapper({
   let instance: ReturnType<typeof useFileActionsRestore>
   const wrapper = getComposableWrapper(
     () => {
-      instance = useFileActionsRestore()
+      instance = useFileActionsRestore({ onRestoreComplete })
       setup?.(instance, {
         space: mocks.space,
         router: mocks.$router,

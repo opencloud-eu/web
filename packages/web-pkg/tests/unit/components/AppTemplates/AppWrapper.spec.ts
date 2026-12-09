@@ -27,6 +27,7 @@ import type { ApplicationFileExtension } from '../../../../src/apps'
 import { eventBus, LoadingService } from '../../../../src/services'
 import { ResourceNotFoundError } from '../../../../src/errors'
 import type { AuthServiceInterface } from '../../../../src/composables/authContext'
+import { type ResourcesChangedEvent, resourcesChangedEventTopic } from '../../../../src/helpers'
 import {
   type CustomComponentExtension,
   useExtensionRegistry,
@@ -343,8 +344,8 @@ function setup({
       config: { errorHandler }
     }
   })
-  const [, onResourcesDeleted] = subscribeSpy.mock.calls.find(
-    ([topic]) => topic === 'runtime.resource.deleted'
+  const [, onResourcesChanged] = subscribeSpy.mock.calls.find(
+    ([topic]) => topic === resourcesChangedEventTopic
   )
   subscribeSpy.mockRestore()
 
@@ -423,7 +424,11 @@ function setup({
     },
     /** The move to the trash went through. */
     resourcesDeleted(resources: Resource[]) {
-      onResourcesDeleted(resources)
+      onResourcesChanged({ kind: 'deleted', space: mock<SpaceResource>(), resources })
+    },
+    /** Own changes of resources other than deletes went through. */
+    resourcesChanged(event: ResourcesChangedEvent) {
+      onResourcesChanged(event)
     },
     async edit(content: string) {
       slotProps['onUpdate:currentContent'](content)
@@ -1663,6 +1668,23 @@ describe('AppWrapper — deleting the open file', () => {
 
     expect(dispatchModal).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Unsaved changes' })
+    )
+  })
+
+  it.each<ResourcesChangedEvent>([
+    { kind: 'renamed', space: mock<SpaceResource>(), resource: FILE_A, oldPath: '/old.md' },
+    { kind: 'restored', space: mock<SpaceResource>(), resources: [FILE_A], createdFolderPaths: [] }
+  ])('keeps the file open and saving after it got $kind', async (event) => {
+    const s = await openFile()
+
+    s.resourcesChanged(event)
+    await s.edit('edited content')
+    await s.pressCtrlS()
+
+    expect(s.closeApp).not.toHaveBeenCalled()
+    expect(s.putFileContents).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ content: 'edited content' })
     )
   })
 
