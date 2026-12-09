@@ -7,7 +7,7 @@
     <div class="flex items-center flex-start gap-2.5 sm:gap-5 col-1 oc-logo-wrapper">
       <custom-component-target :extension-point="topBarLeftExtensionPoint" />
       <sidebar-nav-mobile class="flex" />
-      <router-link v-if="!hideLogo" :to="homeLink">
+      <component :is="logoLink ? 'a' : 'router-link'" v-if="!hideLogo" v-bind="logoLinkAttrs">
         <picture>
           <source :srcset="logoMobileWithVersion" media="(max-width: 959px)" />
           <oc-image
@@ -16,7 +16,7 @@
             class="oc-logo-image align-middle ms-1 h-[28px] md:h-[36px] w-auto select-none"
           />
         </picture>
-      </router-link>
+      </component>
     </div>
     <div class="topbar-center flex justify-end sm:justify-center col-2">
       <custom-component-target :extension-point="topBarCenterExtensionPoint" />
@@ -130,11 +130,29 @@ const homeLink = computed(() => {
   return '/'
 })
 
+// an external link would navigate the embedding iframe away
+const logoLink = computed(() => {
+  if (unref(isEmbedModeEnabled)) {
+    return undefined
+  }
+  return unref(currentTheme).logoLink
+})
+
+const logoLinkAttrs = computed(() => {
+  if (unref(logoLink)) {
+    return { href: unref(logoLink) }
+  }
+  return { to: unref(homeLink) }
+})
+
 const isSideBarToggleVisible = computed(() => {
   return authStore.userContextReady || authStore.publicLinkContextReady || authStore.isGuestContext
 })
 
 const sidebarLogoAlt = computed(() => {
+  if (unref(logoLink)) {
+    return $gettext('Navigate to %{ target }', { target: unref(logoLink) })
+  }
   if (authStore.publicLinkContextReady && !authStore.userContextReady) {
     return $gettext('Navigate to public link root')
   }
