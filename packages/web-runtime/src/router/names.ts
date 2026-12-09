@@ -11,3 +11,13 @@ export const routeNames = {
   account: 'account',
   notFound: 'notFound'
 }
+
+/** Routes that only redirect on to somewhere else. */
+export const redirectOnlyRouteNames: string[] = [
+  routeNames.oidcCallback,
+  routeNames.resolvePrivateLink,
+  routeNames.resolvePublicLink,
+  routeNames.resolvePublicOcmLink,
+  routeNames.resolveGuestLink,
+  routeNames.renewGuestLink
+]

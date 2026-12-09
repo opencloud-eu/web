@@ -29,7 +29,6 @@ function setup({
   isSideBarOpen = true,
   activePanel = documentPropertiesPanelName as string | null
 } = {}) {
-  localStorage.setItem('oc_sideBarOpen', String(isSideBarOpen))
   const pdfDocument = mock<PDFDocumentProxy>()
   const pageNumber = ref(2)
   let showProperties: () => void
@@ -44,7 +43,11 @@ function setup({
         rotation: ref(90)
       }))
     },
-    { pluginOptions: { piniaOptions: { sideBarStore: { sideBarActivePanel: activePanel } } } }
+    {
+      pluginOptions: {
+        piniaOptions: { sideBarStore: { isSideBarOpen, sideBarActivePanel: activePanel } }
+      }
+    }
   )
   unmount = () => wrapper.unmount()
   return { pdfDocument, pageNumber, showProperties, sideBar }
