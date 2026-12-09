@@ -858,6 +858,17 @@ describe('ResourceTable', () => {
     })
   })
 
+  describe('caption', () => {
+    it('names the table "Files" for files', () => {
+      const { wrapper } = getMountedWrapper()
+      expect(wrapper.find('caption').text()).toContain('Files')
+    })
+    it('names the table "Spaces" for spaces', () => {
+      const { wrapper } = getMountedWrapper({ props: { resourceType: 'space' } })
+      expect(wrapper.find('caption').text()).toContain('Spaces')
+    })
+  })
+
   describe('quota fields', () => {
     it('are displayed if the first space comes without the used quota', () => {
       const space = (id: string, spaceQuota: SpaceResource['spaceQuota']) =>

@@ -24,6 +24,7 @@
     :sort-dir="sortDir"
     :lazy="lazy"
     :scroll-container="scrollContainer"
+    :caption="tableCaption"
     padding-x="medium"
     @highlight="fileContainerClicked({ resource: $event[0], event: $event[1] })"
     @contextmenu-clicked="
@@ -431,6 +432,9 @@ const {
 } = useFolderLink({ space: ref(space) })
 const { isSticky } = useIsTopBarSticky()
 const { $gettext, $ngettext, current: currentLanguage } = useGettext()
+const tableCaption = computed(() =>
+  resourceType === 'space' ? $gettext('Spaces') : $gettext('Files')
+)
 const { isLocationPicker, isFilePicker } = useEmbedMode()
 const {
   disabledResources,

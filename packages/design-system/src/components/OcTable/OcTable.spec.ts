@@ -69,6 +69,45 @@ describe('OcTable', () => {
     expect(wrapper.findAll('.slot-header').length).toBe(1)
   })
 
+  describe('caption', () => {
+    it('renders no caption without a caption and without sortable fields', () => {
+      const wrapper = mount(Table, {
+        global: { plugins: defaultPlugins() },
+        props: { fields, data }
+      })
+
+      expect(wrapper.find('caption').exists()).toBe(false)
+    })
+
+    it('renders the given caption for screen readers', () => {
+      const wrapper = mount(Table, {
+        global: { plugins: defaultPlugins() },
+        props: { fields, data, caption: 'Files' }
+      })
+
+      expect(wrapper.find('caption').classes()).toContain('sr-only')
+      expect(wrapper.find('caption').text()).toBe('Files')
+    })
+
+    it('explains the sortable column headers', () => {
+      const wrapper = mount(Table, {
+        global: { plugins: defaultPlugins() },
+        props: { fields: [{ ...fields[0], sortable: true }], data, caption: 'Files' }
+      })
+
+      expect(wrapper.find('caption').text()).toBe('Files Column headers with buttons are sortable.')
+    })
+
+    it('does not explain sorting when the header is hidden', () => {
+      const wrapper = mount(Table, {
+        global: { plugins: defaultPlugins() },
+        props: { fields: [{ ...fields[0], sortable: true }], data, hasHeader: false }
+      })
+
+      expect(wrapper.find('caption').exists()).toBe(false)
+    })
+  })
+
   it('hides header', () => {
     const wrapper = shallowMount(Table, {
       global: { plugins: defaultPlugins() },

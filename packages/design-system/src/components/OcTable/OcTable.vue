@@ -1,5 +1,6 @@
 <template>
   <table v-bind="extractTableProps()" class="has-item-context-menu">
+    <caption v-if="captionText" class="sr-only" v-text="captionText" />
     <oc-thead v-if="hasHeader">
       <oc-tr class="oc-table-header-row h-10.5">
         <oc-th
@@ -9,7 +10,6 @@
         >
           <oc-button
             v-if="field.sortable"
-            :aria-label="getSortLabel(extractFieldTitle(field))"
             appearance="raw"
             justify-content="left"
             class="oc-button-sort w-full hover:underline"
@@ -103,7 +103,7 @@
 </template>
 
 <script setup lang="ts">
-import { ComponentPublicInstance, computed } from 'vue'
+import { ComponentPublicInstance, computed, unref } from 'vue'
 import OcThead from '../OcTableHead/OcTableHead.vue'
 import OcTbody from '../OcTableBody/OcTableBody.vue'
 import OcTr from '../OcTableTr/OcTableTr.vue'
@@ -216,6 +216,10 @@ export interface Props {
    * @default false
    */
   sticky?: boolean
+  /**
+   * @docs Accessible name of the table, only visible to screen readers.
+   */
+  caption?: string
 }
 
 export interface Emits {
@@ -299,7 +303,8 @@ const {
   paddingX = 'small',
   sortBy,
   sortDir,
-  sticky = false
+  sticky = false,
+  caption = ''
 } = defineProps<Props>()
 
 const emit = defineEmits<Emits>()
@@ -403,20 +408,20 @@ const defaultIsDisabled = (item: Item) => {
   return disabledSet.value.has(item[idKey as keyof Item])
 }
 
-const getSortLabel = (name: string) => {
-  return $gettext('Sort by %{ name }', { name })
-}
+const hasSortableHeader = computed(() => hasHeader && fields.some(fieldIsSortable))
+const captionText = computed(() => {
+  const sortHint = unref(hasSortableHeader)
+    ? $gettext('Column headers with buttons are sortable.')
+    : ''
+  return [caption, sortHint].filter(Boolean).join(' ')
+})
 
+// only the sorted column gets aria-sort, so screen readers don't announce "none" on every header
 const extractSortThProps = (props: Record<string, string>, field: FieldType) => {
-  if (!fieldIsSortable(field)) {
+  if (!fieldIsSortable(field) || sortBy !== field.name) {
     return
   }
-
-  let sort = 'none'
-  if (sortBy === field.name) {
-    sort = sortDir === SortDir.Asc ? 'ascending' : 'descending'
-  }
-  props['aria-sort'] = sort
+  props['aria-sort'] = sortDir === SortDir.Asc ? 'ascending' : 'descending'
 }
 
 const fieldIsSortable = ({ sortable }: FieldType) => {
