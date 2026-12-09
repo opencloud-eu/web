@@ -1,4 +1,16 @@
-import { getResourceIconName } from '../../../../src/helpers/resource/icon'
+import {
+  createDefaultFileIconMapping,
+  getResourceIconName
+} from '../../../../src/helpers/resource/icon'
+
+describe('createDefaultFileIconMapping', () => {
+  it.each(['vsd', 'vsdm', 'vsdx', 'vss', 'vssm', 'vssx', 'vst', 'vstm', 'vstx'])(
+    'maps the Visio extension "%s" to the diagram icon',
+    (extension) => {
+      expect(createDefaultFileIconMapping()[extension]).toBe('resource-type-drawio')
+    }
+  )
+})
 
 describe('getResourceIconName', () => {
   it.each([
