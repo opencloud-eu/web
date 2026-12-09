@@ -13,6 +13,11 @@ import { Ref, unref } from 'vue'
 import type { Language } from 'vue3-gettext'
 import { HttpError, basename, isPublicSpaceResource, urlJoin } from '@opencloud-eu/web-client'
 
+// compare with a trailing slash, so that "/a" is no ancestor of "/ab" and "/" is the ancestor of all
+function withTrailingSlash(path: string) {
+  return path.endsWith('/') ? path : `${path}/`
+}
+
 export class ResourceTransfer extends ConflictDialog {
   constructor(
     private sourceSpace: SpaceResource,
@@ -34,7 +39,7 @@ export class ResourceTransfer extends ConflictDialog {
     return this.resourcesToMove.some(
       (resource: Resource) =>
         this.targetFolder.path === resource.path ||
-        this.targetFolder.path.startsWith(`${resource.path}/`)
+        this.targetFolder.path.startsWith(withTrailingSlash(resource.path))
     )
   }
 
@@ -244,8 +249,6 @@ export class ResourceTransfer extends ConflictDialog {
     const folderName = basename(resource.path)
     const newPath = urlJoin(targetFolder.path, folderName)
 
-    // compare with a trailing slash, so that "/a" is no ancestor of "/ab"
-    const withTrailingSlash = (path: string) => (path.endsWith('/') ? path : `${path}/`)
     const isCurrentFolderOrAncestor = withTrailingSlash(currentFolderPath).startsWith(
       withTrailingSlash(newPath)
     )
