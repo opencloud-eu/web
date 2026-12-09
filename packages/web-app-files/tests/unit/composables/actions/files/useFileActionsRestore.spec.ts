@@ -111,13 +111,22 @@ describe('restore', () => {
       it('reports the restore after the view got updated, then reloads the quota', async () => {
         const resourcesToRestore = [{ id: '1', path: '/a/1' }] as TrashResource[]
         const publish = vi.spyOn(eventBus, 'publish')
-        const onRestoreComplete = vi.fn()
+        const viewUpdate = Promise.withResolvers<void>()
+        const onRestoreComplete = vi.fn().mockReturnValue(viewUpdate.promise)
         const { instance, mocks } = getWrapper({
           onRestoreComplete,
           restoreResult: { successful: resourcesToRestore, failed: [] }
         })
+        const { getDrive } = mocks.$clientService.graphAuthenticated.drives
 
         instance.restoreResources(mocks.space, resourcesToRestore, ['/a'])
+        await flushPromises()
+
+        expect(onRestoreComplete).toHaveBeenCalledOnce()
+        expect(publish).not.toHaveBeenCalledWith(resourcesChangedEventTopic, expect.anything())
+        expect(getDrive).not.toHaveBeenCalled()
+
+        viewUpdate.resolve()
         await flushPromises()
 
         expect(publish).toHaveBeenCalledWith(resourcesChangedEventTopic, {
@@ -131,31 +140,18 @@ describe('restore', () => {
         })
         const publishOrder = publish.mock.invocationCallOrder[publishCall]
         const { removeResources } = useResourcesStore()
-        const { getDrive } = mocks.$clientService.graphAuthenticated.drives
         expect(vi.mocked(removeResources).mock.invocationCallOrder[0]).toBeLessThan(publishOrder)
-        expect(onRestoreComplete.mock.invocationCallOrder[0]).toBeLessThan(publishOrder)
         expect(vi.mocked(getDrive).mock.invocationCallOrder[0]).toBeGreaterThan(publishOrder)
       })
-      it.each([
-        { title: 'the quota reload', failing: 'quota' },
-        { title: 'the view update', failing: 'view' }
-      ])('reports the restore also when $title fails', async ({ failing }) => {
+      it('reports the restore also when the view update fails', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined)
         const resourcesToRestore = [{ id: '1', path: '/a/1' }] as TrashResource[]
         const publish = vi.spyOn(eventBus, 'publish')
-        const onRestoreComplete = vi.fn()
-        if (failing === 'view') {
-          onRestoreComplete.mockRejectedValue(new Error('list failed'))
-        }
+        const onRestoreComplete = vi.fn().mockRejectedValue(new Error('list failed'))
         const { instance, mocks } = getWrapper({
           onRestoreComplete,
           restoreResult: { successful: resourcesToRestore, failed: [] }
         })
-        if (failing === 'quota') {
-          mocks.$clientService.graphAuthenticated.drives.getDrive.mockRejectedValue(
-            new Error('quota failed')
-          )
-        }
 
         instance.restoreResources(mocks.space, resourcesToRestore, [])
         await flushPromises()

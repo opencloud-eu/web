@@ -16,8 +16,7 @@ import {
   useResourcesStore,
   encryptResourcePathsForServer,
   useDeleteWorker,
-  publishResourcesChanged,
-  eventBus
+  publishResourcesChanged
 } from '@opencloud-eu/web-pkg'
 import { Resource, SpaceResource, dirname } from '@opencloud-eu/web-client'
 import { isFolderAbove } from '../../helpers/path'
@@ -260,8 +259,6 @@ export const useFileActionsDeleteResources = () => {
               space: spaceForDeletion,
               resources: deletedResources
             })
-            /** @deprecated for extensions that still listen to it, use resourcesChangedEventTopic */
-            eventBus.publish('runtime.resource.deleted', deletedResources)
           }
 
           // the open folder is gone, by itself or with a folder above it (e.g. one dragged out of a
