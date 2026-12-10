@@ -10,6 +10,10 @@
         v-model="model"
         :class="inputClass"
         :aria-label="label"
+        :role="popupId ? 'combobox' : undefined"
+        :aria-autocomplete="popupId ? 'list' : undefined"
+        :aria-controls="popupId || undefined"
+        :aria-activedescendant="(popupId && activeDescendantId) || undefined"
         :disabled="loading"
         :placeholder="placeholder"
         type="search"
@@ -142,6 +146,14 @@ export interface Props {
    * @docs The handler for the cancel button.
    */
   cancelHandler?: () => void
+  /**
+   * @docs The id of a listbox or grid with suggestions for the search term. Turns the input into a combobox that controls it. The popup may be absent while it is closed. The `aria-expanded` state is left to the drop that has the input as its toggle.
+   */
+  popupId?: string
+  /**
+   * @docs The id of the active option or cell in the popup of `popupId`, while the focus stays in the input. Ignored without `popupId`.
+   */
+  activeDescendantId?: string
 }
 
 export interface Emits {
@@ -184,7 +196,9 @@ const {
   cancelButtonAppearance = 'raw',
   cancelButtonColorRole = 'secondary',
   isRounded = true,
-  cancelHandler = () => {}
+  cancelHandler = () => {},
+  popupId = '',
+  activeDescendantId = ''
 } = defineProps<Props>()
 
 const model = defineModel<string>({ default: '' })
