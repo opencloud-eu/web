@@ -1,6 +1,5 @@
 export * from './useNavTreeDrop'
 export * from './useNavTreeExpand'
-export * from './useNavTreeKeyboard'
 export * from './useNavTreeLoader'
 export * from './useNavTreeLocation'
 export * from './useNavTreeReveal'
