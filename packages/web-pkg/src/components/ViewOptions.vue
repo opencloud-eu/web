@@ -171,7 +171,10 @@ const isTrashOverViewLocation = useActiveLocation(isLocationTrashActive, 'files-
 const currentPageQuery = useRouteQuery('page', '1')
 const itemsPerPage = useItemsPerPage(perPageDefault)
 
-const viewMode = useViewMode()
+const storedViewMode = useViewMode()
+const viewMode = computed(
+  () => (viewModes.find(({ name }) => name === unref(storedViewMode)) ?? viewModes[0])?.name
+)
 const viewSize = useViewSize()
 const viewSizeMax = useViewSizeMax()
 
@@ -223,7 +226,7 @@ const setItemsPerPage = (value: PageSizeOption) => {
 }
 
 const setViewMode = (mode: FolderView) => {
-  viewMode.value = mode.name
+  storedViewMode.value = mode.name
 }
 
 const hiddenFilesShownModel = computed({

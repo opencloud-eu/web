@@ -218,6 +218,17 @@ describe('ViewOptions component', () => {
         FolderViewModeConstants.name.table
       )
     })
+    it('selects the first view mode if the stored one is unknown', () => {
+      const { wrapper } = getWrapper({
+        props: { viewModes: getTileViewModes() },
+        viewMode: 'resource-table-condensed'
+      })
+
+      expect(wrapper.findComponent(ViewModeSwitch).props('currentViewMode')).toBe(
+        FolderViewModeConstants.name.tiles
+      )
+      expect(wrapper.find(selectors.tileSizeSlider).exists()).toBeTruthy()
+    })
     it('does not touch the stored view mode and tile size without view modes', async () => {
       const { wrapper } = getWrapper({
         viewMode: FolderViewModeConstants.name.tiles,
