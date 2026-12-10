@@ -26,7 +26,7 @@ const { announcement = '', level = 'polite' } = defineProps<Props>()
 const ANNOUNCEMENT_DELAY = 100
 
 const text = ref(announcement)
-const { start, stop } = useTimeoutFn(
+const { start, stop, isPending } = useTimeoutFn(
   (message: string) => {
     text.value = message
   },
@@ -50,5 +50,5 @@ watch(
   }
 )
 
-defineExpose({ announce })
+defineExpose({ announce, isPending })
 </script>

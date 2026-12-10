@@ -4,7 +4,7 @@
     class="flex flex-wrap oc-notification-message shadow-sm/10 rounded-xl border break-keep bg-role-surface motion-safe:animate-fade-in relative"
     :class="classes"
   >
-    <div class="flex flex-wrap items-center flex-1" :role="role" :aria-live="ariaLive">
+    <div class="flex flex-wrap items-center flex-1">
       <div class="flex items-center justify-between w-full">
         <div class="flex items-center">
           <oc-icon v-if="showInfoIcon" name="information" fill-type="line" class="me-2" />
@@ -40,7 +40,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, unref, useTemplateRef, watch } from 'vue'
+import { ref, computed, useTemplateRef, watch } from 'vue'
 import { useElementHover, useFocusWithin, useTimeoutFn } from '@vueuse/core'
 import OcIcon from '../OcIcon/OcIcon.vue'
 import OcButton from '../OcButton/OcButton.vue'
@@ -106,9 +106,6 @@ const rootRef = useTemplateRef<HTMLElement>('rootRef')
 const showErrorLog = ref(false)
 
 const classes = computed(() => `oc-notification-message-${status}`)
-const isStatusDanger = computed(() => status === 'danger')
-const role = computed(() => (unref(isStatusDanger) ? 'alert' : 'status'))
-const ariaLive = computed(() => (unref(isStatusDanger) ? 'assertive' : 'polite'))
 
 const close = () => {
   emit('close')
