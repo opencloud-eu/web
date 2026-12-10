@@ -5,34 +5,26 @@ import { AppNavigationItemDrop, useSpacesStore } from '@opencloud-eu/web-pkg'
 import { getNavTreeDropRefusalMessage } from '../../helpers/sidebarNavTreeDrop'
 import { useNavTreeDrop } from './useNavTreeDrop'
 
-export interface NavItemDrag {
-  drop: AppNavigationItemDrop
-  expandOnDragOver: (event: DragEvent) => boolean
-}
-
 /**
  * The Personal nav item is a drop target for the root of the personal space, the same as its
  * node would be, and expands while a drag that could go into it rests on it.
  */
-export function usePersonalNavItemDrag(): NavItemDrag {
+export function usePersonalNavItemDrop(): AppNavigationItemDrop {
   const spacesStore = useSpacesStore()
-  const { getDropTarget, canExpandOnDragOver } = useNavTreeDrop()
+  const { getDropTarget } = useNavTreeDrop()
 
-  // the personal space isn't known before the spaces got loaded. one target object, so the
-  // evaluation of a dragover gets reused
-  const target = computed(() => {
+  // the personal space isn't known before the spaces got loaded. one target, so the evaluation of a
+  // dragover gets reused
+  const dropTarget = computed(() => {
     const space = spacesStore.personalSpace
-    return space ? { space, resource: space } : undefined
+    return space ? getDropTarget({ space, resource: space }) : undefined
   })
-  const dropTarget = computed(() => unref(target) && getDropTarget(unref(target)))
 
   return {
-    drop: {
-      isAllowed: (event) => !!unref(dropTarget)?.isAllowed(event),
-      handler: (event, context) => unref(dropTarget)?.handler(event, context),
-      notAllowedMessage: (event) => unref(dropTarget)?.notAllowedMessage(event) || ''
-    },
-    expandOnDragOver: (event) => !!unref(target) && canExpandOnDragOver(event, unref(target))
+    isAllowed: (event) => !!unref(dropTarget)?.isAllowed(event),
+    handler: (event, context) => unref(dropTarget)?.handler(event, context),
+    notAllowedMessage: (event) => unref(dropTarget)?.notAllowedMessage(event) || '',
+    expandsOnDragOver: (event) => !!unref(dropTarget)?.expandsOnDragOver(event)
   }
 }
 
@@ -40,10 +32,10 @@ export function usePersonalNavItemDrag(): NavItemDrag {
  * The Spaces nav item is no drop target, but explains that items not all of one project space
  * can't go into it. It expands while a drag that could go into their space rests on it.
  */
-export function useSpacesNavItemDrag(): NavItemDrag {
+export function useSpacesNavItemDrop(): AppNavigationItemDrop {
   const { $gettext } = useGettext()
   const spacesStore = useSpacesStore()
-  const { canExpandOnDragOver, getDraggedResources } = useNavTreeDrop()
+  const { getDropTarget, getDraggedResources } = useNavTreeDrop()
 
   // items can only be moved within their space, so they all have to be of the same project space
   function getSourceProjectSpace(resources: Resource[]) {
@@ -55,13 +47,13 @@ export function useSpacesNavItemDrag(): NavItemDrag {
     return isProjectSpaceResource(space) ? space : undefined
   }
 
-  function expandOnDragOver(event: DragEvent) {
+  function expandsOnDragOver(event: DragEvent) {
     const source = getDraggedResources(event)
     const space = source && getSourceProjectSpace(source)
     if (!space) {
       return false
     }
-    return canExpandOnDragOver(event, { space, resource: space })
+    return getDropTarget({ space, resource: space }).expandsOnDragOver(event)
   }
 
   function notAllowedMessage(event: DragEvent) {
@@ -72,8 +64,5 @@ export function useSpacesNavItemDrag(): NavItemDrag {
     return getNavTreeDropRefusalMessage('otherSpace', $gettext)
   }
 
-  return {
-    drop: { isAllowed: () => false, handler: () => undefined, notAllowedMessage },
-    expandOnDragOver
-  }
+  return { isAllowed: () => false, handler: () => undefined, notAllowedMessage, expandsOnDragOver }
 }

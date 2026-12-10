@@ -3,7 +3,8 @@ import {
   isFolderAbove,
   isPathAtOrBelow,
   isPathBelow,
-  normalizePath
+  normalizePath,
+  rebasePath
 } from '../../../src/helpers/path'
 
 describe('path helpers', () => {
@@ -26,6 +27,12 @@ describe('path helpers', () => {
   ])('tells whether "$path" is below "$base": $below, at or below: $atOrBelow', (data) => {
     expect(isPathBelow(data.path, data.base)).toBe(data.below)
     expect(isPathAtOrBelow(data.path, data.base)).toBe(data.atOrBelow)
+  })
+  it.each([
+    { path: '/a/b/c', expected: '/x/y/b/c' },
+    { path: '/a', expected: '/x/y' }
+  ])('moves "$path" along with "/a" to "/x/y": "$expected"', ({ path, expected }) => {
+    expect(rebasePath(path, '/a', '/x/y')).toBe(expected)
   })
   describe('isFolderAbove', () => {
     const folder = { storageId: 'space-1', path: '/a', isFolder: true } as Resource

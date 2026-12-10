@@ -4,6 +4,7 @@ import { useEventListener } from '@vueuse/core'
 import {
   dirname,
   HttpError,
+  isPersonalSpaceResource,
   isProjectSpaceResource,
   Resource,
   SpaceResource
@@ -11,6 +12,8 @@ import {
 import type { DragDropContext, DragDropTarget } from '@opencloud-eu/design-system/composables'
 import {
   FileActionOptions,
+  isResourceDrag,
+  locationSpacesGeneric,
   useExtensionRegistry,
   useResourcesStore,
   useRouteName,
@@ -21,10 +24,9 @@ import { moveFileActionExtensionId } from '../extensions/useFileActions'
 import { useResourcesMove } from '../resourcesMove'
 import { getRegisteredFileAction } from '../../helpers/fileActionExtensions'
 import {
-  canAutoExpand,
-  getNavTreeDraggedResources,
   getNavTreeDropRefusal,
   getNavTreeDropRefusalMessage,
+  isNavTreeDrag,
   NavTreeDropRefusal
 } from '../../helpers/sidebarNavTreeDrop'
 import { useSidebarNavTreeStore } from '../piniaStores'
@@ -36,6 +38,12 @@ export interface NavTreeDropTarget {
   resource: Resource
 }
 
+// views that list resources of several folders and spaces
+const commonSourceRouteNames: (string | symbol)[] = [
+  'files-common-favorites',
+  'files-common-search'
+]
+
 interface DropEvaluation {
   /** the dragged resources, null for drags the tree doesn't accept */
   resources: Resource[] | null
@@ -44,9 +52,9 @@ interface DropEvaluation {
 
 /**
  * Drops of resources onto folders of the sidebar nav tree, or the roots of spaces: dropping moves
- * them there. See getNavTreeDraggedResources for the drags that count. Created once per tree, the
- * nodes get their drop targets from it. The Personal nav item uses it for the root of the personal
- * space, the Spaces nav item to decide about expanding.
+ * them there. See getDraggedResources for the drags that count. Created once per tree, the nodes
+ * get their drop targets from it. The Personal nav item uses it for the root of the personal space,
+ * the Spaces nav item to decide about expanding.
  */
 export function useNavTreeDrop() {
   const { $gettext } = useGettext()
@@ -59,20 +67,39 @@ export function useNavTreeDrop() {
   const navTreeStore = useSidebarNavTreeStore()
   const { refreshFolder, loadSpacePermissions } = useNavTreeLoader()
 
-  // isAllowed and notAllowedMessage evaluate the same dragover
+  // isAllowed, notAllowedMessage, expandsOnDragOver and the drop evaluate the same drag event
   let lastEvaluation: { event: DragEvent; target: NavTreeDropTarget; result: DropEvaluation }
   // once per drag, a failed request gets retried with the next one
   const requestedPermissions = new Set<string>()
   useEventListener(document, 'dragstart', () => requestedPermissions.clear())
 
-  /** the resources of a drag the trees accept, see getNavTreeDraggedResources */
-  function getDraggedResources(event: DragEvent) {
-    return getNavTreeDraggedResources({
-      event,
-      draggedResources: resourcesStore.draggedResources,
-      currentSpace: spacesStore.currentSpace,
-      routeName: unref(routeName)
-    })
+  /**
+   * The resources of a drag the trees accept: folders dragged out of the trees, and resources
+   * dragged out of the folder view of a personal or project space, out of the favorites or out of
+   * search results. A drag out of a view happens on the current page, so the open view is its
+   * source. Other views with draggable resources, like shares, the trash or public links, are no
+   * sources.
+   */
+  function getDraggedResources(event: DragEvent): Resource[] | null {
+    const { draggedResources } = resourcesStore
+    if (!draggedResources.length) {
+      return null
+    }
+    // the trees only list folders of personal and project spaces
+    if (isNavTreeDrag(event)) {
+      return draggedResources
+    }
+    if (!isResourceDrag(event)) {
+      return null
+    }
+    const currentSpace = spacesStore.currentSpace
+    const isFolderViewOfSpace =
+      unref(routeName) === locationSpacesGeneric.name &&
+      (isPersonalSpaceResource(currentSpace) || isProjectSpaceResource(currentSpace))
+    if (!isFolderViewOfSpace && !commonSourceRouteNames.includes(unref(routeName))) {
+      return null
+    }
+    return draggedResources
   }
 
   function evaluate(event: DragEvent, target: NavTreeDropTarget): DropEvaluation {
@@ -142,11 +169,9 @@ export function useNavTreeDrop() {
     }
   }
 
+  // only gets called for allowed drops, isAllowed evaluated the drop event already
   async function drop(event: DragEvent, target: NavTreeDropTarget, context: DragDropContext = {}) {
-    const { resources, refusal } = evaluate(event, target)
-    if (!resources || refusal) {
-      return
-    }
+    const { resources } = evaluate(event, target)
     // the drag state gets reset when the drag ends, the move updates the tree
     await moveResources({
       resources: [...resources],
@@ -180,17 +205,20 @@ export function useNavTreeDrop() {
         const { refusal } = evaluate(event, target)
         return refusal ? getNavTreeDropRefusalMessage(refusal, $gettext) : ''
       },
-      expandsOnDragOver: (event) => canExpandOnDragOver(event, target)
+      // when the drop is allowed, or only refused because the items already are in the folder, as
+      // they can still be dropped into a subfolder, or because its permissions are still loading,
+      // the folders below know theirs. for every other reason nothing below could accept them.
+      expandsOnDragOver: (event) => {
+        const { resources, refusal } = evaluate(event, target)
+        if (!resources) {
+          return false
+        }
+        return refusal === null || refusal === 'sameFolder' || refusal === 'permissionsPending'
+      }
     }
   }
 
-  /** whether the folder expands while the drag rests on it, see canAutoExpand */
-  function canExpandOnDragOver(event: DragEvent, target: NavTreeDropTarget) {
-    const { resources, refusal } = evaluate(event, target)
-    return !!resources && canAutoExpand(refusal)
-  }
-
-  return { getDropTarget, canExpandOnDragOver, getDraggedResources }
+  return { getDropTarget, getDraggedResources }
 }
 
 const navTreeDropKey: InjectionKey<ReturnType<typeof useNavTreeDrop>> = Symbol('navTreeDrop')

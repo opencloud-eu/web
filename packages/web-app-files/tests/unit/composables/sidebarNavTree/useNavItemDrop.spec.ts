@@ -13,8 +13,8 @@ import {
   RouteLocation
 } from '@opencloud-eu/web-test-helpers'
 import {
-  usePersonalNavItemDrag,
-  useSpacesNavItemDrag
+  usePersonalNavItemDrop,
+  useSpacesNavItemDrop
 } from '../../../../src/composables/sidebarNavTree'
 import { useNavTreeLoader } from '../../../../src/composables/sidebarNavTree/useNavTreeLoader'
 import { useResourcesMove } from '../../../../src/composables/resourcesMove'
@@ -47,13 +47,15 @@ function getDragEvent() {
   return { dataTransfer: { types: [resourceDragDataType] } } as unknown as DragEvent
 }
 
-describe('usePersonalNavItemDrag', () => {
-  it('moves items of the personal space into its root', async () => {
+describe('usePersonalNavItemDrop', () => {
+  it('moves items of the personal space into its root, expanding the Personal item', async () => {
     const dragged = [resource('/folder/a')]
-    const { personalDrag, moveResources } = getWrapper({ currentSpace: personalSpace, dragged })
+    const { personalDrop, moveResources } = getWrapper({ currentSpace: personalSpace, dragged })
+    const expand = vi.fn()
 
-    expect(personalDrag.drop.isAllowed(getDragEvent())).toBe(true)
-    await personalDrag.drop.handler(getDragEvent())
+    expect(personalDrop.isAllowed(getDragEvent())).toBe(true)
+    await personalDrop.handler(getDragEvent(), { expand })
+    vi.mocked(moveResources).mock.calls[0][0].onMoved(dragged)
 
     expect(moveResources).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -62,31 +64,12 @@ describe('usePersonalNavItemDrag', () => {
         targetFolder: personalSpace
       })
     )
-  })
-  it('expands the collapsed Personal item when a folder got moved into the personal space', async () => {
-    const { personalDrag, moveResources } = getWrapper({ currentSpace: personalSpace })
-    const expand = vi.fn()
-
-    await personalDrag.drop.handler(getDragEvent(), { expand })
-    vi.mocked(moveResources).mock.calls[0][0].onMoved([resource('/folder/a')])
-
     expect(expand).toHaveBeenCalledOnce()
   })
-  it('refuses items of a project space with a hint, without expanding', () => {
-    const { personalDrag } = getWrapper({
-      currentSpace: projectSpace,
-      dragged: [resource('/folder/a', 'project-1')]
-    })
-    expect(personalDrag.drop.isAllowed(getDragEvent())).toBe(false)
-    expect(personalDrag.drop.notAllowedMessage(getDragEvent())).toBe(
-      "Items can't be moved to another space"
-    )
-    expect(personalDrag.expandOnDragOver(getDragEvent())).toBe(false)
-  })
   it('is no drop target before the spaces got loaded', () => {
-    const { personalDrag } = getWrapper({ currentSpace: personalSpace, spaces: [] })
-    expect(personalDrag.drop.isAllowed(getDragEvent())).toBe(false)
-    expect(personalDrag.expandOnDragOver(getDragEvent())).toBe(false)
+    const { personalDrop } = getWrapper({ currentSpace: personalSpace, spaces: [] })
+    expect(personalDrop.isAllowed(getDragEvent())).toBe(false)
+    expect(personalDrop.expandsOnDragOver(getDragEvent())).toBe(false)
   })
 })
 
@@ -94,65 +77,69 @@ describe('drags out of favorites and search results', () => {
   it.each(['files-common-favorites', 'files-common-search'])(
     'expands and accepts at Personal for items of the personal space out of %s',
     (routeName) => {
-      const { personalDrag, spacesDrag } = getWrapper({
+      const { personalDrop, spacesDrop } = getWrapper({
         currentSpace: null,
         routeName,
         dragged: [resource('/a/x'), resource('/b/y')]
       })
-      expect(personalDrag.expandOnDragOver(getDragEvent())).toBe(true)
-      expect(personalDrag.drop.isAllowed(getDragEvent())).toBe(true)
-      expect(spacesDrag.expandOnDragOver(getDragEvent())).toBe(false)
+      expect(personalDrop.expandsOnDragOver(getDragEvent())).toBe(true)
+      expect(personalDrop.isAllowed(getDragEvent())).toBe(true)
+      expect(spacesDrop.expandsOnDragOver(getDragEvent())).toBe(false)
     }
   )
-  it('expands Spaces for items of one project space', () => {
-    const { personalDrag, spacesDrag } = getWrapper({
+  it('expands Spaces for items of one project space, Personal refuses them', () => {
+    const { personalDrop, spacesDrop } = getWrapper({
       currentSpace: null,
       routeName: 'files-common-search',
       dragged: [resource('/a/x', 'project-1'), resource('/b/y', 'project-1')]
     })
-    expect(spacesDrag.expandOnDragOver(getDragEvent())).toBe(true)
-    expect(personalDrag.expandOnDragOver(getDragEvent())).toBe(false)
+    expect(spacesDrop.expandsOnDragOver(getDragEvent())).toBe(true)
+    expect(personalDrop.expandsOnDragOver(getDragEvent())).toBe(false)
+    expect(personalDrop.isAllowed(getDragEvent())).toBe(false)
+    expect(personalDrop.notAllowedMessage(getDragEvent())).toBe(
+      "Items can't be moved to another space"
+    )
   })
   it('explains at Spaces that items of different spaces cannot go into one', () => {
     const otherProject = { ...projectSpace, id: 'project-2' } as SpaceResource
-    const { spacesDrag } = getWrapper({
+    const { spacesDrop } = getWrapper({
       currentSpace: null,
       routeName: 'files-common-search',
       spaces: [personalSpace, projectSpace, otherProject],
       dragged: [resource('/a/x', 'project-1'), resource('/b/y', 'project-2')]
     })
-    expect(spacesDrag.expandOnDragOver(getDragEvent())).toBe(false)
-    expect(spacesDrag.drop.notAllowedMessage(getDragEvent())).toBe(
+    expect(spacesDrop.expandsOnDragOver(getDragEvent())).toBe(false)
+    expect(spacesDrop.notAllowedMessage(getDragEvent())).toBe(
       "Items can't be moved to another space"
     )
   })
 })
 
-describe('useSpacesNavItemDrag', () => {
+describe('useSpacesNavItemDrop', () => {
   it('expands for items of a project space without accepting or explaining anything', () => {
-    const { spacesDrag } = getWrapper({
+    const { spacesDrop } = getWrapper({
       currentSpace: projectSpace,
       dragged: [resource('/folder/a', 'project-1')]
     })
-    expect(spacesDrag.expandOnDragOver(getDragEvent())).toBe(true)
-    expect(spacesDrag.drop.isAllowed(getDragEvent())).toBe(false)
-    expect(spacesDrag.drop.notAllowedMessage(getDragEvent())).toBe('')
+    expect(spacesDrop.expandsOnDragOver(getDragEvent())).toBe(true)
+    expect(spacesDrop.isAllowed(getDragEvent())).toBe(false)
+    expect(spacesDrop.notAllowedMessage(getDragEvent())).toBe('')
   })
   it('explains that items of the personal space cannot go into a project space', () => {
-    const { spacesDrag } = getWrapper({ currentSpace: personalSpace })
-    expect(spacesDrag.expandOnDragOver(getDragEvent())).toBe(false)
-    expect(spacesDrag.drop.isAllowed(getDragEvent())).toBe(false)
-    expect(spacesDrag.drop.notAllowedMessage(getDragEvent())).toBe(
+    const { spacesDrop } = getWrapper({ currentSpace: personalSpace })
+    expect(spacesDrop.expandsOnDragOver(getDragEvent())).toBe(false)
+    expect(spacesDrop.isAllowed(getDragEvent())).toBe(false)
+    expect(spacesDrop.notAllowedMessage(getDragEvent())).toBe(
       "Items can't be moved to another space"
     )
   })
   it('stays silent for drags out of other views', () => {
-    const { spacesDrag } = getWrapper({
+    const { spacesDrop } = getWrapper({
       currentSpace: personalSpace,
       routeName: 'files-trash-generic'
     })
-    expect(spacesDrag.drop.notAllowedMessage(getDragEvent())).toBe('')
-    expect(spacesDrag.expandOnDragOver(getDragEvent())).toBe(false)
+    expect(spacesDrop.notAllowedMessage(getDragEvent())).toBe('')
+    expect(spacesDrop.expandsOnDragOver(getDragEvent())).toBe(false)
   })
 })
 
@@ -176,8 +163,8 @@ function getWrapper({
   })
   const mocks = defaultComponentMocks({ currentRoute: mock<RouteLocation>({ name: routeName }) })
 
-  let personalDrag: ReturnType<typeof usePersonalNavItemDrag>
-  let spacesDrag: ReturnType<typeof useSpacesNavItemDrag>
+  let personalDrop: ReturnType<typeof usePersonalNavItemDrop>
+  let spacesDrop: ReturnType<typeof useSpacesNavItemDrop>
   getComposableWrapper(
     () => {
       vi.mocked(useExtensionRegistry().requestExtensions).mockReturnValue([
@@ -188,8 +175,8 @@ function getWrapper({
         } as ActionExtension
       ])
       useResourcesStore().draggedResources = dragged
-      personalDrag = usePersonalNavItemDrag()
-      spacesDrag = useSpacesNavItemDrag()
+      personalDrop = usePersonalNavItemDrop()
+      spacesDrop = useSpacesNavItemDrop()
     },
     {
       mocks,
@@ -197,5 +184,5 @@ function getWrapper({
       pluginOptions: { piniaOptions: { spacesState: { spaces, currentSpace } } }
     }
   )
-  return { personalDrag, spacesDrag, moveResources }
+  return { personalDrop, spacesDrop, moveResources }
 }
