@@ -333,6 +333,9 @@ importers:
       '@opencloud-eu/tsconfig':
         specifier: workspace:*
         version: link:packages/tsconfig
+      '@opencloud-eu/web-test-helpers':
+        specifier: workspace:*
+        version: link:packages/web-test-helpers
       '@playwright/test':
         specifier: 1.66.0
         version: 1.66.0

@@ -22,12 +22,19 @@
       ".": {
         "default": "./dist/web-test-helpers.js",
         "types": "./dist/src/index.d.ts"
+      },
+      "./setup": {
+        "default": "./dist/web-test-helpers/setup.js",
+        "types": "./dist/src/setup.d.ts"
       }
     }
   },
   "exports": {
     ".": {
       "import": "./src/index.ts"
+    },
+    "./setup": {
+      "import": "./src/setup.ts"
     }
   },
   "scripts": {
