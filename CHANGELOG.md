@@ -8,6 +8,7 @@
 
 ### 🐛 Bug Fixes
 
+- fix: show copy action in shared with me [[#4734](https://github.com/opencloud-eu/web/pull/4734)]
 - fix: allow replacing a folder in another space than the open one [[#4788](https://github.com/opencloud-eu/web/pull/4788)]
 - fix: improve upload error handling and quota messages [[#4704](https://github.com/opencloud-eu/web/pull/4704)]
 - fix: keep publishing an event to the other subscribers when one fails [[#4778](https://github.com/opencloud-eu/web/pull/4778)]
