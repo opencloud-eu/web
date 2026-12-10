@@ -45,8 +45,13 @@
               display-name-attribute="label"
               filter-name="tags"
             >
-              <template #image>
-                <oc-icon name="price-tag-3" size-class="size-4" class="flex" />
+              <template #image="{ item }">
+                <oc-icon
+                  name="price-tag-3"
+                  size-class="size-4"
+                  class="flex"
+                  :color="getTagColorVars(getTagColorIndex(item.label))?.fill"
+                />
               </template>
               <template #item="{ item, term }">
                 <span class="ms-2"><oc-filter-highlight :text="item.label" :term="term" /></span>
@@ -151,6 +156,7 @@ import {
 import { useTask } from 'vue-concurrency'
 import { call, isProjectSpaceResource, Resource } from '@opencloud-eu/web-client'
 import { OcFilterHighlight } from '@opencloud-eu/design-system/components'
+import { getTagColorIndex, getTagColorVars } from '@opencloud-eu/design-system/helpers'
 import {
   useClientService,
   useSpacesStore,

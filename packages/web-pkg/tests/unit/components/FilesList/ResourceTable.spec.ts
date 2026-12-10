@@ -1,4 +1,6 @@
 import { DateTime } from 'luxon'
+import { getTagColorIndex } from '@opencloud-eu/design-system/helpers'
+import { OcTag } from '@opencloud-eu/design-system/components'
 import ResourceTable from '../../../../src/components/FilesList/ResourceTable.vue'
 import {
   extractDomSelector,
@@ -749,6 +751,14 @@ describe('ResourceTable', () => {
           'moon'
         ])
       })
+      it('colors each tag by its name', () => {
+        const resource = mock<Resource>({ id: '1', tags: ['apple', 'moon'] })
+        const { wrapper } = getMountedWrapper({ props: { resources: [resource] } })
+        const tags = wrapper.findAllComponents(OcTag)
+        expect(tags.map((t) => t.props('colorIndex'))).toEqual(
+          ['apple', 'moon'].map((tag) => getTagColorIndex(tag))
+        )
+      })
       it('render router link if user is authenticated', () => {
         const resource = mock<Resource>({ id: '1', tags: ['1'] })
         const { wrapper } = getMountedWrapper({ props: { resources: [resource] } })
@@ -791,14 +801,42 @@ describe('ResourceTable', () => {
         const resourceRow = wrapper.find(`[data-item-id="${resource.id}"]`)
         expect(resourceRow.find('.resource-table-tag-more').exists()).toBe(renderButton)
       })
-      it('opens sidebar on click', async () => {
-        const resource = mock<Resource>({ id: '1', tags: ['1', '2', '3'] })
+      it('shows the remaining tags in a popover that the button toggles', async () => {
+        const resource = mock<Resource>({ id: '1', tags: ['moon', 'apple', 'space', 'Sun'] })
         const { wrapper } = getMountedWrapper({ props: { resources: [resource] } })
         const resourceRow = wrapper.find(`[data-item-id="${resource.id}"]`)
+        const button = resourceRow.find('.resource-table-tag-more')
+        const drop = resourceRow.findComponent({ name: 'OcDrop' })
+
+        expect(drop.props('toggle')).toBe(`#${button.attributes('id')}`)
+        expect(drop.props('mode')).toBe('click')
+
+        ;(drop.vm as any).show()
+        await nextTick()
+        expect(drop.findAll('.resource-table-tags-more-tag').map((t) => t.text())).toEqual([
+          'space',
+          'Sun'
+        ])
+      })
+      it('labels the button with its visible text and the number of hidden tags', () => {
+        const resource = mock<Resource>({ id: '1', tags: ['1', '2', '3', '4'] })
+        const { wrapper } = getMountedWrapper({ props: { resources: [resource] } })
+        const button = wrapper.find(`[data-item-id="${resource.id}"] .resource-table-tag-more`)
+
+        expect(button.text()).toBe('+ 2')
+        expect(button.attributes('aria-label')).toBe('+ 2, show 2 more tags')
+      })
+      it('does not select the row or open the sidebar on click', async () => {
+        const resource = mock<Resource>({ id: '1', tags: ['1', '2', '3'] })
+        const { wrapper } = getMountedWrapper({ props: { resources: [resource] } })
+
+        await wrapper
+          .find(`[data-item-id="${resource.id}"] .resource-table-tag-more`)
+          .trigger('click')
 
         const { openSideBar } = useSideBar()
-        await resourceRow.find('.resource-table-tag-more').trigger('click')
-        expect(openSideBar).toHaveBeenCalled()
+        expect(openSideBar).not.toHaveBeenCalled()
+        expect(wrapper.emitted('update:selectedIds')).toBeUndefined()
       })
     })
   })

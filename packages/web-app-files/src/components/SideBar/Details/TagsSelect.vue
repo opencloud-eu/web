@@ -18,8 +18,9 @@
     <template #selected-option-container="{ option, deselect }">
       <oc-tag
         v-oc-tooltip="getTagToolTip(option.label)"
-        class="tags-select-tag ms-1 transition-colors duration-200 has-[a]:hover:bg-role-surface-container has-[a]:hover:text-role-on-surface"
+        class="tags-select-tag ms-1 transition-[filter] duration-200 has-[a]:hover:brightness-85"
         :rounded="true"
+        :color-index="getTagColorIndex(option.label)"
         size="small"
       >
         <component
@@ -38,6 +39,7 @@
             class="vs__deselect-lock"
             name="lock"
             size-class="size-4"
+            :accessible-label="$gettext('Read-only tag')"
           />
           <oc-button
             v-else-if="!readonly"
@@ -56,13 +58,20 @@
     <template #option="{ label, error }">
       <div class="flex test">
         <span class="flex justify-center">
-          <oc-tag class="tags-select-tag ms-1 max-w-50" :rounded="true" size="small">
+          <oc-tag
+            class="tags-select-tag ms-1 max-w-50"
+            :rounded="true"
+            :color-index="getTagColorIndex(label)"
+            size="small"
+          >
             <oc-icon name="price-tag-3" size-class="size-4" />
             <span class="truncate" :title="label">{{ label }}</span>
           </oc-tag>
         </span>
       </div>
-      <div v-if="error" class="oc-text-input-danger">{{ error }}</div>
+      <div v-if="getOptionError({ label, error })" class="oc-text-input-danger">
+        {{ getOptionError({ label, error }) }}
+      </div>
     </template>
     <template #no-options
       ><span
@@ -78,6 +87,7 @@ import { computed, onMounted, ref, toRef, unref, VNodeRef, watch } from 'vue'
 import {
   createLocationCommon,
   useAuthStore,
+  useCapabilityStore,
   useClientService,
   useMessages,
   useResourcesStore,
@@ -91,6 +101,7 @@ import diff from 'lodash-es/difference'
 import uniq from 'lodash-es/uniq'
 import { call, Resource } from '@opencloud-eu/web-client'
 import { storeToRefs } from 'pinia'
+import { getTagColorIndex } from '@opencloud-eu/design-system/helpers'
 
 const props = defineProps<{ resource: Resource }>()
 
@@ -117,6 +128,9 @@ const { closeSideBar } = useSideBar()
 
 const authStore = useAuthStore()
 const { publicLinkContextReady } = storeToRefs(authStore)
+
+const capabilityStore = useCapabilityStore()
+const { graphTagsMaxTagLength } = storeToRefs(capabilityStore)
 
 const type = unref(publicLinkContextReady) ? 'span' : 'router-link'
 const resource = toRef(props, 'resource')
@@ -154,18 +168,48 @@ function resetTags() {
   selectedTags.value = unref(savedTags).map((label) => ({ label }))
 }
 
+function exceedsMaxTagLength(label: string) {
+  const maxLength = unref(graphTagsMaxTagLength)
+  if (!maxLength) {
+    return false
+  }
+  // the input gets split into several tags at commas when saving, so each of them is checked.
+  // the server counts code points, hence the spread instead of .length
+  return label.split(',').some((tag) => [...tag.trim()].length > maxLength)
+}
+
 const createOption = (label: string): TagOption => {
-  if (!label.trim().length) {
+  const trimmedLabel = label.toLowerCase().trim()
+  if (!trimmedLabel.length) {
     return {
-      label: label.toLowerCase().trim(),
+      label: trimmedLabel,
       error: $gettext('Tag must not consist of blanks only'),
       selectable: false
     }
   }
-  return { label: label.toLowerCase().trim() }
+  if (exceedsMaxTagLength(trimmedLabel)) {
+    return { label: trimmedLabel, error: getMaxTagLengthError(), selectable: false }
+  }
+  return { label: trimmedLabel }
 }
+
+function getMaxTagLengthError() {
+  return $gettext('Tag must not be longer than %{max} characters', {
+    max: unref(graphTagsMaxTagLength).toString()
+  })
+}
+
+function getOptionError({ label, error }: TagOption) {
+  // existing tags may be longer than the limit, e.g. if it was lowered after they were created
+  return error || (exceedsMaxTagLength(label) ? getMaxTagLengthError() : undefined)
+}
+
 const isOptionSelectable = (option: TagOption) => {
-  return unref(selectedTags).length <= tagsMaxCount && option.selectable !== false
+  return (
+    unref(selectedTags).length <= tagsMaxCount &&
+    option.selectable !== false &&
+    !exceedsMaxTagLength(option.label)
+  )
 }
 
 function setSelectedTags(labels: string[]) {

@@ -13,6 +13,23 @@ describe('OcTag', () => {
     expect(wrapper.html()).toMatchSnapshot()
   })
 
+  describe('colorIndex', () => {
+    it('fills the tag with the tag color and its text color', () => {
+      const wrapper = shallowMount(Tag, { props: { colorIndex: 2 } })
+
+      expect(wrapper.attributes('style')).toContain('background-color: var(--oc-tag-color-2)')
+      expect(wrapper.attributes('style')).toContain('color: var(--oc-tag-color-text)')
+      expect(wrapper.classes()).not.toContain('bg-role-surface')
+    })
+
+    it('keeps the appearance if no tag color is given', () => {
+      const wrapper = shallowMount(Tag, { props: { colorIndex: -1 } })
+
+      expect(wrapper.attributes('style')).toBeUndefined()
+      expect(wrapper.classes()).toContain('bg-role-surface')
+    })
+  })
+
   it('emits a click event', async () => {
     const wrapper = shallowMount(Tag, {
       props: {
