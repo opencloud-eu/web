@@ -13,9 +13,7 @@ import {
 } from '@opencloud-eu/web-client/graph/generated'
 const graphListingSelect = new Set<GetDriveItemV1SelectEnum>([
   '@libre.graph.permissions.actions.allowedValues',
-  '@libre.graph.shareTypes',
-  // the callers that used to ask for the DownloadURL dav property
-  '@microsoft.graph.downloadUrl'
+  '@libre.graph.shareTypes'
 ])
 // thumbnails answer whether an item has a preview, for the folder and its
 // children alike, which saves the client from guessing by mime type
