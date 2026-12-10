@@ -1,4 +1,9 @@
-import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
+import {
+  defaultPlugins,
+  findAllGenericComponents,
+  findGenericComponent,
+  mount
+} from '@opencloud-eu/web-test-helpers'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import OcTree from './OcTree.vue'
@@ -197,6 +202,23 @@ describe('OcTree', () => {
       expectTypeOf<TreeNodeKey<Folder, Folder[]>>().toEqualTypeOf<'folders'>()
       // a tree that doesn't say what its nodes are takes any name
       expectTypeOf<TreeNodeKey<any, TreeNodeId>>().toEqualTypeOf<string>()
+    })
+    it('is found with its props in the test of a component that uses it', () => {
+      const wrapper = mount(
+        defineComponent({
+          components: { OcTree },
+          setup: () => ({ data }),
+          template: '<div><oc-tree :data="data" /></div>'
+        }),
+        { global: { plugins: defaultPlugins() } }
+      )
+
+      const tree = wrapper.findGenericComponent(OcTree<(typeof data)[number]>)
+      expect(tree.props('data').map(({ label }) => label)).toEqual(['A', 'B'])
+      expect(wrapper.findAllGenericComponents(OcTree)).toHaveLength(1)
+      // the same as functions, for tests without the setup
+      expect(findGenericComponent(wrapper, OcTree).props('expanded')).toEqual([])
+      expect(findAllGenericComponents(wrapper, OcTree)).toHaveLength(1)
     })
     it('passes the properties and attributes for the item of a node on to it', () => {
       const wrapper = getDataWrapper({

@@ -88,6 +88,15 @@ export const createMockFile = (
   return new File([blob], name, { type })
 }
 
-type DefinedComponent = new (...args: any[]) => any
-export type ComponentProps<T extends DefinedComponent> = InstanceType<T>['$props']
-export type PartialComponentProps<T extends DefinedComponent> = Partial<ComponentProps<T>>
+export type DefinedComponent = new (...args: any[]) => any
+// a generic component is a function that takes its props
+export type GenericComponent = (props: any, ...args: any[]) => any
+export type ComponentProps<T extends DefinedComponent | GenericComponent> =
+  T extends GenericComponent
+    ? Parameters<T>[0]
+    : T extends DefinedComponent
+      ? InstanceType<T>['$props']
+      : never
+export type PartialComponentProps<T extends DefinedComponent | GenericComponent> = Partial<
+  ComponentProps<T>
+>
