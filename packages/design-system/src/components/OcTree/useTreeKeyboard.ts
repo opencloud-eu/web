@@ -25,8 +25,10 @@ interface TreeKeyContext {
   itemControls: TreeItemControls
 }
 
-/** handles a key for an item, false leaves the key to the browser */
-type TreeKeyHandler = (context: TreeKeyContext) => boolean | void
+type TreeKeyHandler = (context: TreeKeyContext) => void
+
+// keys that select an item, on a link they're left to the browser, e.g. Enter follows it
+const selectKeys = ['Enter', ' ']
 
 const treeKey: InjectionKey<TreeContext> = Symbol('ocTree')
 
@@ -149,12 +151,8 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
     focusItem(getParentItem(item))
   }
 
-  // Enter on a link follows it
   function selectItem({ itemControls }: TreeKeyContext) {
-    if (!itemControls.select) {
-      return false
-    }
-    itemControls.select()
+    itemControls.select?.()
   }
 
   const keyHandlers: Record<string, TreeKeyHandler> = {
@@ -178,19 +176,13 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
       return
     }
     const handleKey = keyHandlers[event.key]
-    if (!handleKey) {
+    const itemControls = controls.get(item)
+    if (!handleKey || (selectKeys.includes(event.key) && !itemControls.select)) {
       return
     }
     const items = getItems()
-    const isHandled = handleKey({
-      item,
-      items,
-      index: items.indexOf(item),
-      itemControls: controls.get(item)
-    })
-    if (isHandled !== false) {
-      event.preventDefault()
-    }
+    handleKey({ item, items, index: items.indexOf(item), itemControls })
+    event.preventDefault()
   }
 
   function onFocusin(event: FocusEvent) {

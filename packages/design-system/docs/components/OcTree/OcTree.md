@@ -1,5 +1,4 @@
 ---
-title: OcTree component
 next: false
 prev: false
 ---
