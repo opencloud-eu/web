@@ -78,12 +78,8 @@
 </template>
 <script setup lang="ts">
 import { FillType, Icon, isImageIcon, toNamedIcon } from '@opencloud-eu/design-system/helpers'
-import {
-  AppNavigationItemDrop,
-  useDragOverExpand,
-  useDragDropTarget,
-  useRouter
-} from '@opencloud-eu/web-pkg'
+import { useDragDropTarget, useDragOverExpand } from '@opencloud-eu/design-system/composables'
+import { AppNavigationItemDrop, useRouter } from '@opencloud-eu/web-pkg'
 import { useSidebarNavStore } from '../../composables/sidebarNav'
 import { type Component, computed, unref, useId, useTemplateRef } from 'vue'
 import { RouteLocationRaw } from 'vue-router'

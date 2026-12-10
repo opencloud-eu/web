@@ -11,6 +11,7 @@ import {
   useMessages,
   useResourcesStore
 } from '@opencloud-eu/web-pkg'
+import { OcTreeItem } from '@opencloud-eu/design-system/components'
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { mock } from 'vitest-mock-extended'
@@ -22,7 +23,7 @@ import { moveFileActionExtensionId } from '../../../../src/composables/extension
 import type { MoveResourcesOptions } from '../../../../src/composables/resourcesMove'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { useNavTreeSync } from '../../../../src/composables/sidebarNavTree'
-import { getNavTreeIndent, getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
+import { getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
 import { navTreeDragDataType } from '../../../../src/helpers/sidebarNavTreeDrop'
 
 const { moveResources } = vi.hoisted(() => ({ moveResources: vi.fn() }))
@@ -73,10 +74,11 @@ function prepareDrag(draggedResources: Resource[], { isMovable = true } = {}) {
 }
 
 const selectors = {
-  row: '.oc-nav-tree-node-row',
-  toggle: '.oc-nav-tree-node-toggle',
-  children: '.oc-nav-tree-node-children',
-  item: '[role="treeitem"]'
+  row: '.oc-tree-item-row',
+  toggle: '.oc-tree-item-toggle',
+  children: '.oc-tree-item-children',
+  item: '[role="treeitem"]',
+  announcer: '.oc-tree-announcer'
 }
 
 type Wrapper = ReturnType<typeof getWrapper>['wrapper']
@@ -84,6 +86,10 @@ type Mocks = ReturnType<typeof getWrapper>['mocks']
 
 function mockListing(mocks: Mocks, children?: Resource[]) {
   mocks.$clientService.webdav.listFiles.mockResolvedValue({ resource: mock<Resource>(), children })
+}
+
+function treeItem(wrapper: Wrapper) {
+  return wrapper.findComponent(OcTreeItem)
 }
 
 async function toggle(wrapper: Wrapper) {
@@ -167,27 +173,17 @@ describe('NavTreeNode', () => {
     await toggle(wrapper)
     expect(mocks.$clientService.webdav.listFiles).toHaveBeenCalledTimes(2)
   })
-  it('keeps the chevron of a folder without subfolders, an end node without a group', async () => {
+  it('makes a folder without subfolders an end node without a group', async () => {
     const { wrapper, mocks } = getWrapper({ resource: folder('/Documents') })
+    expect(treeItem(wrapper).props('isExpandable')).toBe(true)
     mockListing(mocks)
 
     await toggle(wrapper)
 
-    expect(wrapper.find(selectors.toggle).exists()).toBe(true)
     expect(useSidebarNavTreeStore().isExpanded(key('/Documents'))).toBe(true)
+    expect(treeItem(wrapper).props('isExpandable')).toBe(false)
     expect(wrapper.find(selectors.children).exists()).toBe(false)
-    expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBeUndefined()
     expect(wrapper.find(selectors.item).attributes('aria-owns')).toBeUndefined()
-  })
-  it('keeps the chevron out of the keyboard and focus order, it is for the mouse', () => {
-    const { wrapper } = getWrapper({ resource: folder('/Documents') })
-    const toggle = wrapper.find(selectors.toggle)
-    const mousedown = new Event('mousedown', { bubbles: true, cancelable: true })
-    toggle.element.dispatchEvent(mousedown)
-
-    expect(toggle.attributes('tabindex')).toBe('-1')
-    expect(toggle.attributes('aria-hidden')).toBe('true')
-    expect(mousedown.defaultPrevented).toBe(true)
   })
   it('stays expandable if loading the subfolders failed, so the next expand retries', async () => {
     const { wrapper, mocks } = getWrapper({ resource: folder('/Documents') })
@@ -197,12 +193,6 @@ describe('NavTreeNode', () => {
 
     expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe('false')
     expect(useMessages().showErrorMessage).toHaveBeenCalledOnce()
-  })
-  it('indents the row by its level', () => {
-    const { wrapper } = getWrapper({ resource: folder('/a'), level: 6 })
-    expect(wrapper.find<HTMLElement>(selectors.row).element.getAttribute('style')).toContain(
-      getNavTreeIndent(6)
-    )
   })
   describe('aria', () => {
     it('makes the link the treeitem with its level and position, starting collapsed', () => {
@@ -295,19 +285,12 @@ describe('NavTreeNode', () => {
       await flushPromises()
 
       expect(event.defaultPrevented).toBe(false)
-      expect(wrapper.find('.oc-nav-tree-announcer').text()).toBe('')
+      expect(wrapper.find(selectors.announcer).text()).toBe('')
       wrapper.unmount()
     })
   })
 
   describe('drop target', () => {
-    it('announces its hints with the one announcer of the tree', async () => {
-      const { wrapper, mocks } = getWrapper({ resource: folder('/target') })
-      mockListing(mocks, [folder('/target/a'), folder('/target/b')])
-      await toggle(wrapper)
-
-      expect(wrapper.findAll('.oc-hidden-announcer')).toHaveLength(1)
-    })
     // Vue ignores a bubbled event in listeners attached in the same millisecond, so time passes
     // between mounting and dragging, like it does for real drags
     async function hover(wrapper: Wrapper) {
@@ -320,7 +303,7 @@ describe('NavTreeNode', () => {
     }
 
     function hint(wrapper: Wrapper) {
-      return wrapper.find('.oc-nav-tree-announcer').text()
+      return wrapper.find(selectors.announcer).text()
     }
 
     async function drop(wrapper: Wrapper) {
@@ -383,6 +366,8 @@ describe('NavTreeNode', () => {
         mockListing(mocks, [])
         mockMove([moved])
         prepareDrag([moved])
+        // the tree shows the state before the drag starts
+        await flushPromises()
 
         await drop(wrapper)
 
@@ -401,7 +386,7 @@ describe('NavTreeNode', () => {
       await wrapper.vm.$nextTick()
 
       expect(event.defaultPrevented).toBe(true)
-      expect(wrapper.find(selectors.row).classes()).toContain('drop-target')
+      expect(wrapper.find(selectors.row).classes()).toContain('oc-tree-item-highlighted')
       wrapper.unmount()
     })
     it('announces why resources cannot be moved into the folder', async () => {
@@ -411,7 +396,7 @@ describe('NavTreeNode', () => {
       const event = await hover(wrapper)
 
       expect(event.defaultPrevented).toBe(false)
-      expect(wrapper.find(selectors.row).classes()).not.toContain('drop-target')
+      expect(wrapper.find(selectors.row).classes()).not.toContain('oc-tree-item-highlighted')
       expect(hint(wrapper)).toBe("One or more items can't be moved")
       wrapper.unmount()
     })

@@ -53,6 +53,7 @@ describe('SpacesNavTree', () => {
     const nodes = wrapper.findAllComponents(NavTreeNode)
     expect(nodes.map((node) => node.props('resource').name)).toEqual(['Marketing', 'Sales'])
     expect(nodes.every((node) => node.props('resource') === node.props('space'))).toBe(true)
+    expect(wrapper.find('[role="tree"]').attributes('aria-label')).toBe('Spaces')
   })
   it('tells if there are no spaces', () => {
     const { wrapper } = getWrapper({ spaces: [] })
@@ -103,7 +104,7 @@ describe('SpacesNavTree', () => {
       driveAliasAndItem: 'project/Marketing/docs'
     })
     await flushPromises()
-    await wrapper.find('.oc-nav-tree-node-toggle').trigger('click')
+    await wrapper.find('.oc-tree-item-toggle').trigger('click')
 
     spacesStore.spaces = [...spacesStore.spaces, space('Support')]
     await flushPromises()
