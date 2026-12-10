@@ -11,7 +11,14 @@ import { useMessages, type Message } from '../../../composables'
 import { getSpaceDisplayName } from '../../spaces'
 import { Ref, unref } from 'vue'
 import type { Language } from 'vue3-gettext'
-import { HttpError, basename, isPublicSpaceResource, urlJoin } from '@opencloud-eu/web-client'
+import {
+  HttpError,
+  basename,
+  isPersonalSpaceResource,
+  isProjectSpaceResource,
+  isPublicSpaceResource,
+  urlJoin
+} from '@opencloud-eu/web-client'
 
 export class ResourceTransfer extends ConflictDialog {
   constructor(
@@ -235,6 +242,9 @@ export class ResourceTransfer extends ConflictDialog {
     if (resource.type !== 'folder' || this.sourceSpace.id !== this.targetSpace.id) {
       return false
     }
+    if (!this.isCurrentFolderInTargetSpace()) {
+      return false
+    }
 
     const currentFolderPath = unref(this.currentFolder)?.path
     if (!currentFolderPath || targetFolder.path === currentFolderPath) {
@@ -254,5 +264,18 @@ export class ResourceTransfer extends ConflictDialog {
     }
 
     return targetFolderResources.some((resource) => resource.path === newPath)
+  }
+
+  // only personal and project spaces use the storage id of their resources as id,
+  // so for other spaces the current folder is assumed to be in the target space
+  private isCurrentFolderInTargetSpace() {
+    const storageId = unref(this.currentFolder)?.storageId
+    if (
+      !storageId ||
+      !(isPersonalSpaceResource(this.targetSpace) || isProjectSpaceResource(this.targetSpace))
+    ) {
+      return true
+    }
+    return storageId === this.targetSpace.id
   }
 }
