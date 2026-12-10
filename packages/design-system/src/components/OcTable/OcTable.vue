@@ -1,6 +1,12 @@
 <template>
   <table v-bind="extractTableProps()" class="has-item-context-menu">
-    <caption v-if="captionText" class="sr-only" v-text="captionText" />
+    <caption v-if="caption || hasSortableHeader" class="sr-only">
+      {{
+        caption
+      }}
+      <!-- hidden: excluded from the table name, still read via aria-describedby -->
+      <span v-if="hasSortableHeader" :id="sortHintId" hidden v-text="sortHint" />
+    </caption>
     <oc-thead v-if="hasHeader">
       <oc-tr class="oc-table-header-row h-10.5">
         <oc-th
@@ -103,7 +109,7 @@
 </template>
 
 <script setup lang="ts">
-import { ComponentPublicInstance, computed, unref } from 'vue'
+import { ComponentPublicInstance, computed, unref, useId } from 'vue'
 import OcThead from '../OcTableHead/OcTableHead.vue'
 import OcTbody from '../OcTableBody/OcTableBody.vue'
 import OcTr from '../OcTableTr/OcTableTr.vue'
@@ -364,7 +370,8 @@ const extractFieldTitle = (field: FieldType) => {
 
 const extractTableProps = () => {
   return {
-    class: tableClasses.value
+    class: tableClasses.value,
+    ...(unref(hasSortableHeader) && { 'aria-describedby': sortHintId })
   }
 }
 
@@ -409,12 +416,8 @@ const defaultIsDisabled = (item: Item) => {
 }
 
 const hasSortableHeader = computed(() => hasHeader && fields.some(fieldIsSortable))
-const captionText = computed(() => {
-  const sortHint = unref(hasSortableHeader)
-    ? $gettext('Column headers with buttons are sortable.')
-    : ''
-  return [caption, sortHint].filter(Boolean).join(' ')
-})
+const sortHintId = `oc-table-sort-hint-${useId()}`
+const sortHint = computed(() => $gettext('Column headers with buttons are sortable.'))
 
 // only the sorted column gets aria-sort, so screen readers don't announce "none" on every header
 const extractSortThProps = (props: Record<string, string>, field: FieldType) => {
