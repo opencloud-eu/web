@@ -1,11 +1,7 @@
 import { useSideBar } from '../../../../src/composables/piniaStores'
-import { ref } from 'vue'
 import { getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { createPinia, setActivePinia } from 'pinia'
-import { useEmbedMode } from '../../../../src/composables/embedMode'
-import { mock } from 'vitest-mock-extended'
-
-vi.mock('../../../../src/composables/embedMode')
+import { nextTick } from 'vue'
 
 describe('useSideBar', () => {
   beforeEach(() => {
@@ -108,42 +104,28 @@ describe('useSideBar', () => {
     })
   })
 
-  describe('embedMode', () => {
-    beforeEach(() => {
+  describe('persistence', () => {
+    it('ignores an open state stored by earlier versions', () => {
       window.localStorage.setItem('oc_sideBarOpen', 'true')
-    })
-
-    it('should use local ref when embed mode is enabled', () => {
       getWrapper({
         setup: (instance) => {
           expect(instance.isSideBarOpen).toBeFalsy()
-        },
-        embedEnabled: true
+        }
       })
     })
-
-    it('should use local storage when embed mode is disabled', () => {
+    it('does not store the open state', async () => {
       getWrapper({
         setup: (instance) => {
-          expect(instance.isSideBarOpen).toBeTruthy()
-        },
-        embedEnabled: false
+          instance.openSideBar()
+        }
       })
+      await nextTick()
+      expect(window.localStorage.length).toBe(0)
     })
   })
 })
 
-function getWrapper({
-  setup,
-  embedEnabled = false
-}: {
-  setup: (instance: ReturnType<typeof useSideBar>) => void
-  embedEnabled?: boolean
-}) {
-  vi.mocked(useEmbedMode).mockReturnValue(
-    mock<ReturnType<typeof useEmbedMode>>({ isEnabled: ref(embedEnabled) })
-  )
-
+function getWrapper({ setup }: { setup: (instance: ReturnType<typeof useSideBar>) => void }) {
   return {
     wrapper: getComposableWrapper(
       () => {

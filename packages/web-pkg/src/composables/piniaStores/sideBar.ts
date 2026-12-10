@@ -1,38 +1,9 @@
 import { defineStore } from 'pinia'
-import { computed, nextTick, ref, unref } from 'vue'
-import { useLocalStorage } from '@vueuse/core'
-import { useEmbedMode } from '../embedMode'
-import { useIsMobile } from '@opencloud-eu/design-system/composables'
+import { nextTick, ref, unref } from 'vue'
 
 export const useSideBar = defineStore('sideBar', () => {
-  const { isEnabled: isEmbedModeEnabled } = useEmbedMode()
-  const isSideBarOpenLocalStorage = useLocalStorage('oc_sideBarOpen', false, {
-    listenToStorageChanges: false,
-    writeDefaults: false
-  })
-  const { isMobile } = useIsMobile()
-
-  const isSideBarOpenIsolated = ref(false)
+  const isSideBarOpen = ref(false)
   const sideBarActivePanel = ref<string | null>(null)
-
-  const isSideBarOpen = computed({
-    get() {
-      if (unref(isEmbedModeEnabled)) {
-        return unref(isSideBarOpenIsolated)
-      }
-
-      return unref(isSideBarOpenLocalStorage)
-    },
-
-    set(value) {
-      if (unref(isEmbedModeEnabled)) {
-        isSideBarOpenIsolated.value = value
-        return
-      }
-
-      isSideBarOpenLocalStorage.value = value
-    }
-  })
 
   const focusSidebar = async () => {
     await nextTick()
@@ -67,12 +38,8 @@ export const useSideBar = defineStore('sideBar', () => {
     sideBarActivePanel.value = panelName
   }
 
-  const onInitialLoad = () => {
-    if (unref(isMobile)) {
-      // close sidebar on mobile devices on initial load because it's a bottom drawer
-      isSideBarOpen.value = false
-    }
-  }
+  /** @deprecated the open state isn't persisted anymore, the sidebar always starts closed */
+  const onInitialLoad = () => {}
 
   return {
     isSideBarOpen,
