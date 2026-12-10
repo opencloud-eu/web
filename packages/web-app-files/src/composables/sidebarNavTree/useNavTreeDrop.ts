@@ -1,4 +1,4 @@
-import { inject, InjectionKey, provide, unref } from 'vue'
+import { unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { useEventListener } from '@vueuse/core'
 import {
@@ -264,15 +264,4 @@ export function useNavTreeDrop() {
   }
 
   return { getDropTarget, getDraggedResources }
-}
-
-const navTreeDropKey: InjectionKey<ReturnType<typeof useNavTreeDrop>> = Symbol('navTreeDrop')
-
-/** provides the drops of a tree to its nodes */
-export function provideNavTreeDrop() {
-  provide(navTreeDropKey, useNavTreeDrop())
-}
-
-export function useNavTreeDropContext() {
-  return inject(navTreeDropKey)
 }
