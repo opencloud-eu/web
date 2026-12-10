@@ -1,6 +1,6 @@
 import { nextTick, ref } from 'vue'
 import { getComposableWrapper } from '@opencloud-eu/web-test-helpers'
-import { type DragDropTarget, useDragDropTarget } from './useDragDropTarget'
+import { type DragDropContext, type DragDropTarget, useDragDropTarget } from './useDragDropTarget'
 
 vi.mock('../../helpers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../helpers')>()),
@@ -85,7 +85,7 @@ describe('useDragDropTarget', () => {
   })
 })
 
-function getWrapper(target: Partial<DragDropTarget> = {}, context = undefined) {
+function getWrapper(target: Partial<DragDropTarget> = {}, context?: DragDropContext) {
   const drop: DragDropTarget = { isAllowed: () => true, handler: vi.fn(), ...target }
   const wrapper = getComposableWrapper(
     () => useDragDropTarget({ drop, element: ref(document.createElement('div')), context }),
