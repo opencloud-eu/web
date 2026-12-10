@@ -8,6 +8,7 @@
 
 ### 📈 Enhancement
 
+- feat: show in the app store if an app requires additional setup [[#4793](https://github.com/opencloud-eu/web/pull/4793)]
 - feat: close the right sidebar when switching apps [[#4792](https://github.com/opencloud-eu/web/pull/4792)]
 - feat: show the App Store to every signed-in user [[#4791](https://github.com/opencloud-eu/web/pull/4791)]
 - feat: report own resource changes and finished transfers on the event bus [[#4779](https://github.com/opencloud-eu/web/pull/4779)]
