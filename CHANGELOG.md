@@ -6,6 +6,15 @@
 
 @AlexAndBear, @JammingBen, @treee111, @v-scharf
 
+### 🐛 Bug Fixes
+
+- fix: improve upload error handling and quota messages [[#4704](https://github.com/opencloud-eu/web/pull/4704)]
+- fix: keep publishing an event to the other subscribers when one fails [[#4778](https://github.com/opencloud-eu/web/pull/4778)]
+- fix: fall back to english for unsupported browser languages [[#4768](https://github.com/opencloud-eu/web/pull/4768)]
+- fix: say when the groups and quota of a user could not be loaded [[#4689](https://github.com/opencloud-eu/web/pull/4689)]
+- fix: wrap entity names in »« in all messages [[#4738](https://github.com/opencloud-eu/web/pull/4738)]
+- fix: show actual share expiration time in access details [[#4753](https://github.com/opencloud-eu/web/pull/4753)]
+
 ### 📈 Enhancement
 
 - feat: show in the app store if an app requires additional setup [[#4793](https://github.com/opencloud-eu/web/pull/4793)]
@@ -19,14 +28,6 @@
 - feat: let the sidebar get wider by dragging its edge [[#4743](https://github.com/opencloud-eu/web/pull/4743)]
 - feat: add undo to the move action and name the target folder in copy and move toasts [[#4739](https://github.com/opencloud-eu/web/pull/4739)]
 - feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
-
-### 🐛 Bug Fixes
-
-- fix: keep publishing an event to the other subscribers when one fails [[#4778](https://github.com/opencloud-eu/web/pull/4778)]
-- fix: fall back to english for unsupported browser languages [[#4768](https://github.com/opencloud-eu/web/pull/4768)]
-- fix: say when the groups and quota of a user could not be loaded [[#4689](https://github.com/opencloud-eu/web/pull/4689)]
-- fix: wrap entity names in »« in all messages [[#4738](https://github.com/opencloud-eu/web/pull/4738)]
-- fix: show actual share expiration time in access details [[#4753](https://github.com/opencloud-eu/web/pull/4753)]
 
 ### 📦️ Dependencies
 
