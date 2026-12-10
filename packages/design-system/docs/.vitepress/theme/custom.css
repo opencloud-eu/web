@@ -23,6 +23,12 @@
   letter-spacing: revert-layer;
 }
 
+.vp-doc .live-code-block :is(ul, ol, li) {
+  margin: revert-layer;
+  padding: revert-layer;
+  list-style: revert-layer;
+}
+
 /* re-apply some basic styling we removed during the build to avoid conflicts with tailwind */
 .title span {
   font-size: 14px;

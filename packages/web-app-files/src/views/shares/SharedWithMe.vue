@@ -110,7 +110,8 @@ import Fuse from 'fuse.js'
 import { useResourcesViewDefaults } from '../../composables'
 import {
   useKeyboardFileNavigation,
-  useKeyboardFileMouseActions
+  useKeyboardFileMouseActions,
+  useKeyboardFileActions
 } from '../../composables/keyboardActions'
 
 import {
@@ -259,6 +260,7 @@ watch(filterTerm, async () => {
 const keyActions = useKeyboardActions()
 useKeyboardFileNavigation(keyActions, paginatedResources, viewMode)
 useKeyboardFileMouseActions(keyActions, viewMode)
+useKeyboardFileActions(keyActions)
 
 const { getMatchingSpace } = useGetMatchingSpace()
 
