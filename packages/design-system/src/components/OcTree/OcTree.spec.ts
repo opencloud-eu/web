@@ -19,6 +19,10 @@ describe('OcTree', () => {
     expect(wrapper.find('.oc-tree').attributes('role')).toBe('tree')
     expect(wrapper.find('.item').exists()).toBe(true)
   })
+  it('keeps the key bindings of the app out of the tree', () => {
+    const wrapper = getWrapper()
+    expect(wrapper.find('.oc-tree').attributes('data-custom-key-bindings-disabled')).toBe('true')
+  })
   it('passes attributes on to the tree', () => {
     const wrapper = getWrapper({ id: 'tree', 'aria-label': 'Folders' })
     expect(wrapper.find('.oc-tree').attributes()).toMatchObject({

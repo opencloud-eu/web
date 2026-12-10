@@ -4,6 +4,7 @@
     v-bind="$attrs"
     role="tree"
     class="oc-tree"
+    data-custom-key-bindings-disabled="true"
     @keydown="onKeydown"
     @focusin="onFocusin"
     @focusout="onFocusout"
