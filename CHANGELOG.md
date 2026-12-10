@@ -33,6 +33,7 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update node.js to v26.15.0 [[#4797](https://github.com/opencloud-eu/web/pull/4797)]
 - chore(deps): update dependency filesize to v11.0.36 [[#4795](https://github.com/opencloud-eu/web/pull/4795)]
 - chore(deps): update node.js to v26.15.0 [[#4786](https://github.com/opencloud-eu/web/pull/4786)]
 - chore(deps): update traefik docker tag to v3.8.1 [[#4754](https://github.com/opencloud-eu/web/pull/4754)]
