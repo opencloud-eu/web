@@ -14,6 +14,7 @@ const closeSidebarSubPanelBtn = `#app-sidebar .is-active-sub-panel .header__clos
 const notificationAvatarSelector = '#oc-notifications-drop .oc-notifications-item .oc-avatar'
 const notificationItemLink = '#oc-notifications-drop .oc-notifications-item a'
 const textEditorContent = '.text-editor-provider .ProseMirror'
+const crashScreen = '#crash-screen'
 
 export class Application {
   #page: Page
@@ -24,6 +25,17 @@ export class Application {
 
   async reloadPage(): Promise<void> {
     await this.#page.reload()
+  }
+
+  async failSpacesLoading(): Promise<void> {
+    await this.#page.route(
+      (url) => url.pathname.endsWith('/me/drives'),
+      (route) => route.abort('failed')
+    )
+  }
+
+  async waitForCrashScreen(): Promise<void> {
+    await expect(this.#page.locator(crashScreen)).toBeVisible()
   }
 
   async open({ name }: { name: string }): Promise<void> {
