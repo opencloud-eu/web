@@ -199,11 +199,10 @@ describe('resolvePublicLink', () => {
         canBeDeleted: () => false,
         canRestore: () => false
       } as Resource
-      // the item behind the link tells a single file link apart
+      // a link to a single file has no file id of its own
       const { mocks } = getWrapper({
         redirectUrl: '',
         spaceFileId: 'token',
-        publicLinkItemType: 'file',
         children: [file]
       })
       await flushPromises()
@@ -347,7 +346,6 @@ function getWrapper({
   getFileInfoErrorStatusCode = null,
   redirectUrl = 'redirectUrl',
   spaceFileId = 'folder-id',
-  publicLinkItemType = 'folder',
   children = [],
   item = undefined,
   itemResource = undefined,
@@ -357,7 +355,6 @@ function getWrapper({
   getFileInfoErrorStatusCode?: number
   redirectUrl?: string
   spaceFileId?: string
-  publicLinkItemType?: 'file' | 'folder'
   children?: Resource[]
   item?: string
   // the resource at `item`, or the status code fetching it fails with
@@ -370,8 +367,7 @@ function getWrapper({
     fileId: spaceFileId,
     driveType: 'public',
     driveAlias: 'public/token',
-    publicLinkItemType,
-    isFolder: publicLinkItemType === 'folder',
+    isFolder: true,
     publicLinkPermission,
     getDriveAliasAndItem: ({ path }: Resource) =>
       urlJoin('public/token', path, { leadingSlash: false })

@@ -2,8 +2,8 @@ import { Response } from '@playwright/test'
 
 /**
  * Matches the response that carries a resource, whichever API served it: a
- * PROPFIND for what is still on webdav (the trash bin) and a driveItem stat
- * for everything that moved to graph.
+ * PROPFIND for what is still on webdav (the trash bin, public links) and a
+ * driveItem stat for everything that moved to graph.
  */
 export const isResourceStatResponse = (resp: Response): boolean => {
   if (resp.request().method() === 'PROPFIND') {

@@ -1,8 +1,6 @@
 import {
   buildResourceFromDriveItem,
-  graphDriveIdOfSpace,
   graphRefOfSpace,
-  isPublicSpaceResource,
   isShareSpaceResource,
   SpaceResource,
   urlJoin
@@ -57,18 +55,14 @@ export const listFilesViaGraph = async ({
   signal?: AbortSignal
   withChildren?: boolean
 }) => {
-  const driveId = graphDriveIdOfSpace(space)
   const driveItem = await graphClient.driveItems.statDriveItem(
-    driveId,
+    space.id.toString(),
     graphRefOfSpace(space, { path, fileId }),
     {
       select: graphListingSelect,
       expand: withChildren ? graphListingExpand : graphThumbnailsExpand
     },
-    {
-      signal,
-      ...(isPublicSpaceResource(space) && { headers: { 'public-token': space.id.toString() } })
-    }
+    { signal }
   )
 
   const currentPath = currentPathOf(driveItem, space, path)
