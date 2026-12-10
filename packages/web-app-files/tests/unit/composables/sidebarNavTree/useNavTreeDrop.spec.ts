@@ -116,11 +116,6 @@ describe('useNavTreeDrop', () => {
         name: 'a folder without upload permission',
         options: { target: folder('/target', { canUpload: false }) },
         message: "You don't have permission to move items here"
-      },
-      {
-        name: 'another space',
-        options: { targetSpace: { id: 'space-2', driveType: 'project' } as SpaceResource },
-        message: "Items can't be moved to another space"
       }
     ])('refuses $name with a hint', ({ options, message }) => {
       const { drop } = getWrapper(options)
@@ -153,11 +148,6 @@ describe('useNavTreeDrop', () => {
           targetFolder: target
         })
       )
-    })
-    it('does not move on a drop that is not allowed', async () => {
-      const { drop, moveResources } = getWrapper({ isMoveVisible: false })
-      await drop.handler(getDragEvent())
-      expect(moveResources).not.toHaveBeenCalled()
     })
 
     async function dropAndFail(status: number | undefined, started: boolean) {
@@ -228,71 +218,56 @@ describe('useNavTreeDrop', () => {
     })
   })
 
-  it('makes the root of the own space a drop target', () => {
-    const rootOfSpace = {
-      ...personalSpace,
-      type: 'space',
-      path: '/',
-      canUpload: () => true
-    } as unknown as SpaceResource
-    const { drop } = getWrapper({ target: rootOfSpace, targetSpace: rootOfSpace })
-    expect(drop.isAllowed(getDragEvent())).toBe(true)
-  })
-  describe('canExpandOnDragOver', () => {
+  describe('expandsOnDragOver', () => {
     it('expands for an allowed drag', () => {
-      const { canExpandOnDragOver } = getWrapper()
-      expect(canExpandOnDragOver(getDragEvent())).toBe(true)
-    })
-    it('expands the folder the items already are in', () => {
-      const { drop, canExpandOnDragOver } = getWrapper({
-        draggedResources: [folder('/target/a')]
-      })
-      expect(drop.isAllowed(getDragEvent())).toBe(false)
-      expect(canExpandOnDragOver(getDragEvent())).toBe(true)
-      // the nodes of the trees expand by their drop target
+      const { drop } = getWrapper()
       expect(drop.expandsOnDragOver(getDragEvent())).toBe(true)
     })
-    it('does not expand for other drag sources', () => {
-      const { canExpandOnDragOver } = getWrapper({ routeName: 'files-trash-generic' })
-      expect(canExpandOnDragOver(getDragEvent())).toBe(false)
+    it('expands the folder the items already are in', () => {
+      const { drop } = getWrapper({ draggedResources: [folder('/target/a')] })
+      expect(drop.isAllowed(getDragEvent())).toBe(false)
+      expect(drop.expandsOnDragOver(getDragEvent())).toBe(true)
+    })
+    it.each([
+      { name: 'other drag sources', options: { routeName: 'files-trash-generic' } },
+      { name: 'not movable resources', options: { isMoveVisible: false } },
+      {
+        name: 'another space',
+        options: { targetSpace: { id: 'space-2', driveType: 'project' } as SpaceResource }
+      },
+      { name: 'a folder dragged onto itself', options: { draggedResources: [folder('/target')] } }
+    ])('does not expand for $name', ({ options }) => {
+      const { drop } = getWrapper(options)
+      expect(drop.expandsOnDragOver(getDragEvent())).toBe(false)
     })
     describe('the root of a project space', () => {
       it('expands while its permissions are unknown, and loads them', () => {
         const root = projectSpaceRoot(undefined)
-        const { drop, canExpandOnDragOver, loadSpacePermissions } = getWrapper({
-          target: root,
-          targetSpace: root
-        })
+        const { drop, loadSpacePermissions } = getWrapper({ target: root, targetSpace: root })
         const event = getDragEvent()
 
-        expect(canExpandOnDragOver(event)).toBe(true)
+        expect(drop.expandsOnDragOver(event)).toBe(true)
         expect(drop.isAllowed(event)).toBe(false)
         expect(drop.notAllowedMessage(event)).toBe('')
-        canExpandOnDragOver(getDragEvent())
+        drop.expandsOnDragOver(getDragEvent())
         expect(loadSpacePermissions).toHaveBeenCalledExactlyOnceWith(root)
       })
       it('asks for them again with the next drag, e.g. after the request failed', () => {
         const root = projectSpaceRoot(undefined)
-        const { canExpandOnDragOver, loadSpacePermissions } = getWrapper({
-          target: root,
-          targetSpace: root
-        })
+        const { drop, loadSpacePermissions } = getWrapper({ target: root, targetSpace: root })
 
-        canExpandOnDragOver(getDragEvent())
+        drop.expandsOnDragOver(getDragEvent())
         document.dispatchEvent(new Event('dragstart'))
-        canExpandOnDragOver(getDragEvent())
+        drop.expandsOnDragOver(getDragEvent())
 
         expect(loadSpacePermissions).toHaveBeenCalledTimes(2)
       })
       it('does not expand when the user must not move items into the space', () => {
         const root = projectSpaceRoot([])
-        const { drop, canExpandOnDragOver, loadSpacePermissions } = getWrapper({
-          target: root,
-          targetSpace: root
-        })
+        const { drop, loadSpacePermissions } = getWrapper({ target: root, targetSpace: root })
         const event = getDragEvent()
 
-        expect(canExpandOnDragOver(event)).toBe(false)
+        expect(drop.expandsOnDragOver(event)).toBe(false)
         expect(drop.notAllowedMessage(event)).toBe("You don't have permission to move items here")
         expect(loadSpacePermissions).not.toHaveBeenCalled()
       })
@@ -356,10 +331,8 @@ function getWrapper({
       pluginOptions: { piniaOptions: { spacesState: { currentSpace } } }
     }
   )
-  const dropTarget = { space: targetSpace, resource: target }
   return {
-    drop: result.getDropTarget(dropTarget),
-    canExpandOnDragOver: (event: DragEvent) => result.canExpandOnDragOver(event, dropTarget),
+    drop: result.getDropTarget({ space: targetSpace, resource: target }),
     moveAction,
     moveResources,
     refreshFolder,

@@ -32,10 +32,9 @@ import { useGettext } from 'vue3-gettext'
 import { APPID } from './appid'
 import { createTrashNavItemDrop } from './helpers/trashNavItemDrop'
 import {
-  NavItemDrag,
   useNavTreeSync,
-  usePersonalNavItemDrag,
-  useSpacesNavItemDrag
+  usePersonalNavItemDrop,
+  useSpacesNavItemDrop
 } from './composables/sidebarNavTree'
 import PersonalNavTree from './components/SidebarNavTree/PersonalNavTree.vue'
 import SpacesNavTree from './components/SidebarNavTree/SpacesNavTree.vue'
@@ -52,12 +51,12 @@ export const navItems = (
   // the drop hooks need a setup context, see the app setup
   {
     trashDrop,
-    personalDrag,
-    spacesDrag
+    personalDrop,
+    spacesDrop
   }: {
     trashDrop?: AppNavigationItemDrop
-    personalDrag?: NavItemDrag
-    spacesDrag?: NavItemDrag
+    personalDrop?: AppNavigationItemDrop
+    spacesDrop?: AppNavigationItemDrop
   } = {}
 ): AppNavigationItem[] => {
   const spacesStores = useSpacesStore()
@@ -87,8 +86,7 @@ export const navItems = (
         )
       },
       expandableContent: markRaw(PersonalNavTree),
-      drop: personalDrag?.drop,
-      expandOnDragOver: personalDrag?.expandOnDragOver,
+      drop: personalDrop,
       priority: 10
     },
     {
@@ -138,8 +136,7 @@ export const navItems = (
         return capabilityStore.spacesProjects
       },
       expandableContent: markRaw(SpacesNavTree),
-      drop: spacesDrag?.drop,
-      expandOnDragOver: spacesDrag?.expandOnDragOver,
+      drop: spacesDrop,
       priority: 40
     },
     {
@@ -169,8 +166,8 @@ export default defineWebApplication({
     // the folder trees follow own changes, moves and copies, wherever they got started
     useNavTreeSync().subscribe()
     const trashDrop = createTrashNavItemDrop({ $gettext })
-    const personalDrag = usePersonalNavItemDrag()
-    const spacesDrag = useSpacesNavItemDrag()
+    const personalDrop = usePersonalNavItemDrop()
+    const spacesDrop = useSpacesNavItemDrop()
 
     return {
       appInfo,
@@ -194,7 +191,7 @@ export default defineWebApplication({
         }
       }),
       navItems: (globalProperties: GlobalProperties) =>
-        navItems(globalProperties, { trashDrop, personalDrag, spacesDrag }),
+        navItems(globalProperties, { trashDrop, personalDrop, spacesDrop }),
       translations,
       extensions: extensions(appInfo),
       extensionPoints: extensionPoints()

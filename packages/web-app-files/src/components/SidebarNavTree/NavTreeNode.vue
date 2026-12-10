@@ -6,6 +6,7 @@
     :to="target"
     :is-expanded="isExpanded"
     :is-expandable="isExpandable"
+    :has-toggle="true"
     :is-loading="isLoadingFirstTime"
     :is-current="isActive"
     :drop="drop"
@@ -44,11 +45,7 @@ import {
   useResourceDragSource
 } from '@opencloud-eu/web-pkg'
 import { useSidebarNavTreeStore } from '../../composables/piniaStores'
-import {
-  useNavTreeDropContext,
-  useNavTreeExpand,
-  useNavTreeLocation
-} from '../../composables/sidebarNavTree'
+import { useNavTreeDropContext, useNavTreeExpand } from '../../composables/sidebarNavTree'
 import { getNavTreeNodeKey } from '../../helpers/sidebarNavTree'
 import { navTreeDragDataType } from '../../helpers/sidebarNavTreeDrop'
 
@@ -68,13 +65,12 @@ const {
 }>()
 
 const navTreeStore = useSidebarNavTreeStore()
-const { isCurrentLocation } = useNavTreeLocation()
 const { expandFolder } = useNavTreeExpand()
 
 const key = computed(() => getNavTreeNodeKey(space.id, resource.path))
 const folders = computed(() => navTreeStore.getFolders(unref(key)) || [])
 const isExpanded = computed(() => navTreeStore.isExpanded(unref(key)))
-const isActive = computed(() => isCurrentLocation(space, resource.path))
+const isActive = computed(() => navTreeStore.isCurrentLocation(space, resource.path))
 // as long as the subfolders aren't known, a folder can have some
 const isExpandable = computed(() => {
   return !navTreeStore.areFoldersKnown(unref(key)) || unref(folders).length > 0

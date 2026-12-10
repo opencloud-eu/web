@@ -59,7 +59,7 @@ describe('useNavTreeLoader', () => {
       }
     )
     expect(store.getFolders(key).map(({ name }) => name)).toEqual(['sub'])
-    expect(store.getNode(key).isLoading).toBe(false)
+    expect(store.isLoading(key)).toBe(false)
   })
   it.each([
     { name: 'a reload', knownFolders: [folder('/a/old')] },
@@ -133,10 +133,7 @@ describe('useNavTreeLoader', () => {
     await loadFolders(space, '/a', { reload: false })
 
     expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
-    expect(store.getNode(key)).toEqual({
-      folders: [expect.objectContaining({ name: 'sub' })],
-      isLoading: false
-    })
+    expect(store.getNode(key)).toEqual({ folders: [expect.objectContaining({ name: 'sub' })] })
   })
   it('requests the folder open in the main view while its resources are loading', async () => {
     const { loadFolders, mocks, resourcesStore } = getWrapper({
@@ -169,10 +166,7 @@ describe('useNavTreeLoader', () => {
     })
     await loading
 
-    expect(store.getNode(key)).toEqual({
-      folders: [expect.objectContaining({ name: 'sub' })],
-      isLoading: false
-    })
+    expect(store.getNode(key)).toEqual({ folders: [expect.objectContaining({ name: 'sub' })] })
   })
   it('collapses the node without rejecting if a background listing fails, only logging it', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -182,7 +176,7 @@ describe('useNavTreeLoader', () => {
 
     await expect(loadFolders(space, '/a')).resolves.toBeUndefined()
 
-    expect(store.getNode(key).isLoading).toBe(false)
+    expect(store.isLoading(key)).toBe(false)
     expect(store.areFoldersKnown(key)).toBe(false)
     expect(store.isExpanded(key)).toBe(false)
     expect(consoleErrorSpy).toHaveBeenCalled()

@@ -38,8 +38,7 @@ export function useNavTreeLoader() {
 
   // loading without a reload, known already without a reload or filled from the resources store
   function shouldSkipLoading(key: string, reload: boolean) {
-    const node = navTreeStore.getNode(key)
-    if ((node?.isLoading || node?.folders) && !reload) {
+    if ((navTreeStore.isLoading(key) || navTreeStore.getNode(key)?.folders) && !reload) {
       return true
     }
     return navTreeStore.syncFromResources(key)
@@ -131,12 +130,11 @@ export function useNavTreeLoader() {
    */
   function refreshFolder(space: SpaceResource, path: string) {
     const key = getNavTreeNodeKey(space.id, path)
-    const node = navTreeStore.getNode(key)
-    if (node?.isLoading) {
+    if (navTreeStore.isLoading(key)) {
       navTreeStore.setOutdated(key)
       return
     }
-    if (node?.folders) {
+    if (navTreeStore.getNode(key)?.folders) {
       loadFolders(space, path)
     }
   }

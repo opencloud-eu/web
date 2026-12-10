@@ -14,8 +14,10 @@ import {
   useExtensionRegistry,
   useResourcesStore,
   useRouteName,
+  useRouteParam,
   useSpacesStore
 } from '@opencloud-eu/web-pkg'
+import { normalizePath, rebasePath } from '../../helpers/path'
 import {
   getNavTreeNodeKey,
   getNavTreeNodeSpaceId,
@@ -27,8 +29,7 @@ import {
 export interface SidebarNavTreeNode {
   /** the loaded subfolders, undefined until they got loaded */
   folders?: Resource[]
-  isLoading: boolean
-  /** identifies the latest load, older ones get dropped when they finish */
+  /** identifies the latest load while loading, older ones get dropped when they finish */
   loadId?: number
   /** the folders changed while loading, the result of the load is outdated */
   isOutdated?: boolean
@@ -50,6 +51,7 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
   const resourcesStore = useResourcesStore()
   const spacesStore = useSpacesStore()
   const routeName = useRouteName()
+  const driveAliasAndItem = useRouteParam('driveAliasAndItem')
   const extensionRegistry = useExtensionRegistry()
 
   const nodes = ref<Record<string, SidebarNavTreeNode>>({}) as Ref<
@@ -82,6 +84,39 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     }
     return getNavTreeNodeKey(currentFolder.storageId, currentFolder.path)
   })
+
+  /**
+   * The location open in the main view, as far as the trees are concerned: a folder in a space,
+   * outside of vaults. It's taken from the route, so it's known before the folder loaded.
+   */
+  const currentLocation = computed<{ spaceId: string; path: string } | null>(() => {
+    if (unref(routeName) !== locationSpacesGeneric.name) {
+      return null
+    }
+
+    const space = spacesStore.currentSpace
+    const param = unref(driveAliasAndItem)
+    if (!space || !param) {
+      return null
+    }
+    if (param !== space.driveAlias && !param.startsWith(`${space.driveAlias}/`)) {
+      return null
+    }
+
+    const path = normalizePath(param.slice(space.driveAlias.length))
+    if (isVaultPath(path)) {
+      return null
+    }
+    return { spaceId: space.id, path }
+  })
+
+  function isCurrentLocation(space: SpaceResource, path: string) {
+    const location = unref(currentLocation)
+    if (!location || location.spaceId !== space.id) {
+      return false
+    }
+    return location.path === normalizePath(path)
+  }
 
   const currentFolderFolders = computed(() => {
     return resourcesStore.resources.filter(({ isFolder, path }) => isFolder && !isVaultPath(path))
@@ -135,7 +170,7 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
   }
 
   function isLoading(key: string) {
-    return !!getNode(key)?.isLoading
+    return getNode(key)?.loadId !== undefined
   }
 
   /** whether the subfolders are known, either loaded or from the resources store */
@@ -146,22 +181,22 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
   /** starts a load of the node, returns its id, which tells whether it's still the latest */
   function setLoading(key: string) {
     lastLoadId += 1
-    nodes.value[key] = { folders: getNode(key)?.folders, isLoading: true, loadId: lastLoadId }
+    nodes.value[key] = { folders: getNode(key)?.folders, loadId: lastLoadId }
     return lastLoadId
   }
 
   /** whether a load is still the latest of the node, it isn't once the node got forgotten */
   function isLatestLoad(key: string, loadId: number) {
-    return isLoading(key) && getNode(key).loadId === loadId
+    return getNode(key)?.loadId === loadId
   }
 
   function setFolders(key: string, folders: Resource[]) {
-    nodes.value[key] = { folders, isLoading: false }
+    nodes.value[key] = { folders }
   }
 
   /** collapses the node as well, so the next expand retries it */
   function setFailed(key: string) {
-    nodes.value[key] = { folders: getNode(key)?.folders, isLoading: false }
+    nodes.value[key] = { folders: getNode(key)?.folders }
     setExpanded(key, false)
   }
 
@@ -240,10 +275,10 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
       return isNavTreeKeyAtOrBelow(key, oldKey)
     }
     function moveKey(key: string) {
-      return `${newKey}${key.slice(oldKey.length)}`
+      return rebasePath(key, oldKey, newKey)
     }
     function moveFolder(folder: Resource) {
-      const newPath = `${renamed.path}${folder.path.slice(oldPath.length)}`
+      const newPath = rebasePath(folder.path, oldPath, renamed.path)
       return renameResource(space, { ...folder } as Resource, newPath)
     }
 
@@ -258,7 +293,7 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     // and collapsed, like after a failed load, so the next expand loads it.
     for (const [key, { folders }] of movedNodes) {
       if (folders) {
-        nodes.value[moveKey(key)] = { folders: folders.map(moveFolder), isLoading: false }
+        nodes.value[moveKey(key)] = { folders: folders.map(moveFolder) }
       }
     }
     for (const key of movedExpandedKeys.map(moveKey)) {
@@ -292,6 +327,8 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
   return {
     nodes,
     expandedKeys,
+    currentLocation,
+    isCurrentLocation,
     getNode,
     getFolders,
     syncFromResources,
