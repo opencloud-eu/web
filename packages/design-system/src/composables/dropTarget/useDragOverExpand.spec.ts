@@ -1,4 +1,4 @@
-import { nextTick, ref } from 'vue'
+import { isRef, nextTick, type Ref, ref } from 'vue'
 import { getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { dragOverExpandDelay, useDragOverExpand } from './useDragOverExpand'
 
@@ -51,6 +51,17 @@ describe('useDragOverExpand', () => {
     vi.advanceTimersByTime(dragOverExpandDelay)
     expect(expand).not.toHaveBeenCalled()
   })
+  it('expands an element again that got collapsed while the drag rests on it', async () => {
+    const isExpanded = ref(true)
+    const { dragOver, expand } = getWrapper({ isExpanded })
+    await dragOver()
+
+    isExpanded.value = false
+    await nextTick()
+    vi.advanceTimersByTime(dragOverExpandDelay)
+
+    expect(expand).toHaveBeenCalledOnce()
+  })
   it('does not expand an expanded element', async () => {
     const { dragOver, expand } = getWrapper({ isExpanded: true })
     await dragOver()
@@ -62,10 +73,15 @@ describe('useDragOverExpand', () => {
 function getWrapper({
   isAllowed = () => true,
   isExpanded = false
-}: { isAllowed?: (event: DragEvent) => boolean; isExpanded?: boolean } = {}) {
+}: { isAllowed?: (event: DragEvent) => boolean; isExpanded?: boolean | Ref<boolean> } = {}) {
   const expand = vi.fn()
   const wrapper = getComposableWrapper(
-    () => useDragOverExpand({ isAllowed, isExpanded: ref(isExpanded), expand }),
+    () =>
+      useDragOverExpand({
+        isAllowed,
+        isExpanded: isRef(isExpanded) ? isExpanded : ref(isExpanded),
+        expand
+      }),
     { template: '<div v-on="dragOverExpandListeners" />' }
   )
   const element = () => wrapper.element as HTMLElement

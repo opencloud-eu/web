@@ -23,7 +23,8 @@ export function useDragOverExpand({
   const isDragOver = ref(false)
   const { start, stop } = useTimeoutFn(expand, dragOverExpandDelay, { immediate: false })
 
-  watch(isDragOver, (isOver) => {
+  // also when it gets collapsed while the drag rests on it
+  watch([isDragOver, isExpanded], ([isOver]) => {
     stop()
     if (!isOver || unref(isExpanded)) {
       return
