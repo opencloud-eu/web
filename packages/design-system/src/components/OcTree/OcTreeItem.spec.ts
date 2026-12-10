@@ -256,6 +256,17 @@ describe('OcTreeItem', () => {
 
       expect(wrapper.emitted('expand')).toHaveLength(1)
     })
+    it('does not ask to be expanded if it can not have children', async () => {
+      const drop = getDrop()
+      const wrapper = getWrapper({ props: { drop, isExpandable: false } })
+
+      await drag(wrapper, 'dragover')
+      vi.advanceTimersByTime(dragOverExpandDelay)
+      const event = await drag(wrapper, 'drop')
+
+      expect(wrapper.emitted('expand')).toBeUndefined()
+      expect(drop.handler).toHaveBeenCalledWith(event, { expand: undefined })
+    })
     it('does not ask to be expanded for a drag that is not allowed', async () => {
       const wrapper = getWrapper({ props: { drop: getDrop({ isAllowed: () => false }) } })
 

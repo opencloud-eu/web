@@ -220,12 +220,12 @@ const announce = useTreeAnnouncer()
 const { isDropTargetActive, dropHint, dropListeners } = useDragDropTarget({
   drop: () => drop,
   element: row,
-  context: () => ({ expand: isExpanded ? undefined : () => emit('expand') })
+  context: () => ({ expand: isExpanded || !isExpandable ? undefined : () => emit('expand') })
 })
 watch(dropHint, (hint) => announce?.(hint))
 
 const { dragOverExpandListeners } = useDragOverExpand({
-  isAllowed: (event) => !!drop && (drop.expandsOnDragOver ?? drop.isAllowed)(event),
+  isAllowed: (event) => isExpandable && !!drop && (drop.expandsOnDragOver ?? drop.isAllowed)(event),
   isExpanded: computed(() => isExpanded),
   expand: () => emit('expand')
 })
