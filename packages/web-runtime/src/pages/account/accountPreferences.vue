@@ -543,7 +543,7 @@ const updateMultiChoiceSettingsValue = async (identifier: string, key: string, v
 
 const updateSingleChoiceValue = async (
   identifier: string,
-  value: { displayValue: string; value: { stringValue: string } }
+  value: Record<string, any>
 ): Promise<void> => {
   try {
     const savedValue = await saveValue({

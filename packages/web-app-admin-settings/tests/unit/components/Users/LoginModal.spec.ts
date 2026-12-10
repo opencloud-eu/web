@@ -9,9 +9,9 @@ import { useUserSettingsStore } from '../../../../src/composables/stores/userSet
 describe('LoginModal', () => {
   it('renders the input including two options', () => {
     const { wrapper } = getWrapper()
-    const select = wrapper.findComponent<typeof OcSelect>('oc-select-stub')
+    const select = wrapper.findGenericComponent<typeof OcSelect>('oc-select-stub')
     expect(select.props('label')).toBe('Login')
-    expect((select.vm.$attrs.options as { label: string }[]).map(({ label }) => label)).toEqual([
+    expect((select.props('options') as { label: string }[]).map(({ label }) => label)).toEqual([
       'Allowed',
       'Forbidden'
     ])
@@ -46,7 +46,7 @@ describe('LoginModal', () => {
   it('shows a warning when the current user is being selected', () => {
     const { wrapper } = getWrapper([mock<User>({ id: '1' })])
     expect(
-      wrapper.findComponent<typeof OcSelect>('oc-select-stub').props('descriptionMessage')
+      wrapper.findGenericComponent<typeof OcSelect>('oc-select-stub').props('descriptionMessage')
     ).toBeDefined()
   })
   describe('method "onConfirm"', () => {

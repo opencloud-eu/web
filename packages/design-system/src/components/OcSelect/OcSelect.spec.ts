@@ -2,6 +2,7 @@ import { defaultPlugins, mount, PartialComponentProps } from '@opencloud-eu/web-
 import { DOMWrapper } from '@vue/test-utils'
 import OcSelect from './OcSelect.vue'
 import { nextTick } from 'vue'
+import type { SelectValue } from '../../helpers'
 
 const selectors = {
   ocSelect: '.oc-select',
@@ -16,18 +17,27 @@ const selectors = {
 }
 
 describe('OcSelect', () => {
+  it('has an option as its value, or a list of options with multiple', () => {
+    interface Option {
+      label: string
+    }
+
+    expectTypeOf<SelectValue<Option, false>>().toEqualTypeOf<Option>()
+    expectTypeOf<SelectValue<Option, true>>().toEqualTypeOf<Option[]>()
+  })
+
   it('passes the options to the vue-select component', () => {
     const options = [{ label: 'label1' }, { label: 'label2' }]
     const wrapper = getWrapper({ options })
     expect(
       // options is just passed through, so it does not exist as prop on OcSelect, hence we need the any cast
-      wrapper.findComponent<typeof OcSelect>(selectors.ocSelect).props('options' as any)
+      wrapper.findGenericComponent<typeof OcSelect>(selectors.ocSelect).props('options' as any)
     ).toEqual(options)
   })
   it('lets consumers override dropdownShouldOpen', () => {
     const dropdownShouldOpen = vi.fn(() => false)
     const wrapper = getWrapper({ dropdownShouldOpen } as any)
-    const vueSelect = wrapper.findComponent<typeof OcSelect>(selectors.ocSelect)
+    const vueSelect = wrapper.findGenericComponent<typeof OcSelect>(selectors.ocSelect)
     expect(vueSelect.props('dropdownShouldOpen' as any)).toBe(dropdownShouldOpen)
   })
   it('shows ocSpinner component when loading', () => {
