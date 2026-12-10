@@ -25,7 +25,7 @@ The items below an item go into its `children` slot. They only get rendered whil
 
 ### The row
 
-Attributes and listeners of the component apply to its row, e.g. `draggable` and drag listeners to make it a drag source or a drop target. `is-highlighted` marks it as the target of a drop, `tooltip` explains e.g. why something can't be dropped. The component exposes the element of its row as `row`.
+Attributes and listeners of the component apply to its row, e.g. `draggable` and drag listeners to make it a drag source or a drop target. `is-highlighted` and `tooltip` mark and explain the row for a tree that handles drops itself, an item with a `drop` target does both on its own. The component exposes the element of its row as `row`.
 
 ## Examples
 

@@ -34,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, unref } from 'vue'
 
 interface Basket {
   name: string
@@ -53,10 +53,10 @@ const dragged = ref<{ fruit: string; from: Basket } | null>(null)
 
 function getDrop(basket: Basket) {
   return {
-    isAllowed: () => !!dragged.value && dragged.value.from !== basket && !basket.isFull,
+    isAllowed: () => !!unref(dragged) && unref(dragged).from !== basket && !basket.isFull,
     notAllowedMessage: () => (basket.isFull ? 'This basket is full' : ''),
     handler: (event: DragEvent, context?: { expand?: () => void }) => {
-      const { fruit, from } = dragged.value
+      const { fruit, from } = unref(dragged)
       from.fruits = from.fruits.filter((name) => name !== fruit)
       basket.fruits.push(fruit)
       context?.expand?.()
