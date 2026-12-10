@@ -306,12 +306,23 @@ describe('useTreeKeyboard', () => {
   })
 
   describe('Enter and Space', () => {
-    it.each(['Enter', ' '])('leaves "%s" to the link of an item with a route', async (key) => {
+    it('leaves Enter to the link of an item with a route', async () => {
       await getWrapper()
 
-      const event = await press(wrapper, 'b', key)
+      const event = await press(wrapper, 'b', 'Enter')
 
       expect(event.defaultPrevented).toBe(false)
+      expect(state.selected).toBeUndefined()
+    })
+    it('follows the link of an item with a route on Space, without scrolling the page', async () => {
+      await getWrapper()
+      const onClick = vi.fn()
+      item(wrapper, 'b').element.addEventListener('click', onClick)
+
+      const event = await press(wrapper, 'b', ' ')
+
+      expect(onClick).toHaveBeenCalledOnce()
+      expect(event.defaultPrevented).toBe(true)
       expect(state.selected).toBeUndefined()
     })
     it.each(['Enter', ' '])('selects an item without a route with "%s"', async (key) => {

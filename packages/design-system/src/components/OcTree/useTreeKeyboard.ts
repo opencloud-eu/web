@@ -27,9 +27,6 @@ interface TreeKeyContext {
 
 type TreeKeyHandler = (context: TreeKeyContext) => void
 
-// keys that select an item, on a link they're left to the browser, e.g. Enter follows it
-const selectKeys = ['Enter', ' ']
-
 const treeKey: InjectionKey<TreeContext> = Symbol('ocTree')
 
 function getLevel(item: HTMLElement) {
@@ -155,6 +152,15 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
     itemControls.select?.()
   }
 
+  // the browser only follows a link on Enter, Space would scroll the page
+  function selectOrFollowItem({ item, itemControls }: TreeKeyContext) {
+    if (itemControls.select) {
+      itemControls.select()
+      return
+    }
+    item.click()
+  }
+
   const keyHandlers: Record<string, TreeKeyHandler> = {
     ArrowDown: ({ items, index }) => focusItem(items[index + 1]),
     ArrowUp: ({ items, index }) => focusItem(items[index - 1]),
@@ -163,7 +169,7 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
     ArrowRight: expandOrFocusFirstChild,
     ArrowLeft: collapseOrFocusParent,
     Enter: selectItem,
-    ' ': selectItem
+    ' ': selectOrFollowItem
   }
 
   function onKeydown(event: KeyboardEvent) {
@@ -178,7 +184,8 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
     }
     const handleKey = keyHandlers[event.key]
     const itemControls = controls.get(item)
-    if (!handleKey || (selectKeys.includes(event.key) && !itemControls.select)) {
+    // Enter on a link is left to the browser, which follows it
+    if (!handleKey || (event.key === 'Enter' && !itemControls.select)) {
       return
     }
     const items = getItems()
