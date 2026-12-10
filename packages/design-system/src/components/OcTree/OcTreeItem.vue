@@ -224,7 +224,8 @@ const { isDropTargetActive, dropHint, dropListeners } = useDragDropTarget({
   // also for an item that can't have children so far, the drop can give it some
   context: () => ({ expand: isExpanded ? undefined : () => emit('expand') })
 })
-watch(dropHint, (hint) => announce?.(hint))
+const announcerId = Symbol()
+watch(dropHint, (hint) => announce?.(hint, announcerId))
 
 const { dragOverExpandListeners } = useDragOverExpand({
   isAllowed: (event) => isExpandable && !!drop && (drop.expandsOnDragOver ?? drop.isAllowed)(event),

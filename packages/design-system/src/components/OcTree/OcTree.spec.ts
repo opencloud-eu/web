@@ -87,6 +87,30 @@ describe('OcTree', () => {
       expect(wrapper.find('.oc-tree-announcer').text()).toBe('')
       expect(await announced(wrapper)).toBe('No way')
     })
+    it('stops announcing when the drag leaves, also one from outside that never ends here', async () => {
+      const wrapper = getTreeWrapper()
+      await dragOver(wrapper, 0)
+      await announced(wrapper)
+
+      wrapper
+        .findAll('.oc-tree-item-row')[0]
+        .element.dispatchEvent(new Event('dragleave', { bubbles: true }))
+      await wrapper.vm.$nextTick()
+
+      expect(await announced(wrapper)).toBe('')
+    })
+    it('keeps announcing for the item the drag moved to when the one before clears', async () => {
+      const wrapper = getTreeWrapper()
+      await dragOver(wrapper, 0)
+      await dragOver(wrapper, 1)
+
+      wrapper
+        .findAll('.oc-tree-item-row')[0]
+        .element.dispatchEvent(new Event('dragleave', { bubbles: true }))
+      await wrapper.vm.$nextTick()
+
+      expect(await announced(wrapper)).toBe('No way')
+    })
     it('stops announcing when the drag ends', async () => {
       const wrapper = getTreeWrapper()
       await dragOver(wrapper, 0)

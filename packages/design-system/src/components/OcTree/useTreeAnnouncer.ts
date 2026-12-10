@@ -1,19 +1,25 @@
 import { inject, InjectionKey, provide } from 'vue'
-import { useEventListener } from '@vueuse/core'
 
-type Announce = (message: string) => void
+type AnnounceHint = (message: string, item: symbol) => void
 
-const treeAnnouncerKey: InjectionKey<Announce> = Symbol('ocTreeAnnouncer')
+const treeAnnouncerKey: InjectionKey<AnnounceHint> = Symbol('ocTreeAnnouncer')
 
 /** the tree has one announcer for the drop hints of all its items */
-export function provideTreeAnnouncer(announce: Announce) {
-  // an item clearing its hint must not clear the one of the item the drag moved to
-  provide(treeAnnouncerKey, (message) => {
+export function provideTreeAnnouncer(announce: (message: string) => void) {
+  let announcingItem: symbol | undefined
+
+  provide(treeAnnouncerKey, (message, item) => {
     if (message) {
+      announcingItem = item
       announce(message)
+      return
+    }
+    // an item clearing its hint must not clear the one of the item the drag moved to
+    if (announcingItem === item) {
+      announcingItem = undefined
+      announce('')
     }
   })
-  useEventListener(document, 'dragend', () => announce(''))
 }
 
 export function useTreeAnnouncer() {
