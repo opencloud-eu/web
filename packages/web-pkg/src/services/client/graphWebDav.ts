@@ -1,7 +1,7 @@
-import { DavHttpError, isPublicSpaceResource, Resource, urlJoin } from '@opencloud-eu/web-client'
+import { DavHttpError, isPublicSpaceResource, Resource } from '@opencloud-eu/web-client'
 import { DavProperty, WebDAV } from '@opencloud-eu/web-client/webdav'
 import { Graph } from '@opencloud-eu/web-client/graph'
-import { listFilesViaGraph } from './graphListing'
+import { listFilesViaGraph, pathOfDriveItem } from './graphListing'
 
 /**
  * Wrap a WebDAV client so everything that only reads metadata goes through
@@ -63,11 +63,7 @@ export function createGraphWebDav(inner: WebDAV, graphClient: () => Graph): WebD
           {},
           options
         )
-        const parentPath = driveItem.parentReference?.path
-
-        return !parentPath || parentPath === '.'
-          ? urlJoin(driveItem.name, { leadingSlash: true })
-          : urlJoin(parentPath, driveItem.name, { leadingSlash: true })
+        return pathOfDriveItem(driveItem)
       } catch (error) {
         throw asDavError(error)
       }

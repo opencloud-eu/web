@@ -44,6 +44,27 @@ describe('listFilesViaGraph', () => {
     )
   })
 
+  it('puts the drive root at "/" although it carries the drive name and a parent path', async () => {
+    const { graphClient } = getGraphClient({
+      id: 'storage$space!space',
+      name: 'Admin',
+      root: {},
+      parentReference: { id: 'storage$space', name: '/', path: '/' },
+      children: [{ id: 'storage$space!child', name: 'bild.jpg', file: {} }]
+    } as DriveItem)
+
+    const { resource, children } = await listFilesViaGraph({
+      graphClient,
+      space,
+      path: '/',
+      fileId: null,
+      signal: null
+    })
+
+    expect(resource.path).toBe('/')
+    expect(children[0].path).toBe('/bild.jpg')
+  })
+
   it('prefers the file id over the path', async () => {
     const { graphClient, statDriveItem } = getGraphClient()
 

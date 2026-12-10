@@ -93,6 +93,19 @@ describe('createGraphWebDav', () => {
     })
   })
 
+  it.each([
+    ['an item', file, '/Documents/lorem.txt'],
+    [
+      'the drive root',
+      { id: 'storage$space!space', name: 'Admin', root: {}, parentReference: { path: '/' } },
+      '/'
+    ]
+  ])('looks up the path of %s by its id', async (_, driveItem, path) => {
+    const { dav } = getDav(driveItem as DriveItem)
+
+    expect(await dav.getPathForFileId(driveItem.id)).toBe(path)
+  })
+
   it('asks for the previews', async () => {
     const { dav, statDriveItem } = getDav()
 

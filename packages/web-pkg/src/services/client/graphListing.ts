@@ -24,15 +24,25 @@ const graphThumbnailsExpand = new Set<GetDriveItemV1ExpandEnum>(['thumbnails'])
 // the owner's drive: the stat of a received share reports the share root as
 // "/<name>" rather than "/". Inside a share the requested path is therefore
 // authoritative, everywhere else the item is (the route correction in the
-// loader exists to fix a stale url, and the drive root reports itself as '.').
+// loader exists to fix a stale url).
 const currentPathOf = (driveItem: DriveItem, space: SpaceResource, path: string) => {
   if (isShareSpaceResource(space)) {
     return path || '/'
   }
+  return pathOfDriveItem(driveItem)
+}
+
+// The path of an item within its drive. A drive root is told by its root facet
+// and nothing else: it carries the name of the drive and a parent reference
+// just like any other item, so joining the two would yield "/<drive name>".
+export const pathOfDriveItem = (driveItem: DriveItem) => {
+  if (driveItem.root) {
+    return '/'
+  }
   const parentPath = driveItem.parentReference?.path
-  return !parentPath || parentPath === '.'
-    ? '/'
-    : urlJoin(parentPath, driveItem.name, { leadingSlash: true })
+  return urlJoin(!parentPath || parentPath === '.' ? '/' : parentPath, driveItem.name, {
+    leadingSlash: true
+  })
 }
 
 // listFilesViaGraph lists a folder through graph, folder and children in one
