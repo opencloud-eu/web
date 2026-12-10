@@ -16,6 +16,7 @@ function createApp(id: string, name: string): App {
     tags: [],
     screenshots: [],
     resources: [],
+    requiresSetup: false,
     versions: [version],
     mostRecentVersion: version,
     repository: { name: 'repo', url: 'https://example.com/apps.json' }

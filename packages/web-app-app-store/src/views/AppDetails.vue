@@ -37,6 +37,7 @@
             </section>
           </div>
           <aside class="flex flex-col gap-6 min-w-0">
+            <app-setup-hint v-if="app.requiresSetup" />
             <app-details-info :app="app" />
             <app-versions :app="app" />
           </aside>
@@ -64,6 +65,7 @@ import { useAppsStore } from '../piniaStores'
 import AppDetailsHeader from '../components/AppDetailsHeader.vue'
 import AppDetailsGallery from '../components/AppDetailsGallery.vue'
 import AppDetailsInfo from '../components/AppDetailsInfo.vue'
+import AppSetupHint from '../components/AppSetupHint.vue'
 import AppVersions from '../components/AppVersions.vue'
 
 const appId = useRouteParam('appId')
