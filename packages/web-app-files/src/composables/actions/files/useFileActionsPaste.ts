@@ -113,29 +113,35 @@ export const useFileActionsPaste = () => {
         return
       }
 
-      // handle store update, fetch resources first
-      const loadingResources: Promise<void>[] = []
-      const fetchedResources: Resource[] = []
+      // SSE file events wait for running loads, the responses may predate them
+      resourcesStore.startResourcesLoading()
+      try {
+        // handle store update, fetch resources first
+        const loadingResources: Promise<void>[] = []
+        const fetchedResources: Resource[] = []
 
-      for (const resource of successful) {
-        loadingResources.push(
-          (async () => {
-            const movedResource = await clientService.webdav.getFileInfo(targetSpace, resource)
-            fetchedResources.push(movedResource)
-          })()
-        )
+        for (const resource of successful) {
+          loadingResources.push(
+            (async () => {
+              const movedResource = await clientService.webdav.getFileInfo(targetSpace, resource)
+              fetchedResources.push(movedResource)
+            })()
+          )
+        }
+
+        await Promise.allSettled(loadingResources)
+
+        // FIXME: move to buildResource as soon as it has space context
+        if (isShareSpaceResource(targetSpace)) {
+          fetchedResources.forEach((r) => {
+            r.remoteItemId = targetSpace.id
+          })
+        }
+
+        resourcesStore.upsertResources(fetchedResources)
+      } finally {
+        resourcesStore.finishResourcesLoading()
       }
-
-      await Promise.allSettled(loadingResources)
-
-      // FIXME: move to buildResource as soon as it has space context
-      if (isShareSpaceResource(targetSpace)) {
-        fetchedResources.forEach((r) => {
-          r.remoteItemId = targetSpace.id
-        })
-      }
-
-      resourcesStore.upsertResources(fetchedResources)
     })
   }
 
