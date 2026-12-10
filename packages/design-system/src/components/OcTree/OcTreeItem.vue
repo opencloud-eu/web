@@ -220,7 +220,8 @@ const announce = useTreeAnnouncer()
 const { isDropTargetActive, dropHint, dropListeners } = useDragDropTarget({
   drop: () => drop,
   element: row,
-  context: () => ({ expand: isExpanded || !isExpandable ? undefined : () => emit('expand') })
+  // also for an item that can't have children so far, the drop can give it some
+  context: () => ({ expand: isExpanded ? undefined : () => emit('expand') })
 })
 watch(dropHint, (hint) => announce?.(hint))
 

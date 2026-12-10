@@ -256,15 +256,29 @@ describe('OcTreeItem', () => {
 
       expect(wrapper.emitted('expand')).toHaveLength(1)
     })
-    it('does not ask to be expanded if it can not have children', async () => {
-      const drop = getDrop()
-      const wrapper = getWrapper({ props: { drop, isExpandable: false } })
+    it('does not ask to be expanded on drag over if it can not have children', async () => {
+      const wrapper = getWrapper({ props: { drop: getDrop(), isExpandable: false } })
 
       await drag(wrapper, 'dragover')
       vi.advanceTimersByTime(dragOverExpandDelay)
-      const event = await drag(wrapper, 'drop')
 
       expect(wrapper.emitted('expand')).toBeUndefined()
+    })
+    it('lets the handler expand an item that could not have children before the drop', async () => {
+      const drop = getDrop()
+      const wrapper = getWrapper({ props: { drop, isExpandable: false } })
+
+      await drag(wrapper, 'drop')
+      vi.mocked(drop.handler).mock.calls[0][1].expand()
+
+      expect(wrapper.emitted('expand')).toHaveLength(1)
+    })
+    it('gives the handler no way to expand an expanded item', async () => {
+      const drop = getDrop()
+      const wrapper = getWrapper({ props: { drop, isExpanded: true } })
+
+      const event = await drag(wrapper, 'drop')
+
       expect(drop.handler).toHaveBeenCalledWith(event, { expand: undefined })
     })
     it('does not ask to be expanded for a drag that is not allowed', async () => {

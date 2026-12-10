@@ -32,7 +32,9 @@ Attributes and listeners of the component apply to its row, e.g. `draggable` and
 
 ### Dropping onto items
 
-An item with a `drop` target accepts drags. The target decides whether a drag may be dropped (`isAllowed`), gets the drop (`handler`) and can explain why a drag is refused (`notAllowedMessage`), which the item shows as a tooltip and the tree announces. The item takes care of the rest: it gets highlighted for an allowed drag and asks to be expanded when the drag rests on it. `expandsOnDragOver` decides about that apart from `isAllowed`, e.g. for an item that can't take the drop itself while one of its children can.
+An item with a `drop` target accepts drags. The target decides whether a drag may be dropped (`isAllowed`), gets the drop (`handler`) and can explain why a drag is refused (`notAllowedMessage`), which the item shows as a tooltip and the tree announces. The item takes care of the rest: it gets highlighted for an allowed drag and asks to be expanded when the drag rests on it. `expandsOnDragOver` decides about that apart from `isAllowed`, e.g. for an item that can't take the drop itself while one of its children can. An item that can't have children (`is-expandable` set to `false`) doesn't expand on drag over.
+
+The handler gets a context with `expand` for a collapsed item, to show what got dropped into it. That also works for an item that couldn't have children before the drop.
 
 What gets dragged is up to the drag source, e.g. another item of the tree made draggable via its attributes.
 
