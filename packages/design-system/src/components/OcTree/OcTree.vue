@@ -11,7 +11,7 @@
   >
     <slot />
   </oc-list>
-  <oc-hidden-announcer class="oc-tree-announcer" :announcement="announcement" />
+  <oc-hidden-announcer ref="announcer" class="oc-tree-announcer" />
 </template>
 
 <script setup lang="ts">
@@ -33,5 +33,7 @@ defineSlots<Slots>()
 
 const tree = useTemplateRef<ComponentPublicInstance>('tree')
 const { onKeydown, onFocusin, onFocusout } = useTreeKeyboard({ tree: () => unref(tree)?.$el })
-const { announcement } = provideTreeAnnouncer()
+// announcing instead of binding the text, so the same hint gets read again for the next item
+const announcer = useTemplateRef<InstanceType<typeof OcHiddenAnnouncer>>('announcer')
+provideTreeAnnouncer((message) => unref(announcer)?.announce(message))
 </script>

@@ -1,6 +1,5 @@
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { defineComponent } from 'vue'
-import OcHiddenAnnouncer from '../OcHiddenAnnouncer/OcHiddenAnnouncer.vue'
 import OcTree from './OcTree.vue'
 import OcTreeItem from './OcTreeItem.vue'
 
@@ -34,22 +33,68 @@ describe('OcTree', () => {
     const wrapper = getWrapper({ role: 'list' })
     expect(wrapper.find('.oc-tree').attributes('role')).toBe('tree')
   })
-  it('announces why a drag can not be dropped onto one of its items', async () => {
+  describe('announcing', () => {
     const drop = { isAllowed: () => false, handler: vi.fn(), notAllowedMessage: () => 'No way' }
-    const wrapper = mount(
-      defineComponent({
-        components: { OcTree, OcTreeItem },
-        setup: () => ({ drop }),
-        template: '<oc-tree><oc-tree-item :level="0" :drop="drop">name</oc-tree-item></oc-tree>'
-      }),
-      { global: { plugins: defaultPlugins() } }
-    )
 
-    const event = new Event('dragover', { bubbles: true, cancelable: true })
-    wrapper.find('.oc-tree-item-row').element.dispatchEvent(event)
-    await wrapper.vm.$nextTick()
-    await wrapper.vm.$nextTick()
+    function getTreeWrapper() {
+      return mount(
+        defineComponent({
+          components: { OcTree, OcTreeItem },
+          setup: () => ({ drop }),
+          template: `<oc-tree>
+            <oc-tree-item :level="0" :drop="drop">a</oc-tree-item>
+            <oc-tree-item :level="0" :drop="drop">b</oc-tree-item>
+          </oc-tree>`
+        }),
+        { global: { plugins: defaultPlugins() } }
+      )
+    }
 
-    expect(wrapper.findComponent(OcHiddenAnnouncer).props('announcement')).toBe('No way')
+    async function dragOver(wrapper: ReturnType<typeof getTreeWrapper>, index: number) {
+      const event = new Event('dragover', { bubbles: true, cancelable: true })
+      wrapper.findAll('.oc-tree-item-row')[index].element.dispatchEvent(event)
+      await wrapper.vm.$nextTick()
+      await wrapper.vm.$nextTick()
+    }
+
+    async function announced(wrapper: ReturnType<typeof getTreeWrapper>) {
+      vi.runAllTimers()
+      await wrapper.vm.$nextTick()
+      return wrapper.find('.oc-tree-announcer').text()
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('announces why a drag can not be dropped onto one of its items', async () => {
+      const wrapper = getTreeWrapper()
+
+      await dragOver(wrapper, 0)
+
+      expect(await announced(wrapper)).toBe('No way')
+    })
+    it('announces the same reason again for the next item', async () => {
+      const wrapper = getTreeWrapper()
+      await dragOver(wrapper, 0)
+      await announced(wrapper)
+
+      await dragOver(wrapper, 1)
+
+      expect(wrapper.find('.oc-tree-announcer').text()).toBe('')
+      expect(await announced(wrapper)).toBe('No way')
+    })
+    it('stops announcing when the drag ends', async () => {
+      const wrapper = getTreeWrapper()
+      await dragOver(wrapper, 0)
+      await announced(wrapper)
+
+      document.dispatchEvent(new Event('dragend'))
+
+      expect(await announced(wrapper)).toBe('')
+    })
   })
 })
