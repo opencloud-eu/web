@@ -17,8 +17,7 @@ import { flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { mock } from 'vitest-mock-extended'
 import { defineComponent, h } from 'vue'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
-import NavTreeNode from '../../../../src/components/SidebarNavTree/NavTreeNode.vue'
-import NavTreeRoot from '../../../../src/components/SidebarNavTree/NavTreeRoot.vue'
+import NavTree from '../../../../src/components/SidebarNavTree/NavTree.vue'
 import { moveFileActionExtensionId } from '../../../../src/composables/extensions/useFileActions'
 import type { MoveResourcesOptions } from '../../../../src/composables/resourcesMove'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
@@ -111,7 +110,7 @@ const TransferSync = defineComponent({
   }
 })
 
-describe('NavTreeNode', () => {
+describe('NavTree', () => {
   afterEach(() => {
     unsubscribes.splice(0).forEach((unsubscribe) => unsubscribe())
   })
@@ -150,10 +149,8 @@ describe('NavTreeNode', () => {
       expect.objectContaining({ depth: 1 })
     )
     expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe('true')
-    const children = wrapper
-      .findAllComponents(NavTreeNode)
-      .filter((node) => node.props('resource').path !== '/Documents')
-    expect(children.map((child) => child.props('resource').name)).toEqual(['a', 'b'])
+    const children = wrapper.findAllComponents(OcTreeItem).slice(1)
+    expect(children.map((child) => child.find(selectors.item).text())).toEqual(['a', 'b'])
     expect(children[0].props('level')).toBe(1)
   })
   it('shows a loading state while loading the subfolders for the first time', async () => {
@@ -210,18 +207,16 @@ describe('NavTreeNode', () => {
   })
   it('passes its level and position, starting collapsed without loading anything', () => {
     const { wrapper, mocks } = getWrapper({
-      resource: folder('/a/b'),
-      level: 1,
-      posinset: 2,
-      setsize: 3
+      resource: folder('/a'),
+      siblings: [folder('/b'), folder('/c')]
     })
-    expect(treeItem(wrapper).props()).toMatchObject({
-      level: 1,
+    expect(wrapper.findAllComponents(OcTreeItem)[1].props()).toMatchObject({
+      level: 0,
       posinset: 2,
       setsize: 3,
       isExpanded: false
     })
-    expect(wrapper.find(selectors.item).attributes('draggable')).toBe('false')
+    expect(wrapper.findAll(selectors.item)[1].attributes('draggable')).toBe('false')
     expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
   })
 
@@ -475,18 +470,15 @@ describe('NavTreeNode', () => {
 
 function getWrapper({
   resource,
-  level = 0,
+  siblings = [],
   driveAliasAndItem = 'personal/admin',
-  attachTo = undefined,
-  posinset = 1,
-  setsize = 1
+  attachTo = undefined
 }: {
   resource: Resource
-  level?: number
+  /** further folders of the first level, listed after the folder */
+  siblings?: Resource[]
   driveAliasAndItem?: string
   attachTo?: HTMLElement
-  posinset?: number
-  setsize?: number
 }) {
   const mocks = defaultComponentMocks({
     currentRoute: {
@@ -495,16 +487,11 @@ function getWrapper({
     } as unknown as RouteLocationNormalizedLoaded
   })
 
+  const roots = [resource, ...siblings].map((root) => ({ space, resource: root }))
+
   return {
     mocks,
-    // in a tree, which provides the drops and the keyboard
-    wrapper: mount(NavTreeRoot, {
-      slots: {
-        default: () => [
-          h(TransferSync),
-          h(NavTreeNode, { space, resource, level, posinset, setsize })
-        ]
-      },
+    wrapper: mount(defineComponent({ render: () => [h(TransferSync), h(NavTree, { roots })] }), {
       attachTo,
       global: {
         plugins: [

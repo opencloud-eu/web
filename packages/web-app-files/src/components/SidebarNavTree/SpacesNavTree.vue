@@ -1,19 +1,10 @@
 <template>
-  <nav-tree-root
+  <nav-tree
     v-if="projectSpaces.length"
     class="oc-spaces-nav-tree"
     :aria-label="$gettext('Spaces')"
-  >
-    <nav-tree-node
-      v-for="(space, index) in projectSpaces"
-      :key="space.id"
-      :space="space"
-      :resource="space"
-      :level="0"
-      :posinset="index + 1"
-      :setsize="projectSpaces.length"
-    />
-  </nav-tree-root>
+    :roots="roots"
+  />
   <nav-tree-status
     v-else
     :is-loading="spacesStore.spacesLoading"
@@ -27,8 +18,7 @@
 import { computed, onMounted, unref } from 'vue'
 import { isProjectSpaceResource } from '@opencloud-eu/web-client'
 import { useExtensionRegistry, useSpacesStore } from '@opencloud-eu/web-pkg'
-import NavTreeNode from './NavTreeNode.vue'
-import NavTreeRoot from './NavTreeRoot.vue'
+import NavTree from './NavTree.vue'
 import NavTreeStatus from './NavTreeStatus.vue'
 import { useSidebarNavTreeStore } from '../../composables/piniaStores'
 import { useNavTreeExpand, useNavTreeReveal } from '../../composables/sidebarNavTree'
@@ -53,6 +43,8 @@ const projectSpaces = computed(() => {
     })
   )
 })
+
+const roots = computed(() => unref(projectSpaces).map((space) => ({ space, resource: space })))
 
 useNavTreeReveal({ spaces: projectSpaces })
 
