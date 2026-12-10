@@ -168,6 +168,7 @@ describe('useTreeKeyboard', () => {
       await flushPromises()
 
       expect(focused()).toBe('b')
+      expect(tabStops(wrapper)).toEqual(['b'])
     })
     it('leaves the keys pressed within the content of an item alone', async () => {
       await getWrapper()

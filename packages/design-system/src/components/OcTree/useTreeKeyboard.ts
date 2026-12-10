@@ -12,7 +12,7 @@ export interface TreeItemControls {
 
 export interface TreeContext {
   /** registers the treeitem element of a node, so the keyboard can expand and collapse it */
-  register: (item: HTMLElement, controls: TreeItemControls) => void
+  register: (item: HTMLElement, controls: TreeItemControls, options?: { focus?: boolean }) => void
   unregister: (item: HTMLElement) => void
   /** gets called when the current or selected item changed, it's the tab stop when tabbing into the tree */
   updateTabStop: () => void
@@ -205,8 +205,13 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
   }
 
   provide(treeKey, {
-    register(item, itemControls) {
+    register(item, itemControls, { focus = false } = {}) {
       controls.set(item, itemControls)
+      if (focus) {
+        // it only can be focused as the tab stop
+        focusItem(item)
+        return
+      }
       updateTabStop()
     },
     unregister(item) {

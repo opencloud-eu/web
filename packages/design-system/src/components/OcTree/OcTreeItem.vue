@@ -272,19 +272,21 @@ watch(
     if (!element) {
       return
     }
-    if (hadFocus) {
-      element.focus()
-    }
     registered = element
-    tree?.register(element, {
-      isExpandable: () => isExpandable,
-      isExpanded: () => isExpanded,
-      expand: () => emit('expand'),
-      collapse: () => emit('collapse'),
-      get select() {
-        return unref(isSelectable) ? select : undefined
-      }
-    })
+    tree?.register(
+      element,
+      {
+        isExpandable: () => isExpandable,
+        isExpanded: () => isExpanded,
+        expand: () => emit('expand'),
+        collapse: () => emit('collapse'),
+        get select() {
+          return unref(isSelectable) ? select : undefined
+        }
+      },
+      { focus: hadFocus }
+    )
+    hadFocus = false
   },
   { flush: 'post', immediate: true }
 )
