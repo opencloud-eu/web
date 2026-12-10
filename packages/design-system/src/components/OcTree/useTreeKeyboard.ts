@@ -172,7 +172,8 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
       return
     }
     const item = getItemOf(event)
-    if (!item) {
+    // keys pressed within the content of an item belong to that content, e.g. an input
+    if (!item || event.target !== item) {
       return
     }
     const handleKey = keyHandlers[event.key]

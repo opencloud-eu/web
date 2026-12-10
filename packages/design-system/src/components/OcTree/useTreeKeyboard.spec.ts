@@ -160,6 +160,23 @@ describe('useTreeKeyboard', () => {
       await press(wrapper, 'b', 'ArrowDown')
       expect(focused()).toBe('c')
     })
+    it('leaves the keys pressed within the content of an item alone', async () => {
+      await getWrapper()
+      const input = document.createElement('input')
+      item(wrapper, 'a').element.append(input)
+      input.focus()
+
+      const event = new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        bubbles: true,
+        cancelable: true
+      })
+      input.dispatchEvent(event)
+      await flushPromises()
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(document.activeElement).toBe(input)
+    })
     it('makes the item focused last the tab stop', async () => {
       await getWrapper({ current: 'c' })
       await press(wrapper, 'c', 'ArrowUp')
