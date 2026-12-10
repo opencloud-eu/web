@@ -16,13 +16,7 @@ import { useLayout } from './composables/layout'
 import { useGuestSessionExpiryWarning } from './composables/guestLink'
 import { onMounted, ref, unref, watch } from 'vue'
 import { additionalTranslations } from './helpers/additionalTranslations' // eslint-disable-line
-import {
-  eventBus,
-  isLocationSpacesActive,
-  useRouter,
-  useSideBar,
-  useThemeStore
-} from '@opencloud-eu/web-pkg'
+import { eventBus, isLocationSpacesActive, useRouter, useThemeStore } from '@opencloud-eu/web-pkg'
 import { RouteLocation, useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useGettext } from 'vue3-gettext'
@@ -35,9 +29,6 @@ const { currentTheme } = storeToRefs(themeStore)
 const router = useRouter()
 const route = useRoute()
 const { layout, layoutType } = useLayout({ router })
-
-const { onInitialLoad } = useSideBar()
-onInitialLoad()
 
 useGuestSessionExpiryWarning()
 

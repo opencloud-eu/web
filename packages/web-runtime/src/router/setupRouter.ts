@@ -1,11 +1,26 @@
-import { buildUrl, eventBus, useModals } from '@opencloud-eu/web-pkg'
+import { activeApp, buildUrl, eventBus, useModals, useSideBar } from '@opencloud-eu/web-pkg'
 import { Router } from 'vue-router'
+import { redirectOnlyRouteNames } from './names'
 
 export const setupRouterHooks = (router: Router) => {
   // Automatically close all open modals before each route change
   router.beforeEach(() => {
     const modalsStore = useModals()
     modalsStore.removeAllModals()
+  })
+
+  // The right sidebar serves a different purpose in every app, so it starts closed in each one.
+  // Redirect-only routes just pass through to an app, so they don't count as an app of their own.
+  let lastApp: string
+  router.afterEach((to, _from, failure) => {
+    if (failure || redirectOnlyRouteNames.includes(to.name as string)) {
+      return
+    }
+    const app = activeApp(to)
+    if (app !== lastApp) {
+      useSideBar().closeSideBar()
+    }
+    lastApp = app
   })
 
   // Dispatch a "pathchange" event after navigation for external integrations to react to

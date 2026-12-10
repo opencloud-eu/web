@@ -17,7 +17,7 @@ import {
   VaultClaim
 } from '@opencloud-eu/web-pkg'
 import { isPublicSpaceResource, SpaceResource } from '@opencloud-eu/web-client'
-import { routeNames } from './names'
+import { redirectOnlyRouteNames, routeNames } from './names'
 
 /** Space-relative, absolute path a `driveAliasAndItem` points at within `space`. */
 function spaceRelativePath(driveAliasAndItem: string, space: SpaceResource): string {
@@ -48,22 +48,11 @@ function getContextQuery(to: RouteLocation): LocationQuery {
 }
 
 /**
- * Routes that only redirect on to somewhere else. Returning to one of them would
- * resolve into the vault again or, for the OIDC callback, hang on its spent code.
- */
-const redirectOnlyRouteNames: string[] = [
-  routeNames.oidcCallback,
-  routeNames.resolvePrivateLink,
-  routeNames.resolvePublicLink,
-  routeNames.resolvePublicOcmLink,
-  routeNames.resolveGuestLink,
-  routeNames.renewGuestLink
-]
-
-/**
  * Where cancelling the unlock should return the user to. `from` only qualifies
  * if it's somewhere they can actually stay: not the unlock route itself, not a
  * redirect-only route, and not inside the very vault we're locking them out of.
+ * Returning to a redirect-only route would resolve into the vault again or, for
+ * the OIDC callback, hang on its spent code.
  */
 function getCancelUrl(
   from: RouteLocationNormalized,

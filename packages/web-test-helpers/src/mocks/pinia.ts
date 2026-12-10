@@ -79,7 +79,7 @@ export type PiniaMockOptions = {
     userAvatar?: string
     avatarMap?: Record<string, string>
   }
-  sideBarStore?: { sideBarActivePanel?: string | null }
+  sideBarStore?: { isSideBarOpen?: boolean; sideBarActivePanel?: string | null }
   sharesState?: {
     collaboratorShares?: CollaboratorShare[]
     linkShares?: LinkShare[]
