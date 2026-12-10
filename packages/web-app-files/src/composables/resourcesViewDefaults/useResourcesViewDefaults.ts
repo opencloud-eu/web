@@ -115,7 +115,7 @@ export const useResourcesViewDefaults = <T extends Resource, TT, TU extends any[
 
   const { refresh: refreshFileListHeaderPosition, y: fileListHeaderY } = useFileListHeaderPosition()
 
-  const viewMode = useViewMode()
+  const storedViewMode = useViewMode()
   const viewSize = useViewSize()
 
   const viewModes = computed(() => {
@@ -127,8 +127,10 @@ export const useResourcesViewDefaults = <T extends Resource, TT, TU extends any[
   })
 
   const folderView = computed(() => {
-    return unref(viewModes).find((v) => v.name === unref(viewMode)) || unref(viewModes)[0]
+    return unref(viewModes).find((v) => v.name === unref(storedViewMode)) || unref(viewModes)[0]
   })
+
+  const viewMode = computed(() => unref(folderView)?.name ?? unref(storedViewMode))
 
   const sortFields = computed((): SortField[] => {
     if (unref(viewMode) === FolderViewModeConstants.name.tiles) {
