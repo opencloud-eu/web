@@ -131,10 +131,10 @@ describe('duplicate', () => {
       )
       expect(clientService.webdav.listFiles).toHaveBeenCalledWith(space, { path: '/folder' })
 
-      const { upsertResources } = useResourcesStore()
-      expect(upsertResources).toHaveBeenCalledWith([
+      const { upsertResource } = useResourcesStore()
+      expect(upsertResource).toHaveBeenCalledWith(
         expect.objectContaining({ path: '/folder/Report (2).txt' })
-      ])
+      )
 
       const { showMessage } = useMessages()
       expect(showMessage).toHaveBeenCalledWith({
@@ -216,6 +216,52 @@ describe('duplicate', () => {
       expect(showErrorMessage).toHaveBeenCalledTimes(1)
       expect(vi.mocked(showErrorMessage).mock.calls[0][0]).not.toHaveProperty('desc')
       expect(showMessage).not.toHaveBeenCalled()
+      const { startResourcesLoading, finishResourcesLoading } = useResourcesStore()
+      expect(startResourcesLoading).not.toHaveBeenCalled()
+      expect(finishResourcesLoading).not.toHaveBeenCalled()
+    })
+
+    it('adds each duplicate while others are still being copied', async () => {
+      const { instance, mocks } = getWrapper()
+      const { space, $clientService: clientService } = mocks
+      clientService.webdav.listFiles.mockResolvedValue({
+        resource: mock<Resource>({ id: 'folder-1', path: '/folder' }),
+        children: [
+          mock<Resource>({ name: 'Report.txt', extension: 'txt' }),
+          mock<Resource>({ name: 'Notes.txt', extension: 'txt' })
+        ]
+      })
+      let finishSlowCopy: () => void
+      clientService.webdav.copyFiles.mockImplementation((_s, _source, _t, { path }) =>
+        path === '/folder/Notes (1).txt'
+          ? new Promise((resolve) => (finishSlowCopy = () => resolve(undefined)))
+          : Promise.resolve(undefined)
+      )
+      clientService.webdav.getFileInfo.mockImplementation((_, { path }) =>
+        Promise.resolve(mock<Resource>({ path }))
+      )
+      const { startResourcesLoading, finishResourcesLoading, upsertResource } = useResourcesStore()
+
+      const duplication = instance.duplicateFiles({
+        space,
+        resources: [getSourceResource(), getSourceResource('Notes.txt')]
+      })
+      await vi.waitFor(() => expect(finishResourcesLoading).toHaveBeenCalledOnce())
+
+      expect(upsertResource).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ path: '/folder/Report (1).txt' })
+      )
+      const [start] = vi.mocked(startResourcesLoading).mock.invocationCallOrder
+      const [load] = clientService.webdav.getFileInfo.mock.invocationCallOrder
+      const [upsert] = vi.mocked(upsertResource).mock.invocationCallOrder
+      const [finish] = vi.mocked(finishResourcesLoading).mock.invocationCallOrder
+      expect(start).toBeLessThan(load)
+      expect(upsert).toBeLessThan(finish)
+
+      finishSlowCopy()
+      await duplication
+      expect(upsertResource).toHaveBeenCalledTimes(2)
+      expect(finishResourcesLoading).toHaveBeenCalledTimes(2)
     })
 
     it('names the space if duplication fails because the quota is exceeded', async () => {
@@ -278,10 +324,10 @@ describe('duplicate', () => {
         resources: [getSourceResource('Report.txt'), getSourceResource('Image.png')]
       })
 
-      const { upsertResources, resetSelection } = useResourcesStore()
-      expect(upsertResources).toHaveBeenCalledWith([
+      const { upsertResource, resetSelection } = useResourcesStore()
+      expect(upsertResource).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ path: '/folder/Report (1).txt' })
-      ])
+      )
       expect(resetSelection).not.toHaveBeenCalled()
 
       const { showErrorMessage } = useMessages()
@@ -301,8 +347,9 @@ describe('duplicate', () => {
 
       await instance.duplicateFiles({ space, resources: [getSourceResource()] })
 
-      const { upsertResources } = useResourcesStore()
-      expect(upsertResources).not.toHaveBeenCalled()
+      const { upsertResource, finishResourcesLoading } = useResourcesStore()
+      expect(upsertResource).not.toHaveBeenCalled()
+      expect(finishResourcesLoading).toHaveBeenCalledOnce()
 
       const { showMessage, showErrorMessage } = useMessages()
       expect(showErrorMessage).not.toHaveBeenCalled()
@@ -329,7 +376,7 @@ describe('duplicate', () => {
 
       await instance.duplicateFiles({ space, resources: [getSourceResource()] })
 
-      expect(resourcesStore.upsertResources).not.toHaveBeenCalled()
+      expect(resourcesStore.upsertResource).not.toHaveBeenCalled()
     })
 
     it('sets the remote item id on duplicates in share spaces', async () => {
@@ -350,10 +397,10 @@ describe('duplicate', () => {
 
       await instance.duplicateFiles({ space: shareSpace, resources: [getSourceResource()] })
 
-      const { upsertResources } = useResourcesStore()
-      expect(upsertResources).toHaveBeenCalledWith([
+      const { upsertResource } = useResourcesStore()
+      expect(upsertResource).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'copy-1', remoteItemId: 'share-1' })
-      ])
+      )
     })
 
     it('only upserts duplicates located in the current folder', async () => {
@@ -369,8 +416,8 @@ describe('duplicate', () => {
 
       await instance.duplicateFiles({ space, resources: [getSourceResource()] })
 
-      const { upsertResources } = useResourcesStore()
-      expect(upsertResources).toHaveBeenCalledWith([])
+      const { upsertResource } = useResourcesStore()
+      expect(upsertResource).not.toHaveBeenCalled()
     })
   })
 })

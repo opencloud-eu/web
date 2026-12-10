@@ -2,6 +2,7 @@ import PQueue from 'p-queue'
 import {
   HttpError,
   Resource,
+  SpaceResource,
   dirname,
   isProjectSpaceResource,
   isShareSpaceResource,
@@ -35,6 +36,35 @@ export function useFileActionsDuplicate() {
   const { showMessage, showErrorMessage } = useMessages()
   const { $gettext, $ngettext } = useGettext()
 
+  async function addDuplicateToFolder(
+    space: SpaceResource,
+    path: string,
+    originalCurrentFolderId: string
+  ) {
+    // SSE file events wait for running loads, the response may predate them
+    resourcesStore.startResourcesLoading()
+    try {
+      const duplicate = await clientService.webdav.getFileInfo(space, { path })
+      if (isShareSpaceResource(space)) {
+        duplicate.remoteItemId = space.id
+      }
+
+      const folder = unref(currentFolder)
+      if (
+        folder &&
+        folder.id === originalCurrentFolderId &&
+        dirname(duplicate.path) === folder.path
+      ) {
+        resourcesStore.upsertResource(duplicate)
+      }
+    } catch (error) {
+      // copy succeeded, only the file list update is skipped
+      console.error(error)
+    } finally {
+      resourcesStore.finishResourcesLoading()
+    }
+  }
+
   async function duplicateFiles({ space, resources = [] }: FileActionOptions) {
     if (!resources.length) {
       return
@@ -44,7 +74,6 @@ export function useFileActionsDuplicate() {
       concurrency: configStore.options.concurrentRequests.resourceBatchActions
     })
     const errors: Error[] = []
-    const duplicatedResources: Resource[] = []
     const existingResourcesByPath = new Map<string, Resource[]>()
     const originalCurrentFolderId = unref(currentFolder)?.id
 
@@ -90,28 +119,10 @@ export function useFileActionsDuplicate() {
             return
           }
 
-          try {
-            duplicatedResources.push(await clientService.webdav.getFileInfo(space, { path }))
-          } catch (error) {
-            // copy succeeded, only the file list update is skipped
-            console.error(error)
-          }
+          await addDuplicateToFolder(space, path, originalCurrentFolderId)
         })
       )
     )
-
-    if (isShareSpaceResource(space)) {
-      duplicatedResources.forEach((resource) => {
-        resource.remoteItemId = space.id
-      })
-    }
-
-    if (duplicatedResources.length && originalCurrentFolderId === unref(currentFolder)?.id) {
-      const currentFolderPath = unref(currentFolder)?.path
-      resourcesStore.upsertResources(
-        duplicatedResources.filter((resource) => dirname(resource.path) === currentFolderPath)
-      )
-    }
 
     if (errors.length) {
       const quotaExceeded = errors.some(

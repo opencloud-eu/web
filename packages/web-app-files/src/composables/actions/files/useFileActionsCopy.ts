@@ -85,27 +85,33 @@ export const useFileActionsCopy = () => {
         return
       }
 
-      const loadingResources: Promise<void>[] = []
-      const fetchedResources: Resource[] = []
+      // SSE file events wait for running loads, the responses may predate them
+      resourcesStore.startResourcesLoading()
+      try {
+        const loadingResources: Promise<void>[] = []
+        const fetchedResources: Resource[] = []
 
-      for (const resource of successful) {
-        loadingResources.push(
-          (async () => {
-            const copiedResource = await clientService.webdav.getFileInfo(targetSpace, resource)
-            fetchedResources.push(copiedResource)
-          })()
-        )
+        for (const resource of successful) {
+          loadingResources.push(
+            (async () => {
+              const copiedResource = await clientService.webdav.getFileInfo(targetSpace, resource)
+              fetchedResources.push(copiedResource)
+            })()
+          )
+        }
+
+        await Promise.allSettled(loadingResources)
+
+        if (isShareSpaceResource(targetSpace)) {
+          fetchedResources.forEach((resource) => {
+            resource.remoteItemId = targetSpace.id
+          })
+        }
+
+        resourcesStore.upsertResources(fetchedResources)
+      } finally {
+        resourcesStore.finishResourcesLoading()
       }
-
-      await Promise.allSettled(loadingResources)
-
-      if (isShareSpaceResource(targetSpace)) {
-        fetchedResources.forEach((resource) => {
-          resource.remoteItemId = targetSpace.id
-        })
-      }
-
-      resourcesStore.upsertResources(fetchedResources)
     })
   }
 
