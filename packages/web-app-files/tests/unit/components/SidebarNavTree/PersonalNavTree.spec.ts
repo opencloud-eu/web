@@ -41,6 +41,7 @@ describe('PersonalNavTree', () => {
     const nodes = wrapper.findAllComponents(NavTreeNode)
     expect(nodes.map((node) => node.props('resource').name)).toEqual(['a', 'b'])
     expect(nodes.every((node) => node.props('level') === 0)).toBe(true)
+    expect(wrapper.find('[role="tree"]').attributes('aria-label')).toBe('Personal folders')
   })
   it('shows a loading state while loading', () => {
     const { wrapper } = getWrapper()
@@ -87,7 +88,7 @@ describe('PersonalNavTree', () => {
       resources: [folder('/a/existing')]
     })
     await flushPromises()
-    await wrapper.find('.oc-nav-tree-node-toggle').trigger('click')
+    await wrapper.find('.oc-tree-item-toggle').trigger('click')
     await flushPromises()
 
     resourcesStore.resources.push(folder('/a/created'))
@@ -106,7 +107,7 @@ describe('PersonalNavTree', () => {
       resources: [folder('/a/sub')]
     })
     await flushPromises()
-    await wrapper.find('.oc-nav-tree-node-toggle').trigger('click')
+    await wrapper.find('.oc-tree-item-toggle').trigger('click')
     await flushPromises()
 
     await navigate({ route, resourcesStore, path: '/', resources: [folder('/a')] })
@@ -138,7 +139,7 @@ describe('PersonalNavTree', () => {
       resources: [sub1]
     })
     await flushPromises()
-    await wrapper.find('.oc-nav-tree-node-toggle').trigger('click')
+    await wrapper.find('.oc-tree-item-toggle').trigger('click')
     await flushPromises()
 
     resourcesStore.resources.push(folder('/x/sub0'))
@@ -198,9 +199,9 @@ describe('PersonalNavTree', () => {
     }
 
     async function expandNested(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
-      await wrapper.find('.oc-nav-tree-node-toggle').trigger('click')
+      await wrapper.find('.oc-tree-item-toggle').trigger('click')
       await flushPromises()
-      await wrapper.findAll('.oc-nav-tree-node-toggle')[1].trigger('click')
+      await wrapper.findAll('.oc-tree-item-toggle')[1].trigger('click')
       await flushPromises()
     }
 
@@ -228,12 +229,12 @@ describe('PersonalNavTree', () => {
       await flushPromises()
       await expandNested(wrapper)
 
-      await wrapper.find('.oc-nav-tree-node-toggle').trigger('click')
+      await wrapper.find('.oc-tree-item-toggle').trigger('click')
       await flushPromises()
       expect(linkNames(wrapper)).toEqual(['a'])
       mocks.$clientService.webdav.listFiles.mockClear()
 
-      await wrapper.find('.oc-nav-tree-node-toggle').trigger('click')
+      await wrapper.find('.oc-tree-item-toggle').trigger('click')
       await flushPromises()
 
       expect(linkNames(wrapper)).toEqual(['a', 'b', 'c'])
@@ -262,7 +263,7 @@ describe('PersonalNavTree', () => {
 })
 
 function linkNames(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
-  return wrapper.findAll('.oc-nav-tree-node-link').map((link) => link.text())
+  return wrapper.findAll('.oc-tree-item-link').map((link) => link.text())
 }
 
 // the route changes first, the main view clears its list and loads the folder afterwards

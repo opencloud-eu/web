@@ -1,7 +1,7 @@
 import SidebarNavItem from '../../../../src/components/SidebarNav/SidebarNavItem.vue'
 import sidebarNavItemFixtures from '../../../__fixtures__/sidebarNavItems'
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
-import { dragOverExpandDelay } from '@opencloud-eu/web-pkg'
+import { dragOverExpandDelay } from '@opencloud-eu/design-system/composables'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 

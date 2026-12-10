@@ -249,6 +249,8 @@ describe('useNavTreeDrop', () => {
       })
       expect(drop.isAllowed(getDragEvent())).toBe(false)
       expect(canExpandOnDragOver(getDragEvent())).toBe(true)
+      // the nodes of the trees expand by their drop target
+      expect(drop.expandsOnDragOver(getDragEvent())).toBe(true)
     })
     it('does not expand for other drag sources', () => {
       const { canExpandOnDragOver } = getWrapper({ routeName: 'files-trash-generic' })
