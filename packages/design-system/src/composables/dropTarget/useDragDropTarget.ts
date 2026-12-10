@@ -10,6 +10,7 @@ import {
 } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { hideElementTooltip, showElementTooltip } from '../../helpers'
+import { isLeavingElement } from './isLeavingElement'
 
 /** what the element offers to the handler of a drop */
 export interface DragDropContext {
@@ -103,7 +104,7 @@ export function useDragDropTarget({
   }
 
   function onDragLeave(event: DragEvent) {
-    if ((event.currentTarget as HTMLElement).contains(event.relatedTarget as HTMLElement)) {
+    if (!isLeavingElement(event)) {
       return
     }
     resetDropState()

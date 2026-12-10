@@ -1,5 +1,6 @@
 import { Ref, ref, unref, watch } from 'vue'
 import { useEventListener, useTimeoutFn } from '@vueuse/core'
+import { isLeavingElement } from './isLeavingElement'
 
 /** how long an allowed drag has to rest on a collapsed element before it expands */
 export const dragOverExpandDelay = 800
@@ -44,7 +45,7 @@ export function useDragOverExpand({
   }
 
   function onDragLeave(event: DragEvent) {
-    if ((event.currentTarget as HTMLElement).contains(event.relatedTarget as HTMLElement)) {
+    if (!isLeavingElement(event)) {
       return
     }
     reset()
