@@ -1,7 +1,12 @@
 [
   {
     "name": "default",
-    "description": "The items of the first level of the tree, `oc-tree-item` components.",
+    "description": "The items of the first level of the tree, `oc-tree-item` components. Not used with `data`.",
     "type": "() => unknown"
+  },
+  {
+    "name": "item",
+    "description": "The content of the item of a node, with `data`.",
+    "type": "(props: { node: TreeNode; level: number }) => unknown"
   }
 ]

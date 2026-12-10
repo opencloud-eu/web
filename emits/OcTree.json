@@ -1,0 +1,17 @@
+[
+  {
+    "name": "expand",
+    "description": "Emitted when a node got expanded, e.g. to load the nodes below it.",
+    "type": "(e: 'expand', node: TreeNode): void"
+  },
+  {
+    "name": "collapse",
+    "description": "Emitted when a node got collapsed.",
+    "type": "(e: 'collapse', node: TreeNode): void"
+  },
+  {
+    "name": "select",
+    "description": "Emitted when a node got selected.",
+    "type": "(e: 'select', node: TreeNode): void"
+  }
+]
