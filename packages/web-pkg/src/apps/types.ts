@@ -15,7 +15,8 @@ import type {
   PreviewService,
   UppyService
 } from '../services'
-import type { AuthContext, AuthServiceInterface, DragDropTarget } from '../composables'
+import type { DragDropTarget } from '@opencloud-eu/design-system/composables'
+import type { AuthContext, AuthServiceInterface } from '../composables'
 
 export interface GlobalProperties extends ComponentCustomProperties, Language {
   $ability: Ability

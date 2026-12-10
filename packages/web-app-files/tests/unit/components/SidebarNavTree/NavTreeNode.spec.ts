@@ -22,7 +22,8 @@ import { moveFileActionExtensionId } from '../../../../src/composables/extension
 import type { MoveResourcesOptions } from '../../../../src/composables/resourcesMove'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { useNavTreeSync } from '../../../../src/composables/sidebarNavTree'
-import { getNavTreeIndent, getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
+import { getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
+import { getTreeIndent } from '@opencloud-eu/design-system/helpers'
 import { navTreeDragDataType } from '../../../../src/helpers/sidebarNavTreeDrop'
 
 const { moveResources } = vi.hoisted(() => ({ moveResources: vi.fn() }))
@@ -73,9 +74,9 @@ function prepareDrag(draggedResources: Resource[], { isMovable = true } = {}) {
 }
 
 const selectors = {
-  row: '.oc-nav-tree-node-row',
-  toggle: '.oc-nav-tree-node-toggle',
-  children: '.oc-nav-tree-node-children',
+  row: '.oc-tree-item-row',
+  toggle: '.oc-tree-item-toggle',
+  children: '.oc-tree-item-children',
   item: '[role="treeitem"]'
 }
 
@@ -201,7 +202,7 @@ describe('NavTreeNode', () => {
   it('indents the row by its level', () => {
     const { wrapper } = getWrapper({ resource: folder('/a'), level: 6 })
     expect(wrapper.find<HTMLElement>(selectors.row).element.getAttribute('style')).toContain(
-      getNavTreeIndent(6)
+      getTreeIndent(6)
     )
   })
   describe('aria', () => {
@@ -295,7 +296,7 @@ describe('NavTreeNode', () => {
       await flushPromises()
 
       expect(event.defaultPrevented).toBe(false)
-      expect(wrapper.find('.oc-nav-tree-announcer').text()).toBe('')
+      expect(wrapper.find('.oc-tree-announcer').text()).toBe('')
       wrapper.unmount()
     })
   })
@@ -320,7 +321,7 @@ describe('NavTreeNode', () => {
     }
 
     function hint(wrapper: Wrapper) {
-      return wrapper.find('.oc-nav-tree-announcer').text()
+      return wrapper.find('.oc-tree-announcer').text()
     }
 
     async function drop(wrapper: Wrapper) {
@@ -383,6 +384,8 @@ describe('NavTreeNode', () => {
         mockListing(mocks, [])
         mockMove([moved])
         prepareDrag([moved])
+        // the tree item gets told about the state of the store
+        await wrapper.vm.$nextTick()
 
         await drop(wrapper)
 
@@ -401,7 +404,7 @@ describe('NavTreeNode', () => {
       await wrapper.vm.$nextTick()
 
       expect(event.defaultPrevented).toBe(true)
-      expect(wrapper.find(selectors.row).classes()).toContain('drop-target')
+      expect(wrapper.find(selectors.row).classes()).toContain('oc-tree-item-highlighted')
       wrapper.unmount()
     })
     it('announces why resources cannot be moved into the folder', async () => {
@@ -411,7 +414,7 @@ describe('NavTreeNode', () => {
       const event = await hover(wrapper)
 
       expect(event.defaultPrevented).toBe(false)
-      expect(wrapper.find(selectors.row).classes()).not.toContain('drop-target')
+      expect(wrapper.find(selectors.row).classes()).not.toContain('oc-tree-item-highlighted')
       expect(hint(wrapper)).toBe("One or more items can't be moved")
       wrapper.unmount()
     })

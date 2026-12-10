@@ -103,7 +103,7 @@ describe('SpacesNavTree', () => {
       driveAliasAndItem: 'project/Marketing/docs'
     })
     await flushPromises()
-    await wrapper.find('.oc-nav-tree-node-toggle').trigger('click')
+    await wrapper.find('.oc-tree-item-toggle').trigger('click')
 
     spacesStore.spaces = [...spacesStore.spaces, space('Support')]
     await flushPromises()

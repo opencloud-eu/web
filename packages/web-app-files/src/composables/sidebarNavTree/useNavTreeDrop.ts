@@ -1,4 +1,4 @@
-import { inject, InjectionKey, provide, ref, unref } from 'vue'
+import { inject, InjectionKey, provide, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { useEventListener } from '@vueuse/core'
 import {
@@ -8,9 +8,8 @@ import {
   Resource,
   SpaceResource
 } from '@opencloud-eu/web-client'
+import type { DragDropContext, DragDropTarget } from '@opencloud-eu/design-system/composables'
 import {
-  DragDropContext,
-  DragDropTarget,
   FileActionOptions,
   useExtensionRegistry,
   useResourcesStore,
@@ -193,30 +192,11 @@ export function useNavTreeDrop() {
   return { getDropTarget, canExpandOnDragOver, getDraggedResources }
 }
 
-interface NavTreeDropContext extends ReturnType<typeof useNavTreeDrop> {
-  /** announces a drop hint, the tree has one announcer for all its nodes */
-  announce: (message: string) => void
-}
+const navTreeDropKey: InjectionKey<ReturnType<typeof useNavTreeDrop>> = Symbol('navTreeDrop')
 
-const navTreeDropKey: InjectionKey<NavTreeDropContext> = Symbol('navTreeDrop')
-
-/** provides the drops of a tree to its nodes, returns the hint to announce */
+/** provides the drops of a tree to its nodes */
 export function provideNavTreeDrop() {
-  const announcement = ref('')
-
-  function announce(message: string) {
-    // a node clearing its hint must not clear the one of the node the drag moved to
-    if (message) {
-      announcement.value = message
-    }
-  }
-
-  useEventListener(document, 'dragend', () => {
-    announcement.value = ''
-  })
-  provide(navTreeDropKey, { ...useNavTreeDrop(), announce })
-
-  return { announcement }
+  provide(navTreeDropKey, useNavTreeDrop())
 }
 
 export function useNavTreeDropContext() {
