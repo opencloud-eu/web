@@ -11,6 +11,7 @@ import {
   FolderViewModeConstants,
   SortFieldsPreset,
   useIsInfiniteScrollEnabled,
+  useExtensionRegistry,
   useItemsPerPage,
   useResourcesStore
 } from '@opencloud-eu/web-pkg'
@@ -237,6 +238,18 @@ describe('useResourcesViewDefaults', () => {
         ])
       }
     )
+    it('uses the fields of the view that gets shown if the stored view mode is unknown', () => {
+      window.localStorage.setItem('oc-options_view-mode', 'resource-table-condensed')
+      const { result } = getWrapper({
+        resources,
+        sortFields,
+        folderViews: [FolderViewModeConstants.name.tiles, FolderViewModeConstants.name.table]
+      })
+
+      expect(unref(result.folderView)?.name).toBe(FolderViewModeConstants.name.tiles)
+      expect(unref(result.viewMode)).toBe(FolderViewModeConstants.name.tiles)
+      expect(unref(result.sortFields)).toEqual(sortFields.tiles)
+    })
   })
 
   describe('infinite scroll mode', () => {
@@ -529,7 +542,8 @@ function getWrapper({
   router,
   loadResourcesTask = mock<Task<unknown, unknown[]>>(),
   infiniteScrollResetKey = undefined,
-  infiniteScrollResetOn = undefined
+  infiniteScrollResetOn = undefined,
+  folderViews = []
 }: {
   query?: Record<string, string>
   resources?: Resource[]
@@ -540,6 +554,7 @@ function getWrapper({
   router?: Router
   infiniteScrollResetKey?: Ref<unknown>
   infiniteScrollResetOn?: Array<Ref<unknown>>
+  folderViews?: string[]
 } = {}) {
   const mocks = {
     ...defaultComponentMocks({
@@ -551,8 +566,19 @@ function getWrapper({
   const wrapper = getComposableWrapper(
     () => {
       useResourcesStore().initResourceList({ currentFolder: null, resources })
+      useExtensionRegistry().registerExtensions(
+        ref(
+          folderViews.map(
+            (name) =>
+              ({ id: name, type: 'folderView', folderView: { name } }) as FolderViewExtension
+          )
+        )
+      )
       result = useResourcesViewDefaults({
-        folderViewExtensionPoint: mock<ExtensionPoint<FolderViewExtension>>(),
+        folderViewExtensionPoint: mock<ExtensionPoint<FolderViewExtension>>({
+          id: 'folder-views',
+          extensionType: 'folderView'
+        }),
         loadResourcesTask,
         filterResources,
         sortFields,
