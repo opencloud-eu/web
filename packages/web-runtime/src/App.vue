@@ -1,18 +1,23 @@
 <template>
   <div id="web" class="bg-role-chrome h-dvh max-h-dvh overflow-y-hidden">
     <oc-hidden-announcer :announcement="announcement" level="polite" />
-    <skip-to target="web-content-main">
-      <span v-text="$gettext('Skip to main')" />
-    </skip-to>
-    <component :is="layout"></component>
-    <modal-wrapper />
-    <div id="app-runtime-drop" />
+    <crash-screen v-if="crashCode" class="h-full" :code="crashCode" />
+    <template v-else>
+      <skip-to target="web-content-main">
+        <span v-text="$gettext('Skip to main')" />
+      </skip-to>
+      <component :is="layout"></component>
+      <modal-wrapper />
+      <div id="app-runtime-drop" />
+    </template>
   </div>
 </template>
 <script setup lang="ts">
 import SkipTo from './components/SkipTo.vue'
 import ModalWrapper from './components/ModalWrapper.vue'
+import CrashScreen from './components/CrashScreen.vue'
 import { useLayout } from './composables/layout'
+import { useAppCrash } from './composables/crash'
 import { useGuestSessionExpiryWarning } from './composables/guestLink'
 import { onMounted, ref, unref, watch } from 'vue'
 import { additionalTranslations } from './helpers/additionalTranslations' // eslint-disable-line
@@ -29,6 +34,7 @@ const { currentTheme } = storeToRefs(themeStore)
 const router = useRouter()
 const route = useRoute()
 const { layout, layoutType } = useLayout({ router })
+const { crashCode } = useAppCrash()
 
 useGuestSessionExpiryWarning()
 
@@ -98,15 +104,22 @@ watch(
   }
 )
 
+function hideSplashLoader() {
+  document.getElementById('splash-loading')?.classList.add('splash-hide')
+}
+
+watch(crashCode, (code) => {
+  if (code) {
+    hideSplashLoader()
+  }
+})
+
 onMounted(() => {
   eventBus.subscribe('runtime.router.path-chaged.after', onPathChange)
   eventBus.subscribe('runtime.documentTitle.changed', onDocumentTitleChanged)
 
   if (unref(layoutType) !== 'application') {
-    const loader = document.getElementById('splash-loading')
-    if (!loader?.classList.contains('splash-hide')) {
-      loader.classList.add('splash-hide')
-    }
+    hideSplashLoader()
   }
 })
 </script>
