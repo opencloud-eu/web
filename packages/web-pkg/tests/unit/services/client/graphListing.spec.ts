@@ -65,6 +65,24 @@ describe('listFilesViaGraph', () => {
     expect(children[0].path).toBe('/bild.jpg')
   })
 
+  it('addresses the root of a share by the id of the share space, which has no root', async () => {
+    const { graphClient, statDriveItem } = getGraphClient()
+    const shareSpace = { id: 'storage$space!shared', driveType: 'share' } as SpaceResource
+
+    await listFilesViaGraph({
+      graphClient,
+      space: shareSpace,
+      path: '/',
+      fileId: null,
+      signal: null
+    })
+
+    expect(statDriveItem.mock.calls[0].slice(0, 2)).toEqual([
+      'storage$space!shared',
+      { itemId: 'storage$space!shared' }
+    ])
+  })
+
   it('prefers the file id over the path', async () => {
     const { graphClient, statDriveItem } = getGraphClient()
 
