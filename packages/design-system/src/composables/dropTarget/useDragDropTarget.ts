@@ -94,6 +94,8 @@ export function useDragDropTarget({
       const message = dropHook.notAllowedMessage?.(event)
       if (message) {
         showDropHint(message)
+      } else {
+        hideDropHint()
       }
       return
     }

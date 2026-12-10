@@ -33,6 +33,16 @@ describe('useDragDropTarget', () => {
     expect(state().isDropTargetActive).toBe(false)
     expect(state().dropHint).toBe('No way')
   })
+  it('stops explaining a refused drag that has no explanation anymore', async () => {
+    let message = 'No way'
+    const { drag, state } = getWrapper({ isAllowed: () => false, notAllowedMessage: () => message })
+    await drag('dragover')
+
+    message = ''
+    await drag('dragover')
+
+    expect(state().dropHint).toBe('')
+  })
   it('resets when the drag leaves', async () => {
     const { drag, state } = getWrapper()
     await drag('dragover')
