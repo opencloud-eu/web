@@ -19,7 +19,10 @@ const file = {
 
 function getDav(driveItem: DriveItem = file) {
   const statDriveItem = vi.fn().mockResolvedValue(driveItem)
-  const inner = { getFileInfo: vi.fn() } as unknown as WebDAV
+  const inner = {
+    getFileInfo: vi.fn(),
+    listFiles: vi.fn().mockResolvedValue({ resource: {}, children: [] })
+  } as unknown as WebDAV
   const dav = createGraphWebDav(
     inner,
     () => ({ driveItems: { statDriveItem } }) as unknown as Graph
@@ -57,8 +60,8 @@ describe('createGraphWebDav', () => {
     expect(resource.path).toBe('/Documents/lorem.txt')
   })
 
-  it('addresses a public link by the drive built from its token', async () => {
-    const { dav, statDriveItem } = getDav()
+  it('leaves a public link to webdav', async () => {
+    const { dav, statDriveItem, inner } = getDav()
     const publicSpace = {
       ...space,
       id: 'sometoken',
@@ -66,17 +69,17 @@ describe('createGraphWebDav', () => {
     } as unknown as SpaceResource
 
     await dav.getFileInfo(publicSpace, { path: '/' })
+    await dav.listFiles(publicSpace, { path: '/' })
 
-    expect(statDriveItem.mock.calls[0][0]).toBe(
-      '7993447f-687f-490d-875c-ac95e89a62a4$7993447f-687f-490d-875c-ac95e89a62a4!sometoken'
-    )
+    expect(statDriveItem).not.toHaveBeenCalled()
+    expect(inner.listFiles).toHaveBeenCalledTimes(2)
   })
 
-  it('maps a needed link password onto the code the callers branch on', async () => {
+  it('carries the status and the error code of a graph error over', async () => {
     const statDriveItem = vi.fn().mockRejectedValue({
       response: {
-        status: 401,
-        data: { error: { code: 'publicLinkPasswordRequired', message: 'password required' } }
+        status: 404,
+        data: { error: { code: 'itemNotFound', message: 'not found' } }
       }
     })
     const dav = createGraphWebDav(
@@ -85,8 +88,8 @@ describe('createGraphWebDav', () => {
     )
 
     await expect(dav.getFileInfo(space, { path: '/' })).rejects.toMatchObject({
-      statusCode: 401,
-      errorCode: 'ERR_MISSING_BASIC_AUTH'
+      statusCode: 404,
+      errorCode: 'itemNotFound'
     })
   })
 

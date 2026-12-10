@@ -130,7 +130,7 @@ export class ClientService {
   private initGraphClient() {
     const axiosClient = axios.create({ headers: this.staticHeaders })
     axiosClient.interceptors.request.use((config) => {
-      Object.assign(config.headers, this.getDynamicHeaders(), this.getPublicLinkHeaders())
+      Object.assign(config.headers, this.getDynamicHeaders())
       return this.applyGuestCredentials(config)
     })
     this.graphClient = graph(this.configStore.serverUrl, axiosClient)
@@ -157,11 +157,20 @@ export class ClientService {
   private initWebDavClient() {
     const client = webdav(
       this.configStore.serverUrl,
-      () => ({
-        ...this.staticHeaders,
-        ...this.getDynamicHeaders(),
-        ...this.getPublicLinkHeaders()
-      }),
+      () => {
+        const headers = { ...this.staticHeaders, ...this.getDynamicHeaders() }
+
+        if (this.authStore.publicLinkToken) {
+          headers['public-token'] = this.authStore.publicLinkToken
+        }
+
+        if (this.authStore.publicLinkPassword) {
+          headers['Authorization'] =
+            'Basic ' + encodeBase64(['public', this.authStore.publicLinkPassword].join(':'))
+        }
+
+        return headers
+      },
       () => this.authStore.guestContextReady
     )
     // Two wrappers, outside in: vault translation hands clear-text paths in and
@@ -182,24 +191,6 @@ export class ClientService {
    * Dynamic headers that should be provided via callback or interceptor because they may
    * change during the lifetime of the application (e.g. token renewal).
    */
-  // A public link session has no access token: the link token identifies it and
-  // a link password rides along as basic auth. Graph needs them just like webdav
-  // does, public links are listed through graph as well.
-  private getPublicLinkHeaders(): Record<string, string> {
-    const headers: Record<string, string> = {}
-
-    if (this.authStore.publicLinkToken) {
-      headers['public-token'] = this.authStore.publicLinkToken
-    }
-
-    if (this.authStore.publicLinkPassword) {
-      headers['Authorization'] =
-        'Basic ' + encodeBase64(['public', this.authStore.publicLinkPassword].join(':'))
-    }
-
-    return headers
-  }
-
   private getDynamicHeaders({ useAuth = true }: { useAuth?: boolean } = {}): Record<
     string,
     string
