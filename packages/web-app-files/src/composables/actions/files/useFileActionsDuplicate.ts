@@ -1,5 +1,6 @@
 import PQueue from 'p-queue'
 import {
+  HttpError,
   Resource,
   dirname,
   isProjectSpaceResource,
@@ -13,6 +14,7 @@ import {
   FileAction,
   FileActionOptions,
   getDuplicateExtension,
+  getSpaceDisplayName,
   getVaultClaim,
   resolveFileNameDuplicate,
   useClientService,
@@ -112,12 +114,19 @@ export function useFileActionsDuplicate() {
     }
 
     if (errors.length) {
+      const quotaExceeded = errors.some(
+        (error) => error instanceof HttpError && error.statusCode === 507
+      )
+      const spaceName = getSpaceDisplayName(space, $gettext)
       showErrorMessage({
         title: $ngettext(
           'Failed to duplicate the selected resource',
           'Failed to duplicate the selected resources',
           resources.length
         ),
+        ...(quotaExceeded && {
+          desc: $gettext('There is not enough space left in »%{spaceName}«.', { spaceName })
+        }),
         errors
       })
       return

@@ -10,6 +10,7 @@ import { mock, mockDeep, mockReset } from 'vitest-mock-extended'
 import {
   buildPublicSpaceResource,
   buildSpace,
+  HttpError,
   Resource,
   SpaceResource
 } from '@opencloud-eu/web-client'
@@ -102,6 +103,39 @@ describe('resourcesTransfer', () => {
       vi.fn()
     )
     expect(resourcesTransfer.hasRecursion()).toBe(expected)
+  })
+
+  describe('showResultMessage', () => {
+    it.each([
+      { driveType: 'project', spaceName: 'Marketing' },
+      { driveType: 'personal', spaceName: 'Personal' }
+    ])(
+      'names the $driveType target space when the quota is exceeded',
+      ({ driveType, spaceName }) => {
+        const $gettext = vi.fn((msg: string, params?: Record<string, string | number>) =>
+          msg.replace(/%\{(\w+)\}/g, (_, key) => String(params?.[key]))
+        )
+        const resourcesTransfer = new ResourceTransfer(
+          sourceSpace,
+          resourcesToMove,
+          mock<SpaceResource>({ driveType, name: 'Marketing' }),
+          targetFolder,
+          computed(() => mock<Resource>()),
+          clientServiceMock,
+          $gettext,
+          vi.fn()
+        )
+        const error = new HttpError('', undefined, 507)
+
+        resourcesTransfer.showResultMessage([{ resourceName: 'a', error }], [], TransferType.COPY)
+
+        expect(useMessages().showErrorMessage).toHaveBeenCalledWith(
+          expect.objectContaining({
+            desc: `There is not enough space left in »${spaceName}«.`
+          })
+        )
+      }
+    )
   })
 
   describe('copyMoveResource without conflicts', () => {
