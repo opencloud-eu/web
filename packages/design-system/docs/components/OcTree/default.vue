@@ -7,7 +7,6 @@
       :posinset="index + 1"
       :setsize="nodes.length"
       :is-expandable="node.children.length > 0"
-      :has-toggle="node.children.length > 0"
       :is-expanded="expanded.includes(node.name)"
       :is-selected="selected === node.name"
       @expand="expanded.push(node.name)"
@@ -23,7 +22,6 @@
           :posinset="childIndex + 1"
           :setsize="node.children.length"
           :is-expandable="false"
-          :has-toggle="false"
           :is-selected="selected === child"
           @select="selected = child"
         >

@@ -93,13 +93,20 @@ describe('OcTreeItem', () => {
       await wrapper.setProps({ isLoading: true })
       expect(wrapper.find('.oc-spinner').exists()).toBe(true)
     })
-    it('hides its toggle without has-toggle, keeping its space', async () => {
+    it('hides its toggle if it can not have children, keeping its space', async () => {
       const wrapper = getWrapper()
       expect(wrapper.find(selectors.toggle).classes()).not.toContain('invisible')
 
-      await wrapper.setProps({ hasToggle: false })
+      await wrapper.setProps({ isExpandable: false })
       expect(wrapper.find(selectors.toggle).exists()).toBe(true)
       expect(wrapper.find(selectors.toggle).classes()).toContain('invisible')
+    })
+    it.each([
+      { isExpandable: false, hasToggle: true, isHidden: false },
+      { isExpandable: true, hasToggle: false, isHidden: true }
+    ])('lets has-toggle decide about its toggle: %o', ({ isExpandable, hasToggle, isHidden }) => {
+      const wrapper = getWrapper({ props: { isExpandable, hasToggle } })
+      expect(wrapper.find(selectors.toggle).classes('invisible')).toBe(isHidden)
     })
   })
 

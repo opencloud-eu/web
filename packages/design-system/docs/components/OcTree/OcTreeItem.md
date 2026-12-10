@@ -21,7 +21,7 @@ An item without a route can be selected with a click, Enter or Space. It emits `
 
 ### Children
 
-The items below an item go into its `children` slot. They only get rendered while the item is expanded. An item that can't have children should set `is-expandable` to `false`, so it isn't announced as collapsed. Its control stays in place unless `has-toggle` is `false`.
+The items below an item go into its `children` slot. They only get rendered while the item is expanded. An item that can't have children should set `is-expandable` to `false`. It isn't announced as collapsed then and doesn't show its control, while keeping the space of it so the items of a level stay aligned. `has-toggle` decides about the control apart from that, e.g. to keep it for items whose children aren't known yet.
 
 ### The row
 

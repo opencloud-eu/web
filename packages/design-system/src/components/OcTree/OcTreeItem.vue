@@ -18,7 +18,7 @@
         tabindex="-1"
         aria-hidden="true"
         class="oc-tree-item-toggle size-6 shrink-0 rounded-md text-role-on-surface-variant"
-        :class="{ invisible: !hasToggle }"
+        :class="{ invisible: !showsToggle }"
         @mousedown.prevent
         @click="toggle"
       >
@@ -113,8 +113,7 @@ export interface Props {
    */
   isExpandable?: boolean
   /**
-   * @docs Determines if the item shows the control that expands and collapses it. Without it the item keeps the space, so the items of a level stay aligned.
-   * @default true
+   * @docs Determines if the item shows the control that expands and collapses it. Without it the item keeps the space, so the items of a level stay aligned. Defaults to `isExpandable`.
    */
   hasToggle?: boolean
   /**
@@ -183,7 +182,7 @@ const {
   to = undefined,
   isExpanded = false,
   isExpandable = true,
-  hasToggle = true,
+  hasToggle = undefined,
   isLoading = false,
   isCurrent = false,
   isSelected = false,
@@ -197,6 +196,7 @@ defineSlots<Slots>()
 
 const groupId = useId()
 const indent = computed(() => getTreeIndent(level))
+const showsToggle = computed(() => hasToggle ?? isExpandable)
 
 function toggle() {
   if (isExpanded) {
