@@ -44,6 +44,7 @@
         :aria-setsize="setsize"
         :aria-posinset="posinset"
         :aria-expanded="isExpandable ? isExpanded : undefined"
+        :aria-busy="isLoading ? 'true' : undefined"
         :aria-current="isCurrent ? 'location' : undefined"
         :aria-selected="isSelectable ? isSelected : undefined"
         :aria-owns="isExpanded && $slots.children ? groupId : undefined"
@@ -66,6 +67,7 @@
 <script setup lang="ts">
 import { type ComponentPublicInstance, computed, unref, useId, useTemplateRef, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
+import { useGettext } from 'vue3-gettext'
 import OcButton from '../OcButton/OcButton.vue'
 import OcIcon from '../OcIcon/OcIcon.vue'
 import OcList from '../OcList/OcList.vue'
@@ -226,6 +228,14 @@ const { isDropTargetActive, dropHint, dropListeners } = useDragDropTarget({
 })
 const announcerId = Symbol()
 watch(dropHint, (hint) => announce?.(hint, announcerId))
+
+// the spinner sits in the toggle, which is hidden from assistive technology
+const { $gettext } = useGettext()
+const loadingAnnouncerId = Symbol()
+watch(
+  () => isLoading,
+  () => announce?.(isLoading ? $gettext('Loading') : '', loadingAnnouncerId)
+)
 
 const { dragOverExpandListeners } = useDragOverExpand({
   isAllowed: (event) => isExpandable && !!drop && (drop.expandsOnDragOver ?? drop.isAllowed)(event),

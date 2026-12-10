@@ -1,5 +1,5 @@
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
-import { defineComponent } from 'vue'
+import { defineComponent, ref } from 'vue'
 import OcTree from './OcTree.vue'
 import OcTreeItem from './OcTreeItem.vue'
 
@@ -33,6 +33,39 @@ describe('OcTree', () => {
     const wrapper = getWrapper({ role: 'list' })
     expect(wrapper.find('.oc-tree').attributes('role')).toBe('tree')
   })
+  describe('announcing that an item loads', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('announces it and stops when the item is done', async () => {
+      const isLoading = ref(false)
+      const wrapper = mount(
+        defineComponent({
+          components: { OcTree, OcTreeItem },
+          setup: () => ({ isLoading }),
+          template: `<oc-tree><oc-tree-item :level="0" :is-loading="isLoading">a</oc-tree-item></oc-tree>`
+        }),
+        { global: { plugins: defaultPlugins() } }
+      )
+      async function announced() {
+        await wrapper.vm.$nextTick()
+        vi.runAllTimers()
+        await wrapper.vm.$nextTick()
+        return wrapper.find('.oc-tree-announcer').text()
+      }
+
+      isLoading.value = true
+      expect(await announced()).toBe('Loading')
+
+      isLoading.value = false
+      expect(await announced()).toBe('')
+    })
+  })
+
   describe('announcing', () => {
     const drop = { isAllowed: () => false, handler: vi.fn(), notAllowedMessage: () => 'No way' }
 

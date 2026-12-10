@@ -93,6 +93,13 @@ describe('OcTreeItem', () => {
       await wrapper.setProps({ isLoading: true })
       expect(wrapper.find('.oc-spinner').exists()).toBe(true)
     })
+    it('marks the item as busy while loading', async () => {
+      const wrapper = getWrapper()
+      expect(wrapper.find(selectors.item).attributes('aria-busy')).toBeUndefined()
+
+      await wrapper.setProps({ isLoading: true })
+      expect(wrapper.find(selectors.item).attributes('aria-busy')).toBe('true')
+    })
     it('hides its toggle if it can not have children, keeping its space', async () => {
       const wrapper = getWrapper()
       expect(wrapper.find(selectors.toggle).classes()).not.toContain('invisible')

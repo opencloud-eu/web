@@ -22,7 +22,9 @@ An item without a route can be selected with a click, Enter or Space. It emits `
 
 ### Children
 
-The items below an item go into its `children` slot. They only get rendered while the item is expanded. An item that can't have children should set `is-expandable` to `false`. It isn't announced as collapsed then and doesn't show its control, while keeping the space of it so the items of a level stay aligned. `has-toggle` decides about the control apart from that, e.g. to keep it for all items of a tree whether they have children or not.
+The items below an item go into its `children` slot. They only get rendered while the item is expanded. An item that can't have children should set `is-expandable` to `false`. It isn't announced as collapsed then and doesn't show its control, while keeping the space of it so the items of a level stay aligned. While `is-loading` is set, the item shows a spinner, is marked as busy and the tree announces that it loads.
+
+`has-toggle` decides about the control apart from that, e.g. to keep it for all items of a tree whether they have children or not.
 
 ### The row
 
