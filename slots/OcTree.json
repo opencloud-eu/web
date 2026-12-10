@@ -1,0 +1,7 @@
+[
+  {
+    "name": "default",
+    "description": "The items of the first level of the tree, `oc-tree-item` components.",
+    "type": "() => unknown"
+  }
+]

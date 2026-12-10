@@ -1,0 +1,17 @@
+[
+  {
+    "name": "expand",
+    "description": "Emitted when the item is supposed to show its children.",
+    "type": "(e: 'expand'): void"
+  },
+  {
+    "name": "collapse",
+    "description": "Emitted when the item is supposed to hide its children.",
+    "type": "(e: 'collapse'): void"
+  },
+  {
+    "name": "select",
+    "description": "Emitted when an item without a route gets selected.",
+    "type": "(e: 'select'): void"
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "name": "default",
+    "description": "Content of the item, e.g. an icon and a name.",
+    "type": "() => unknown"
+  },
+  {
+    "name": "children",
+    "description": "The items below the item, `oc-tree-item` components. Leave the slot out for items without children.",
+    "type": "() => unknown"
+  }
+]

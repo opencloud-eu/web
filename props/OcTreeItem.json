@@ -1,0 +1,93 @@
+[
+  {
+    "name": "level",
+    "required": true,
+    "description": "The level of the item in the tree, starting at 0.",
+    "default": "",
+    "type": "number"
+  },
+  {
+    "name": "posinset",
+    "required": false,
+    "description": "The position of the item among the items of its parent, starting at 1.",
+    "default": "1",
+    "type": "number"
+  },
+  {
+    "name": "setsize",
+    "required": false,
+    "description": "The number of items of the parent of the item.",
+    "default": "1",
+    "type": "number"
+  },
+  {
+    "name": "to",
+    "required": false,
+    "description": "The route the item links to. Items without a route can be selected instead.",
+    "default": "",
+    "type": "RouteLocationRaw"
+  },
+  {
+    "name": "isExpanded",
+    "required": false,
+    "description": "Determines if the children of the item are shown.",
+    "default": "false",
+    "type": "boolean"
+  },
+  {
+    "name": "isExpandable",
+    "required": false,
+    "description": "Determines if the item can have children. Items known to have none are end nodes of the tree.",
+    "default": "true",
+    "type": "boolean"
+  },
+  {
+    "name": "hasToggle",
+    "required": false,
+    "description": "Determines if the item shows the control that expands and collapses it. Without it the item keeps the space, so the items of a level stay aligned. Defaults to `isExpandable`.",
+    "default": "",
+    "type": "boolean"
+  },
+  {
+    "name": "isLoading",
+    "required": false,
+    "description": "Determines if the children of the item are being loaded.",
+    "default": "false",
+    "type": "boolean"
+  },
+  {
+    "name": "isCurrent",
+    "required": false,
+    "description": "Determines if the item links to the current location.",
+    "default": "false",
+    "type": "boolean"
+  },
+  {
+    "name": "isSelected",
+    "required": false,
+    "description": "Determines if the item is selected. Only applies to items without a route.",
+    "default": "false",
+    "type": "boolean"
+  },
+  {
+    "name": "isHighlighted",
+    "required": false,
+    "description": "Determines if the item is highlighted, e.g. as the target of a drop.",
+    "default": "false",
+    "type": "boolean"
+  },
+  {
+    "name": "tooltip",
+    "required": false,
+    "description": "The tooltip of the row of the item.",
+    "default": "",
+    "type": "string"
+  },
+  {
+    "name": "drop",
+    "required": false,
+    "description": "Makes the item a drop target: `isAllowed` decides about a drag, `handler` gets the drop and `notAllowedMessage` explains a refused drag. The item gets highlighted for allowed drags and asks to be expanded when a drag rests on it, which `expandsOnDragOver` can decide apart from `isAllowed`.",
+    "default": "",
+    "type": "DragDropTarget"
+  }
+]
