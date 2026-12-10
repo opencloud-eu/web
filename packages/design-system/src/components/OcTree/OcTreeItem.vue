@@ -276,7 +276,7 @@ watch(
     }
     registered = element
     tree?.register(element, {
-      isParent: () => isExpandable,
+      isExpandable: () => isExpandable,
       isExpanded: () => isExpanded,
       expand: () => emit('expand'),
       collapse: () => emit('collapse'),

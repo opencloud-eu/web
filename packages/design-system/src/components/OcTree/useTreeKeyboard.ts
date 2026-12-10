@@ -2,7 +2,7 @@ import { inject, InjectionKey, MaybeRefOrGetter, nextTick, provide, toValue } fr
 
 export interface TreeItemControls {
   /** whether the item can have children, items known to have none are end nodes */
-  isParent: () => boolean
+  isExpandable: () => boolean
   isExpanded: () => boolean
   expand: () => void
   collapse: () => void
@@ -130,7 +130,7 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
   }
 
   function expandOrFocusFirstChild({ item, items, index, itemControls }: TreeKeyContext) {
-    if (!itemControls.isParent()) {
+    if (!itemControls.isExpandable()) {
       return
     }
     if (!itemControls.isExpanded()) {
@@ -144,7 +144,7 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
   }
 
   function collapseOrFocusParent({ item, itemControls }: TreeKeyContext) {
-    if (itemControls.isParent() && itemControls.isExpanded()) {
+    if (itemControls.isExpandable() && itemControls.isExpanded()) {
       itemControls.collapse()
       return
     }
