@@ -304,6 +304,14 @@ export default defineConfig({
             {
               text: 'OcTextInput',
               link: '/OcTextInput'
+            },
+            {
+              text: 'OcTree',
+              link: '/OcTree'
+            },
+            {
+              text: 'OcTreeItem',
+              link: '/OcTreeItem'
             }
           ]
         }
