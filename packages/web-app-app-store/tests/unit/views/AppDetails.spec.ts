@@ -39,6 +39,7 @@ const app: App = {
   screenshots: [],
   coverImage: undefined,
   badge: undefined,
+  requiresSetup: false,
   versions: [{ version: '1.0.0', url: 'https://example.com/app.zip' }],
   mostRecentVersion: { version: '1.0.0', url: 'https://example.com/app.zip' }
 }
@@ -47,7 +48,8 @@ const selectors = {
   notFound: '#app-store-app-not-found',
   details: '.app-details',
   title: '.app-details-title',
-  description: '.app-details-description'
+  description: '.app-details-description',
+  setupHint: '.app-setup-hint'
 }
 
 describe('AppDetails', () => {
@@ -86,6 +88,22 @@ describe('AppDetails', () => {
     expect(wrapper.findComponent({ name: 'TextEditorViewer' }).attributes('aria-label')).toBe(
       'App description'
     )
+  })
+  describe('additional setup', () => {
+    it('shows the hint if the app requires setup', () => {
+      const { wrapper } = getWrapper({ ...app, requiresSetup: true })
+      const hint = wrapper.find(selectors.setupHint)
+      expect(hint.exists()).toBeTruthy()
+      const title = hint.find('h2')
+      expect(title.text()).toBe('Additional setup required')
+      const titleId = title.attributes('id')
+      expect(titleId).toBeTruthy()
+      expect(hint.attributes('aria-labelledby')).toBe(titleId)
+    })
+    it('hides the hint if the app requires no setup', () => {
+      const { wrapper } = getWrapper(app)
+      expect(wrapper.find(selectors.setupHint).exists()).toBeFalsy()
+    })
   })
   describe('back link', () => {
     it('returns to the previous list including its filters', () => {

@@ -61,7 +61,8 @@ export const RawAppSchema = z.object({
   tags: z.array(z.string()).default([]),
   coverImage: AppImageSchema.optional(),
   screenshots: z.array(AppImageSchema).optional().default([]),
-  resources: z.array(AppResourceSchema).optional().default([]) // e.g. documentation, github, etc.
+  resources: z.array(AppResourceSchema).optional().default([]),
+  requiresSetup: z.boolean().optional().default(false)
 })
 
 export const AppSchema = RawAppSchema.extend({
