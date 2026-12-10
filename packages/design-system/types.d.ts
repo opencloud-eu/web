@@ -55,6 +55,8 @@ import OcTableTr from './src/components/OcTableTr/OcTableTr.vue'
 import OcTag from './src/components/OcTag/OcTag.vue'
 import OcTextarea from './src/components/OcTextarea/OcTextarea.vue'
 import OcTextInput from './src/components/OcTextInput/OcTextInput.vue'
+import OcTree from './src/components/OcTree/OcTree.vue'
+import OcTreeItem from './src/components/OcTree/OcTreeItem.vue'
 import OcErrorLog from './src/components/OcErrorLog/OcErrorLog.vue'
 import OcEmojiPicker from './src/components/OcEmojiPicker/OcEmojiPicker.vue'
 import OcFloatingActionButton from './src/components/OcFloatingActionButton/OcFloatingActionButton.vue'
@@ -120,6 +122,8 @@ declare module 'vue' {
     OcTag: typeof OcTag
     OcTextarea: typeof OcTextarea
     OcTextInput: typeof OcTextInput
+    OcTree: typeof OcTree
+    OcTreeItem: typeof OcTreeItem
     OcErrorLog: typeof OcErrorLog
     OcEmojiPicker: typeof OcEmojiPicker
     OcFloatingActionButton: typeof OcFloatingActionButton

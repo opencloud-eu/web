@@ -1,0 +1,41 @@
+---
+title: OcTreeItem component
+next: false
+prev: false
+---
+
+# OcTreeItem component
+
+## Description
+
+The `OcTreeItem` component is an item of an [OcTree](./OcTree). It renders a row with a control to expand and collapse the item, followed by its content, and below that the group of its children.
+
+The item doesn't keep any state. It gets told whether it's expanded, current or selected, and asks for changes via its events.
+
+## Usage
+
+### Links and selection
+
+An item with a route (`to`) is a link. The one that links to the current location gets marked with `is-current`.
+
+An item without a route can be selected with a click, Enter or Space. It emits `select`, and the selected one gets marked with `is-selected`.
+
+### Children
+
+The items below an item go into its `children` slot. They only get rendered while the item is expanded. An item that can't have children should set `is-expandable` to `false`, so it isn't announced as collapsed. Its control stays in place unless `has-toggle` is `false`.
+
+### The row
+
+Attributes and listeners of the component apply to its row, e.g. `draggable` and drag listeners to make it a drag source or a drop target. `is-highlighted` marks it as the target of a drop, `tooltip` explains e.g. why something can't be dropped. The component exposes the element of its row as `row`.
+
+## Examples
+
+### Dropping onto items
+
+An item with a `drop` target accepts drags. The target decides whether a drag may be dropped (`isAllowed`), gets the drop (`handler`) and can explain why a drag is refused (`notAllowedMessage`), which the item shows as a tooltip and the tree announces. The item takes care of the rest: it gets highlighted for an allowed drag and asks to be expanded when the drag rests on it. `expandsOnDragOver` decides about that apart from `isAllowed`, e.g. for an item that can't take the drop itself while one of its children can.
+
+What gets dragged is up to the drag source, e.g. another item of the tree made draggable via its attributes.
+
+See the examples of [OcTree](./OcTree).
+
+::: component-api
