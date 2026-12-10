@@ -240,5 +240,5 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
 }
 
 export function useTreeContext() {
-  return inject(treeKey)
+  return inject(treeKey, undefined)
 }
