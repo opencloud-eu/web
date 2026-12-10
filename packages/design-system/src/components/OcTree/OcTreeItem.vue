@@ -253,7 +253,14 @@ function unregister() {
   }
 }
 
-// the element differs between an item with a route and one without
+// the element differs between an item with a route and one without, the focus moves along
+let hadFocus = false
+watch(
+  () => !!to,
+  () => {
+    hadFocus = !!registered && registered === document.activeElement
+  }
+)
 watch(
   () => {
     const element = unref(item)
@@ -263,6 +270,9 @@ watch(
     unregister()
     if (!element) {
       return
+    }
+    if (hadFocus) {
+      element.focus()
     }
     registered = element
     tree?.register(element, {

@@ -160,6 +160,15 @@ describe('useTreeKeyboard', () => {
       await press(wrapper, 'b', 'ArrowDown')
       expect(focused()).toBe('c')
     })
+    it('keeps the focus on an item that turns from a link into a selectable one', async () => {
+      await getWrapper()
+      item(wrapper, 'b').element.focus()
+
+      state.isLinked = false
+      await flushPromises()
+
+      expect(focused()).toBe('b')
+    })
     it('leaves the keys pressed within the content of an item alone', async () => {
       await getWrapper()
       const input = document.createElement('input')
