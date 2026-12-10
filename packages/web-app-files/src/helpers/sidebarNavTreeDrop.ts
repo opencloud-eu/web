@@ -1,62 +1,12 @@
-import {
-  dirname,
-  isPersonalSpaceResource,
-  isProjectSpaceResource,
-  Resource,
-  SpaceResource
-} from '@opencloud-eu/web-client'
+import { dirname, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import type { Language } from 'vue3-gettext'
-import { isResourceDrag, locationSpacesGeneric } from '@opencloud-eu/web-pkg'
 import { isPathAtOrBelow, normalizePath } from './path'
-
-// views that list resources of several folders and spaces
-const commonSourceRouteNames: (string | symbol)[] = [
-  'files-common-favorites',
-  'files-common-search'
-]
 
 /** marks drags of folders out of the sidebar nav trees */
 export const navTreeDragDataType = 'application/x-opencloud-nav-tree-folders'
 
 export function isNavTreeDrag(event: DragEvent) {
   return (event.dataTransfer?.types || []).includes(navTreeDragDataType)
-}
-
-/**
- * The resources of a drag the sidebar nav trees accept: folders dragged out of the trees, and
- * resources dragged out of the folder view of a personal or project space, out of the favorites or
- * out of search results. A drag out of a view happens on the current page, so the open view is its
- * source. Other views with draggable resources, like shares, the trash or public links, are no
- * sources.
- */
-export function getNavTreeDraggedResources({
-  event,
-  draggedResources,
-  currentSpace,
-  routeName
-}: {
-  event: DragEvent
-  draggedResources: Resource[]
-  currentSpace: SpaceResource | undefined
-  routeName: string | symbol | undefined
-}): Resource[] | null {
-  if (!draggedResources.length) {
-    return null
-  }
-  // the trees only list folders of personal and project spaces
-  if (isNavTreeDrag(event)) {
-    return draggedResources
-  }
-  if (!isResourceDrag(event)) {
-    return null
-  }
-  const isFolderViewOfSpace =
-    routeName === locationSpacesGeneric.name &&
-    (isPersonalSpaceResource(currentSpace) || isProjectSpaceResource(currentSpace))
-  if (!isFolderViewOfSpace && !commonSourceRouteNames.includes(routeName)) {
-    return null
-  }
-  return draggedResources
 }
 
 /** why resources can't be dropped onto a folder of the sidebar nav tree */
@@ -129,14 +79,4 @@ export function getNavTreeDropRefusalMessage(
     permissionsPending: () => ''
   }
   return messages[refusal]()
-}
-
-/**
- * Whether a folder expands while a drag rests on it: when the drop is allowed, or only refused
- * because the items already are in the folder, as they can still be dropped into a subfolder, or
- * because its permissions are still loading, the folders below know theirs. For every other reason
- * nothing below could accept them either.
- */
-export function canAutoExpand(refusal: NavTreeDropRefusal | null) {
-  return refusal === null || refusal === 'sameFolder' || refusal === 'permissionsPending'
 }

@@ -20,6 +20,11 @@ export function isPathAtOrBelow(path: string, basePath: string) {
   return normalizePath(path) === normalizePath(basePath) || isPathBelow(path, basePath)
 }
 
+/** a path at or below a base path, after the base path got moved to a new one */
+export function rebasePath(path: string, oldBasePath: string, newBasePath: string) {
+  return `${newBasePath}${path.slice(oldBasePath.length)}`
+}
+
 /** whether a resource is somewhere below a folder, both of the same space */
 export function isFolderAbove(folder: Resource, resource: Resource | undefined) {
   return (

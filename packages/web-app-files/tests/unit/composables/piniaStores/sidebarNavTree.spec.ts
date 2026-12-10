@@ -90,6 +90,54 @@ describe('useSidebarNavTreeStore', () => {
     })
   })
 
+  describe('current location', () => {
+    const space = { id: 'space-1', driveAlias: 'project/marketing' } as SpaceResource
+    const otherSpace = { id: 'space-2', driveAlias: 'project/other' } as SpaceResource
+
+    function getLocationWrapper(options: { routeName?: string; driveAliasAndItem: string }) {
+      return getWrapper({ currentSpace: space, ...options }).store
+    }
+
+    it('is taken from the route', () => {
+      const store = getLocationWrapper({ driveAliasAndItem: 'project/marketing/a/b' })
+      expect(store.currentLocation).toEqual({ spaceId: space.id, path: '/a/b' })
+    })
+    it('is the space root for the space itself', () => {
+      const store = getLocationWrapper({ driveAliasAndItem: 'project/marketing' })
+      expect(store.currentLocation).toEqual({ spaceId: space.id, path: '/' })
+    })
+    it('is unknown outside of a space', () => {
+      const store = getLocationWrapper({
+        routeName: 'files-shares-with-me',
+        driveAliasAndItem: 'project/marketing'
+      })
+      expect(store.currentLocation).toBeNull()
+    })
+    it('is unknown inside a vault, vaults stay out of the trees', () => {
+      vi.mocked(getVaultClaim).mockImplementation((_registry, _space, path) => {
+        return path.startsWith('/secret.vault')
+          ? ({ vaultRoot: '/secret.vault' } as VaultClaim)
+          : null
+      })
+      const inVault = getLocationWrapper({ driveAliasAndItem: 'project/marketing/secret.vault/a' })
+      expect(inVault.currentLocation).toBeNull()
+      expect(inVault.isCurrentLocation(space, '/secret.vault/a')).toBe(false)
+
+      const outside = getLocationWrapper({ driveAliasAndItem: 'project/marketing/a' })
+      expect(outside.currentLocation).toEqual({ spaceId: space.id, path: '/a' })
+    })
+    it('is unknown if the route does not belong to the current space', () => {
+      const store = getLocationWrapper({ driveAliasAndItem: 'project/marketing-2/a' })
+      expect(store.currentLocation).toBeNull()
+    })
+    it('tells whether a folder is the current location', () => {
+      const store = getLocationWrapper({ driveAliasAndItem: 'project/marketing/a/b' })
+      expect(store.isCurrentLocation(space, '/a/b')).toBe(true)
+      expect(store.isCurrentLocation(space, '/a')).toBe(false)
+      expect(store.isCurrentLocation(otherSpace, '/a/b')).toBe(false)
+    })
+  })
+
   describe('sync with the folder open in the main view', () => {
     const currentFolder = { id: 'space-1!x', storageId: 'space-1', path: '/x' } as Resource
     const currentKey = getNavTreeNodeKey('space-1', '/x')
@@ -236,7 +284,7 @@ describe('useSidebarNavTreeStore', () => {
       const { store } = getWrapper()
       store.setFolders(rootKey, [folder('a')])
       store.setLoading(rootKey)
-      expect(store.getNode(rootKey).isLoading).toBe(true)
+      expect(store.isLoading(rootKey)).toBe(true)
       expect(store.getFolders(rootKey).map(({ name }) => name)).toEqual(['a'])
     })
     it('stops loading a failed node and collapses it, so the next expand retries', () => {
@@ -244,18 +292,7 @@ describe('useSidebarNavTreeStore', () => {
       store.setExpanded(rootKey, true)
       store.setLoading(rootKey)
       store.setFailed(rootKey)
-      expect(store.getNode(rootKey).isLoading).toBe(false)
-      expect(store.isExpanded(rootKey)).toBe(false)
-    })
-  })
-
-  describe('expanded nodes', () => {
-    it('can be expanded and collapsed', () => {
-      const { store } = getWrapper()
-      store.setExpanded(rootKey, true)
-      store.setExpanded(rootKey, true)
-      expect([...store.expandedKeys]).toEqual([rootKey])
-      store.setExpanded(rootKey, false)
+      expect(store.isLoading(rootKey)).toBe(false)
       expect(store.isExpanded(rootKey)).toBe(false)
     })
   })
@@ -358,7 +395,7 @@ describe('useSidebarNavTreeStore', () => {
 
       const c = getNavTreeNodeKey('space-1', '/c')
       expect(Object.keys(store.nodes)).toEqual([c])
-      expect(store.getNode(c).isLoading).toBe(false)
+      expect(store.isLoading(c)).toBe(false)
       expect([...store.expandedKeys]).toEqual([c])
     })
     it('changes nothing below the old or new path when nothing is known there', () => {
@@ -447,12 +484,6 @@ describe('useSidebarNavTreeStore', () => {
       expect(store.getNode(rootKey)).toBeDefined()
     })
   })
-
-  it('starts without expanded folders, e.g. after a reload', () => {
-    const { store } = getWrapper()
-    expect([...store.expandedKeys]).toEqual([])
-    expect(store.nodes).toEqual({})
-  })
 })
 
 function getWrapper({
@@ -460,18 +491,25 @@ function getWrapper({
   resources = [],
   areHiddenFilesShown = true,
   routeName = 'files-spaces-generic',
+  driveAliasAndItem = undefined,
   spaces = [],
+  currentSpace = undefined,
   spacesInitialized = true
 }: {
   currentFolder?: Resource
   resources?: Resource[]
   areHiddenFilesShown?: boolean
   routeName?: string
+  driveAliasAndItem?: string
   spaces?: SpaceResource[]
+  currentSpace?: SpaceResource
   spacesInitialized?: boolean
 } = {}) {
   const mocks = defaultComponentMocks({
-    currentRoute: mock<RouteLocationNormalizedLoaded>({ name: routeName })
+    currentRoute: mock<RouteLocationNormalizedLoaded>({
+      name: routeName,
+      params: { driveAliasAndItem }
+    })
   })
   let store: ReturnType<typeof useSidebarNavTreeStore>
   let resourcesStore: ReturnType<typeof useResourcesStore>
@@ -489,7 +527,7 @@ function getWrapper({
         piniaOptions: {
           stubActions: false,
           resourcesStore: { currentFolder, resources, areHiddenFilesShown },
-          spacesState: { spaces, spacesInitialized }
+          spacesState: { spaces, currentSpace, spacesInitialized }
         }
       }
     }

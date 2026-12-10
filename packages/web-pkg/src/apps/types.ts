@@ -56,14 +56,10 @@ export interface AppNavigationItem {
   drop?: AppNavigationItemDrop
   /**
    * content the user can expand below the item, e.g. a folder tree. the item gets a toggle for it
-   * and starts collapsed. only rendered in the desktop sidebar.
+   * and starts collapsed. only rendered in the desktop sidebar. a drag resting on the item expands
+   * it as decided by `drop.expandsOnDragOver`, which defaults to `drop.isAllowed`.
    */
   expandableContent?: Component
-  /**
-   * expands the collapsed expandable content after a drag rested on the item for a while, if the
-   * drag could be dropped somewhere inside. independent of `drop`.
-   */
-  expandOnDragOver?: (event: DragEvent) => boolean
 }
 
 /** makes a navigation item a drop target */

@@ -1,6 +1,5 @@
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
-  canAutoExpand,
   getNavTreeDropRefusal,
   getNavTreeDropRefusalMessage,
   NavTreeDropRefusal
@@ -84,20 +83,6 @@ describe('getNavTreeDropRefusal', () => {
   it('refuses folders without upload permission', () => {
     expect(getRefusal({ canUploadIntoTarget: false })).toBe('noPermission')
     expect(getRefusal({ canUploadIntoTarget: null })).toBe('permissionsPending')
-  })
-})
-
-describe('canAutoExpand', () => {
-  it.each<{ refusal: NavTreeDropRefusal | null; expected: boolean }>([
-    { refusal: null, expected: true },
-    { refusal: 'sameFolder', expected: true },
-    { refusal: 'notMovable', expected: false },
-    { refusal: 'otherSpace', expected: false },
-    { refusal: 'intoItself', expected: false },
-    { refusal: 'noPermission', expected: false },
-    { refusal: 'permissionsPending', expected: true }
-  ])('expands for $refusal: $expected', ({ refusal, expected }) => {
-    expect(canAutoExpand(refusal)).toBe(expected)
   })
 })
 

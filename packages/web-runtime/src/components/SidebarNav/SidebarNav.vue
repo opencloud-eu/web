@@ -45,7 +45,6 @@
               :handler="link.handler"
               :drop="link.drop"
               :expandable-content="isTablet ? undefined : link.expandableContent"
-              :expand-on-drag-over="isTablet ? undefined : link.expandOnDragOver"
             />
           </oc-list>
         </nav>

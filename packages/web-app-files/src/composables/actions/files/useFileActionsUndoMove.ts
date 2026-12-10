@@ -20,7 +20,7 @@ import {
 import { dirname, isShareSpaceResource, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { getUndoShortcutLabel } from '../useUndoMessage'
 import { useLocationGuard } from '../useLocationGuard'
-import { isFolderAbove } from '../../../helpers/path'
+import { isFolderAbove, rebasePath } from '../../../helpers/path'
 
 export type MovedResource = {
   /** the resource at its original location */
@@ -65,10 +65,7 @@ export const useFileActionsUndoMove = () => {
       const { original, moved } = movedAboveCurrentFolder
       const { path, fileId } = unref(currentFolder)
       await router.push(
-        createFileRouteOptions(space, {
-          path: `${original.path}${path.slice(moved.path.length)}`,
-          fileId
-        })
+        createFileRouteOptions(space, { path: rebasePath(path, moved.path, original.path), fileId })
       )
       return
     }

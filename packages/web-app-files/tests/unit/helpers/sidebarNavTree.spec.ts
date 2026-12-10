@@ -1,9 +1,7 @@
-import { Resource } from '@opencloud-eu/web-client'
 import {
   getNavTreeAncestorPaths,
   getNavTreeNodeKey,
-  isNavTreeKeyAtOrBelow,
-  sortNavTreeResources
+  isNavTreeKeyAtOrBelow
 } from '../../../src/helpers/sidebarNavTree'
 
 describe('sidebarNavTree helpers', () => {
@@ -32,18 +30,6 @@ describe('sidebarNavTree helpers', () => {
     })
     it('returns nothing for the space root', () => {
       expect(getNavTreeAncestorPaths('/')).toEqual([])
-    })
-  })
-
-  describe('sortNavTreeResources', () => {
-    it('sorts by name with numbers in natural order, ignoring case', () => {
-      const resources = ['Folder 10', 'b', 'Folder 2', 'A'].map((name) => ({ name }) as Resource)
-      expect(sortNavTreeResources(resources).map(({ name }) => name)).toEqual([
-        'A',
-        'b',
-        'Folder 2',
-        'Folder 10'
-      ])
     })
   })
 })

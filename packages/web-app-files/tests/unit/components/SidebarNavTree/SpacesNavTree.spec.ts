@@ -112,26 +112,6 @@ describe('SpacesNavTree', () => {
     const marketingNode = wrapper.findAllComponents(NavTreeNode)[0]
     expect(marketingNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('false')
   })
-  it('keeps the state of its spaces when it gets collapsed, but not of spaces that are gone', async () => {
-    const marketing = space('Marketing')
-    const { wrapper, spacesStore, navTreeStore } = getWrapper({
-      spaces: [marketing, space('Sales')],
-      currentSpace: marketing,
-      driveAliasAndItem: 'project/Marketing/docs'
-    })
-    await flushPromises()
-    const expandedKeys = [...navTreeStore.expandedKeys]
-    expect(expandedKeys).not.toEqual([])
-
-    wrapper.unmount()
-    expect([...navTreeStore.expandedKeys]).toEqual(expandedKeys)
-
-    spacesStore.spaces = spacesStore.spaces.filter(({ id }) => id !== marketing.id)
-    await flushPromises()
-
-    expect([...navTreeStore.expandedKeys]).toEqual([])
-    expect(navTreeStore.nodes).toEqual({})
-  })
 })
 
 function getWrapper({

@@ -19,7 +19,7 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { groupResourcesBySpace } from '../../helpers/resource'
 import { useMoveResultMessage } from '../actions/useMoveResultMessage'
-import { isFolderAbove, normalizePath } from '../../helpers/path'
+import { isFolderAbove, normalizePath, rebasePath } from '../../helpers/path'
 
 export interface MoveResourcesOptions {
   resources: Resource[]
@@ -113,7 +113,7 @@ export function useResourcesMove() {
       return null
     }
     const { path, fileId } = unref(currentFolder)
-    return { path: `${movedAbove.path}${path.slice(movedAbove.resource.path.length)}`, fileId }
+    return { path: rebasePath(path, movedAbove.resource.path, movedAbove.path), fileId }
   }
 
   // a resource that got replaced in the open folder is listed with another id than the one that
