@@ -40,5 +40,12 @@
     "description": "The appearance of the button.",
     "default": "outline",
     "type": "'outline' | 'filled'"
+  },
+  {
+    "name": "colorIndex",
+    "required": false,
+    "description": "Index of a tag color to fill the tag with, see `getTagColorIndex`. Takes precedence over `color` and `appearance`. A negative value means no tag color.",
+    "default": "-1",
+    "type": "number"
   }
 ]
