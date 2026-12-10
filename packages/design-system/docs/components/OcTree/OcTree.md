@@ -28,7 +28,7 @@ See [OcTreeItem](./OcTreeItem) for the properties, events and slots of an item.
 | `Enter`       | Follows the link of an item, or selects an item without a route.                     |
 | `Space`       | Selects an item without a route.                                                     |
 
-Keys pressed within the content of an item, e.g. in an input, are left alone.
+Keys pressed together with `Alt`, `Ctrl`, `Meta` or `Shift` are left alone, and so are keys and clicks within a control in the content of an item, e.g. an input or a button.
 
 ## Examples
 

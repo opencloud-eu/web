@@ -149,6 +149,15 @@ describe('OcTreeItem', () => {
       await wrapper.find(selectors.item).trigger('click')
       expect(wrapper.emitted('select')).toHaveLength(1)
     })
+    it('leaves a click on a control within its content to that control', () => {
+      const wrapper = getWrapper()
+      const button = document.createElement('button')
+      wrapper.find(selectors.item).element.append(button)
+
+      button.click()
+
+      expect(wrapper.emitted('select')).toBeUndefined()
+    })
     it('marks the selected item', async () => {
       const wrapper = getWrapper()
       expect(wrapper.find(selectors.item).attributes('aria-selected')).toBe('false')

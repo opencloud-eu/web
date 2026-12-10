@@ -213,7 +213,16 @@ function select() {
   emit('select')
 }
 
-const itemListeners = computed(() => (unref(isSelectable) ? { click: select } : {}))
+// a click on a control within the content of the item belongs to that control
+function onClick(event: MouseEvent) {
+  const control = (event.target as HTMLElement).closest('a, button, input, select, textarea')
+  if (control && control !== event.currentTarget) {
+    return
+  }
+  select()
+}
+
+const itemListeners = computed(() => (unref(isSelectable) ? { click: onClick } : {}))
 
 const row = useTemplateRef<HTMLElement>('row')
 const announce = useTreeAnnouncer()
