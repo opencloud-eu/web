@@ -15,6 +15,20 @@ An item with a route is a link and marks the current location. An item without a
 
 See [OcTreeItem](./OcTreeItem) for the properties, events and slots of an item.
 
+### Keyboard
+
+| Key           | Action                                                                               |
+| ------------- | ------------------------------------------------------------------------------------ |
+| `ArrowDown`   | Moves the focus to the next visible item.                                            |
+| `ArrowUp`     | Moves the focus to the previous visible item.                                        |
+| `ArrowRight`  | Expands a collapsed item. On an expanded item it moves the focus to its first child. |
+| `ArrowLeft`   | Collapses an expanded item. On any other item it moves the focus to its parent.      |
+| `Home`, `End` | Moves the focus to the first or the last visible item.                               |
+| `Enter`       | Follows the link of an item, or selects an item without a route.                     |
+| `Space`       | Selects an item without a route.                                                     |
+
+Keys pressed within the content of an item, e.g. in an input, are left alone.
+
 ## Examples
 
 ### Selecting items
