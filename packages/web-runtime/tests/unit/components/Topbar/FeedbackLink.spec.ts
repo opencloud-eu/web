@@ -21,6 +21,11 @@ describe('FeedbackLink component', () => {
       await wrapper.setProps({ description })
       expect(wrapper.find('#oc-feedback-link-description').text()).toEqual(description)
     })
+    it('hides the description from screen readers apart from the link description', () => {
+      const { wrapper } = getWrapper()
+      expect(wrapper.find('a').attributes('aria-describedby')).toBe('oc-feedback-link-description')
+      expect(wrapper.find('#oc-feedback-link-description').attributes('aria-hidden')).toBe('true')
+    })
   })
 })
 
