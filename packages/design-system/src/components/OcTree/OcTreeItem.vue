@@ -64,15 +64,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  type ComponentPublicInstance,
-  computed,
-  onBeforeUnmount,
-  unref,
-  useId,
-  useTemplateRef,
-  watch
-} from 'vue'
+import { type ComponentPublicInstance, computed, unref, useId, useTemplateRef, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import OcButton from '../OcButton/OcButton.vue'
 import OcIcon from '../OcIcon/OcIcon.vue'
@@ -81,7 +73,7 @@ import OcSpinner from '../OcSpinner/OcSpinner.vue'
 import { type DragDropTarget, useDragDropTarget, useDragOverExpand } from '../../composables'
 import { getTreeIndent } from '../../helpers'
 import { useTreeAnnouncer } from './useTreeAnnouncer'
-import { useTreeContext } from './useTreeKeyboard'
+import { useTreeItem } from './useTreeItem'
 
 export interface Props {
   /**
@@ -252,54 +244,23 @@ const rowClass = computed(() => {
 })
 
 // the tree handles the keyboard, the chevron is for the mouse only
-const tree = useTreeContext()
 const item = useTemplateRef<ComponentPublicInstance | HTMLElement>('item')
-let registered: HTMLElement | null = null
-
-function unregister() {
-  if (registered) {
-    tree?.unregister(registered)
-    registered = null
-  }
-}
-
-// the element differs between an item with a route and one without, the focus moves along
-let hadFocus = false
-watch(
-  () => !!to,
-  () => {
-    hadFocus = !!registered && registered === document.activeElement
-  }
-)
-watch(
-  () => {
+const tree = useTreeItem({
+  element: () => {
     const element = unref(item)
     return element instanceof HTMLElement ? element : (element?.$el as HTMLElement | undefined)
   },
-  (element) => {
-    unregister()
-    if (!element) {
-      return
+  isLink: () => !!to,
+  controls: {
+    isExpandable: () => isExpandable,
+    isExpanded: () => isExpanded,
+    expand: () => emit('expand'),
+    collapse: () => emit('collapse'),
+    get select() {
+      return unref(isSelectable) ? select : undefined
     }
-    registered = element
-    tree?.register(
-      element,
-      {
-        isExpandable: () => isExpandable,
-        isExpanded: () => isExpanded,
-        expand: () => emit('expand'),
-        collapse: () => emit('collapse'),
-        get select() {
-          return unref(isSelectable) ? select : undefined
-        }
-      },
-      { focus: hadFocus }
-    )
-    hadFocus = false
-  },
-  { flush: 'post', immediate: true }
-)
-onBeforeUnmount(unregister)
+  }
+})
 watch([() => isCurrent, () => isSelected], () => tree?.updateTabStop())
 
 defineExpose({ row })
