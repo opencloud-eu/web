@@ -105,6 +105,23 @@ describe('resourcesTransfer', () => {
     expect(resourcesTransfer.hasRecursion()).toBe(expected)
   })
 
+  it.each(['/', '/sub', '/sub/folder'])(
+    'detects recursion when copying a share root into "%s"',
+    (targetPath) => {
+      const resourcesTransfer = new ResourceTransfer(
+        sourceSpace,
+        [mock<Resource>({ path: '/' })],
+        targetSpace,
+        mock<Resource>({ path: targetPath }),
+        computed(() => mock<Resource>()),
+        clientServiceMock,
+        vi.fn(),
+        vi.fn()
+      )
+      expect(resourcesTransfer.hasRecursion()).toBe(true)
+    }
+  )
+
   describe('showResultMessage', () => {
     it.each([
       { driveType: 'project', spaceName: 'Marketing' },

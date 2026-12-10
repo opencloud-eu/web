@@ -1,9 +1,16 @@
 import { FolderLoader, FolderLoaderTask, TaskContext } from '../folderService'
 import { Router } from 'vue-router'
 import { useTask } from 'vue-concurrency'
-import { buildIncomingShareResource, call } from '@opencloud-eu/web-client'
+import {
+  buildIncomingShareResource,
+  buildShareSpaceResource,
+  call,
+  IncomingShareResource,
+  ShareTypes
+} from '@opencloud-eu/web-client'
 import { isLocationGuestActive, isLocationSharesActive } from '../../../router'
 import { unref } from 'vue'
+import { markVaultStatus } from '../../../helpers/vault'
 
 export class FolderLoaderSharedWithMe implements FolderLoader {
   public isEnabled(): boolean {
@@ -22,7 +29,7 @@ export class FolderLoaderSharedWithMe implements FolderLoader {
   }
 
   public getTask(context: TaskContext): FolderLoaderTask {
-    const { clientService, configStore, resourcesStore, sharesStore } = context
+    const { clientService, configStore, resourcesStore, sharesStore, extensionRegistry } = context
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     return useTask(function* (signal1, signal2) {
@@ -44,7 +51,23 @@ export class FolderLoaderSharedWithMe implements FolderLoader {
         })
       )
 
+      // a received vault is the root of its share space, flag it so the vault guards apply
+      for (const resource of resources) {
+        markVaultStatus(extensionRegistry, buildShareSpace(resource, configStore.serverUrl), [
+          resource
+        ])
+      }
+
       resourcesStore.initResourceList({ currentFolder: null, resources })
     })
   }
+}
+
+function buildShareSpace(resource: IncomingShareResource, serverUrl: string) {
+  return buildShareSpaceResource({
+    driveAliasPrefix: resource.shareTypes.includes(ShareTypes.remote.value) ? 'ocm-share' : 'share',
+    id: resource.remoteItemId,
+    shareName: resource.name,
+    serverUrl
+  })
 }

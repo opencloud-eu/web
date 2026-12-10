@@ -1,9 +1,9 @@
 import {
   Resource,
   SpaceResource,
+  isOutgoingShareResource,
   isProjectSpaceResource,
   isPublicSpaceResource,
-  isShareResource,
   isShareSpaceResource,
   isSpaceResource,
   isTrashResource
@@ -25,10 +25,12 @@ import {
   useResourcesStore
 } from '@opencloud-eu/web-pkg'
 import { groupResourcesBySpace } from '../../../helpers/resource'
+import { useGetTransferSourceSpace } from '../../spaces'
 
 export const useFileActionsCopy = () => {
   const clientService = useClientService()
   const { getMatchingSpace } = useGetMatchingSpace()
+  const { getTransferSourceSpace } = useGetTransferSourceSpace()
   const { getParentFolderLink } = useFolderLink()
   const { dispatchModal } = useModals()
   const { startWorker } = usePasteWorker()
@@ -124,7 +126,7 @@ export const useFileActionsCopy = () => {
       ? targetFolder
       : getMatchingSpace(targetFolder)
 
-    const resourceSpaceMapping = groupResourcesBySpace(sourceResources, getMatchingSpace)
+    const resourceSpaceMapping = groupResourcesBySpace(sourceResources, getTransferSourceSpace)
 
     resetSelection()
 
@@ -169,7 +171,7 @@ export const useFileActionsCopy = () => {
             return false
           }
 
-          if (!unref(currentFolder) && resources.some(isShareResource)) {
+          if (!unref(currentFolder) && resources.some(isOutgoingShareResource)) {
             return false
           }
 
@@ -185,7 +187,7 @@ export const useFileActionsCopy = () => {
             return false
           }
 
-          if (!resources[0].canDownload()) {
+          if (resources.some((r) => !r.canDownload())) {
             return false
           }
           // not bound to the current folder: users can copy to their home,
