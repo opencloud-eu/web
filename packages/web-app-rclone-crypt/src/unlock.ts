@@ -8,6 +8,13 @@ export type UnlockResult =
   | { status: 'unlocked'; engine: VaultEngine }
   /** Cryptographically ruled out, as opposed to a request that simply failed. */
   | { status: 'wrong-passphrase' }
+  /** A brand new vault, which only gets a passphrase when the caller asked to set it up. */
+  | { status: 'needs-setup' }
+
+interface UnlockOptions {
+  /** Let `passphrase` become the passphrase of a brand new vault. */
+  setUp?: boolean
+}
 
 /** Read the vault root itself, with the integrity token property requested. */
 function readVaultRoot({ webdav, space, vaultRoot }: VaultTarget): Promise<Resource | undefined> {
@@ -93,14 +100,75 @@ export async function probeVaultNeedsSetup(target: VaultTarget): Promise<boolean
 }
 
 /**
+ * Unlock a vault without any content, which is brand new or was emptied. Without
+ * content there is nothing to verify `passphrase` against, so it only becomes the
+ * passphrase of a brand new vault, and only when the caller asked to `setUp` one.
+ */
+async function unlockEmptyVault(
+  target: VaultTarget,
+  engine: VaultEngine,
+  { hasToken, setUp }: { hasToken: boolean; setUp: boolean }
+): Promise<UnlockResult> {
+  if (hasToken) {
+    // An empty vault holds nothing to overrule the token with, and writing a
+    // fresh one would let any passphrase take the vault over.
+    return { status: 'wrong-passphrase' }
+  }
+  if (!setUp) {
+    return { status: 'needs-setup' }
+  }
+  // Brand new vault. Writing the token is what commits the passphrase, so let
+  // a failure surface - otherwise the user could silently pick a different
+  // passphrase next time, which is the confusion tokens prevent.
+  await writeIntegrityToken(target, engine)
+  return { status: 'unlocked', engine }
+}
+
+/**
+ * Unlock a vault with content by letting the content decide. This is 100% proof,
+ * so it is also what a token gets written from - committing one off the back of
+ * the name check could lock the user out with a passphrase that merely looked
+ * plausible.
+ */
+async function unlockWithContent(
+  target: VaultTarget,
+  engine: VaultEngine,
+  file: Resource
+): Promise<UnlockResult> {
+  if (!(await verifyAgainstContent(target, engine, file))) {
+    return { status: 'wrong-passphrase' }
+  }
+
+  // Writing properties needs write permission, which a viewer on a shared vault
+  // or a public-link visitor doesn't have. The passphrase is proven by now, so
+  // failing here must not keep the user out -> catch and log the error only.
+  try {
+    await writeIntegrityToken(target, engine)
+  } catch (e) {
+    console.warn('[rclone-crypt] could not store the vault integrity token', e)
+  }
+
+  return { status: 'unlocked', engine }
+}
+
+/**
  * Verify `passphrase` against the vault and, where that proves it, commit the
  * vault to it by writing an integrity token.
+ *
+ * A brand new vault has nothing to verify against, so `passphrase` would become
+ * its passphrase. That only happens with `setUp`, which callers pass when the
+ * user chose a new passphrase and may create vaults; otherwise the result is
+ * `needs-setup`, also when the vault was emptied since the caller last looked.
  *
  * Throws on anything that isn't a verdict on the passphrase - a failed request,
  * or a brand new vault whose token could not be written - so callers can offer a
  * retry instead of blaming the passphrase.
  */
-export async function unlockVault(target: VaultTarget, passphrase: string): Promise<UnlockResult> {
+export async function unlockVault(
+  target: VaultTarget,
+  passphrase: string,
+  { setUp = false }: UnlockOptions = {}
+): Promise<UnlockResult> {
   // Re-read the token against the live server rather than trusting an earlier
   // probe. The engine built here is also the one handed back, so it doubles as
   // the session's unlocked engine.
@@ -121,18 +189,8 @@ export async function unlockVault(target: VaultTarget, passphrase: string): Prom
   // passphrase is proven and the token is the thing that is wrong.
   const { name, file } = await readVaultSamples(target, root)
 
-  const vaultIsEmpty = !name
-  if (vaultIsEmpty) {
-    if (token) {
-      // An empty vault holds nothing to overrule the token with, and writing a
-      // fresh one would let any passphrase take the vault over.
-      return { status: 'wrong-passphrase' }
-    }
-    // Brand new vault. Writing the token is what commits the passphrase, so let
-    // a failure surface - otherwise the user could silently pick a different
-    // passphrase next time, which is the confusion tokens prevent.
-    await writeIntegrityToken(target, engine)
-    return { status: 'unlocked', engine }
+  if (!name) {
+    return unlockEmptyVault(target, engine, { hasToken: Boolean(token), setUp })
   }
 
   if (!file) {
@@ -144,22 +202,5 @@ export async function unlockVault(target: VaultTarget, passphrase: string): Prom
       : { status: 'wrong-passphrase' }
   }
 
-  // A vault with content: let the content decide. This is 100% proof, so it is
-  // also what a token gets written from - committing one off the back of the
-  // name check could lock the user out with a passphrase that merely looked
-  // plausible.
-  if (!(await verifyAgainstContent(target, engine, file))) {
-    return { status: 'wrong-passphrase' }
-  }
-
-  // Writing properties needs write permission, which a viewer on a shared vault
-  // or a public-link visitor doesn't have. The passphrase is proven by now, so
-  // failing here must not keep the user out -> catch and log the error only.
-  try {
-    await writeIntegrityToken(target, engine)
-  } catch (e) {
-    console.warn('[rclone-crypt] could not store the vault integrity token', e)
-  }
-
-  return { status: 'unlocked', engine }
+  return unlockWithContent(target, engine, file)
 }

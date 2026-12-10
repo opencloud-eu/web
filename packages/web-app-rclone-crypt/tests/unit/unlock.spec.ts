@@ -153,6 +153,16 @@ describe('unlockVault', () => {
       expect(webdav.setProperties).not.toHaveBeenCalled()
     })
 
+    it('does not let the setup step take over an empty vault that got its token meanwhile', async () => {
+      // The vault looked brand new when the setup step opened, then somebody else set it up.
+      const { target, webdav } = await createTarget({ token: await tokenFor(passphrase) })
+
+      const result = await unlockVault(target, 'definitely-wrong', { setUp: true })
+
+      expect(result.status).toBe('wrong-passphrase')
+      expect(webdav.setProperties).not.toHaveBeenCalled()
+    })
+
     it('rejects a wrong passphrase when the vault holds no authenticated content', async () => {
       // Only a name to go by, and decrypting one is a plausibility guess with no
       // tag behind it - far too weak to overrule a token.
@@ -162,6 +172,18 @@ describe('unlockVault', () => {
       })
 
       const result = await unlockVault(target, passphrase)
+
+      expect(result.status).toBe('wrong-passphrase')
+      expect(webdav.setProperties).not.toHaveBeenCalled()
+    })
+
+    it('does not let the setup step overrule a token either when the vault holds no authenticated content', async () => {
+      const { target, webdav } = await createTarget({
+        token: await tokenFor('someone-elses-passphrase'),
+        children: [{ name: encryptedChildName, isFolder: true }]
+      })
+
+      const result = await unlockVault(target, passphrase, { setUp: true })
 
       expect(result.status).toBe('wrong-passphrase')
       expect(webdav.setProperties).not.toHaveBeenCalled()
@@ -323,10 +345,10 @@ describe('unlockVault', () => {
   })
 
   describe('a brand new vault', () => {
-    it('commits the passphrase by writing a token, then unlocks', async () => {
+    it('commits the passphrase by writing a token, then unlocks, when asked to set it up', async () => {
       const { target, webdav } = await createTarget()
 
-      const result = await unlockVault(target, passphrase)
+      const result = await unlockVault(target, passphrase, { setUp: true })
 
       expect(result.status).toBe('unlocked')
       const engine = engineFor(passphrase)
@@ -339,7 +361,21 @@ describe('unlockVault', () => {
       const { target, webdav } = await createTarget()
       webdav.setProperties.mockRejectedValue(new Error('403'))
 
-      await expect(unlockVault(target, passphrase)).rejects.toThrow('403')
+      await expect(unlockVault(target, passphrase, { setUp: true })).rejects.toThrow('403')
+    })
+
+    it.each([
+      { name: 'by default', options: undefined },
+      { name: 'when not asked to set it up', options: { setUp: false } }
+    ])('needs a setup and writes nothing $name', async ({ options }) => {
+      // An unlock form must not set up a vault that was emptied after the page
+      // looked at it: the setup step decides about the passphrase and who may set it.
+      const { target, webdav } = await createTarget()
+
+      const result = await unlockVault(target, passphrase, options)
+
+      expect(result.status).toBe('needs-setup')
+      expect(webdav.setProperties).not.toHaveBeenCalled()
     })
   })
 })

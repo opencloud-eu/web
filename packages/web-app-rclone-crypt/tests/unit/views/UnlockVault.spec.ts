@@ -1,5 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { mock } from 'vitest-mock-extended'
+import { AbilityRule } from '@opencloud-eu/web-client'
 import { VaultEngine, useSpacesStore, useVaultStore } from '@opencloud-eu/web-pkg'
 import { defaultComponentMocks, defaultPlugins, shallowMount } from '@opencloud-eu/web-test-helpers'
 import UnlockVault from '../../../src/views/UnlockVault.vue'
@@ -23,6 +24,7 @@ type Space = {
   name?: string
   contentType?: string
   getDriveAliasAndItem?: (resource: { path: string }) => string
+  isOwner?: () => boolean
 }
 
 function mountUnlockVault({
@@ -30,13 +32,15 @@ function mountUnlockVault({
   spaces = [{ id: spaceId, driveType: 'personal', driveAlias: 'personal/admin', name: 'Admin' }],
   spacesInitialized = true,
   query = { spaceId, vaultRoot },
-  isGuestContext = false
+  isGuestContext = false,
+  abilities = [{ action: 'create-all', subject: 'Vault' }]
 }: {
   needsSetup?: boolean
   spaces?: Space[]
   spacesInitialized?: boolean
   query?: Record<string, string>
   isGuestContext?: boolean
+  abilities?: AbilityRule[]
 } = {}) {
   vi.mocked(probeVaultNeedsSetup).mockResolvedValue(needsSetup)
   vi.mocked(unlockVault).mockResolvedValue({
@@ -52,6 +56,7 @@ function mountUnlockVault({
     global: {
       plugins: [
         ...defaultPlugins({
+          abilities,
           piniaOptions: {
             spacesState: { spaces: spaces as never, spacesInitialized },
             authState: { guestContextReady: isGuestContext }
@@ -227,7 +232,7 @@ describe('UnlockVault', () => {
 
       await wrapper.find('form').trigger('submit')
       await flushPromises()
-      expect(unlockVault).toHaveBeenCalledWith(expect.anything(), 'ab')
+      expect(unlockVault).toHaveBeenCalledWith(expect.anything(), 'ab', { setUp: false })
     })
 
     it('keeps the submit button name and marks it busy while the password is checked', async () => {
@@ -242,6 +247,140 @@ describe('UnlockVault', () => {
       expect(button.attributes('aria-busy')).toBe('true')
       expect(button.find('span').text()).toBe('Unlock')
     })
+  })
+
+  describe('setting up a vault', () => {
+    it('sets up a new vault with the chosen password', async () => {
+      const { wrapper } = await mountProbed({ needsSetup: true })
+      ;(wrapper.vm as any).setupValid = true
+
+      await submit(wrapper)
+      expect(unlockVault).toHaveBeenCalledWith(expect.anything(), passphrase, { setUp: true })
+    })
+
+    it('refuses to set up a vault folder without the permission to create one', async () => {
+      const { wrapper } = await mountProbed({ needsSetup: true, abilities: [] })
+      const vm = wrapper.vm as any
+
+      expect(vm.cardTitle).toBe('Encrypted folder not set up')
+      expect(wrapper.find('vault-setup-stub').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="vault-setup-not-allowed"]').text()).toBe(
+        'This folder is not set up for end-to-end encryption yet, and you are not allowed to set it up.'
+      )
+      expect(wrapper.find('#vault-unlock-submit').exists()).toBe(false)
+      expect(wrapper.find('#vault-passphrase').exists()).toBe(false)
+      // the user gets told which folder this is about
+      expect(wrapper.find('[data-testid="vault-name"]').exists()).toBe(true)
+      // the focused cancel button carries the hint for screen readers
+      const hint = wrapper.find('[data-testid="vault-setup-not-allowed"]')
+      expect(wrapper.find('#vault-unlock-cancel').attributes('aria-describedby')).toBe(
+        hint.attributes('id')
+      )
+
+      // even if the setup step reported a valid password, nothing may be set up
+      vm.setupValid = true
+      await submit(wrapper)
+      expect(unlockVault).not.toHaveBeenCalled()
+    })
+
+    it('focuses the cancel button when the vault cannot be set up, so Escape cancels', async () => {
+      const { wrapper } = mountUnlockVault({ needsSetup: true, abilities: [] })
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+      await flushPromises()
+
+      expect(focus.mock.contexts).toContain(wrapper.find('#vault-unlock-cancel').element)
+      focus.mockRestore()
+    })
+
+    it('lets a member set up a vault space without the permission to create one', async () => {
+      // somebody who may create vault spaces made this one, the server sees to that,
+      // so the password is up to the people who work in it
+      const { wrapper } = await mountProbed({
+        needsSetup: true,
+        abilities: [],
+        spaces: [
+          {
+            id: spaceId,
+            driveType: 'project',
+            driveAlias: 'project/secrets',
+            name: 'Secrets',
+            contentType: VAULT_CONTENT_TYPE
+          }
+        ],
+        query: { spaceId, vaultRoot: '/' }
+      })
+      const vm = wrapper.vm as any
+
+      expect(vm.cardTitle).toBe('Set up encrypted space')
+      expect(wrapper.find('vault-setup-stub').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="vault-setup-not-allowed"]').exists()).toBe(false)
+
+      vm.setupValid = true
+      await submit(wrapper)
+      expect(unlockVault).toHaveBeenCalledWith(expect.anything(), passphrase, { setUp: true })
+    })
+
+    it('refuses to set up a vault folder in a project space with the permission for the own personal space only', async () => {
+      const { wrapper } = await mountProbed({
+        needsSetup: true,
+        abilities: [{ action: 'create', subject: 'Vault' }],
+        spaces: [{ id: spaceId, driveType: 'project', driveAlias: 'project/team', name: 'Team' }]
+      })
+
+      expect(wrapper.find('vault-setup-stub').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="vault-setup-not-allowed"]').exists()).toBe(true)
+    })
+
+    it('lets the user set up a vault folder in their own personal space with the permission for it', async () => {
+      const { wrapper } = await mountProbed({
+        needsSetup: true,
+        abilities: [{ action: 'create', subject: 'Vault' }],
+        spaces: [
+          {
+            id: spaceId,
+            driveType: 'personal',
+            driveAlias: 'personal/admin',
+            name: 'Admin',
+            isOwner: () => true
+          }
+        ]
+      })
+
+      expect(wrapper.find('vault-setup-stub').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="vault-setup-not-allowed"]').exists()).toBe(false)
+    })
+
+    it('still unlocks a vault that is set up already without the permission', async () => {
+      const { wrapper } = await mountProbed({ abilities: [] })
+
+      await submit(wrapper)
+      expect(unlockVault).toHaveBeenCalledWith(expect.anything(), passphrase, { setUp: false })
+    })
+
+    it.each([
+      { name: 'switches to the setup step', abilities: undefined, setupShown: true },
+      { name: 'refuses the setup', abilities: [], setupShown: false }
+    ])(
+      '$name when an unlocked-looking vault turns out to be new',
+      async ({ abilities, setupShown }) => {
+        // the probe saw content, but the vault was emptied before the password got submitted
+        const { wrapper } = await mountProbed({ abilities })
+        vi.mocked(unlockVault).mockResolvedValue({ status: 'needs-setup' })
+
+        await submit(wrapper)
+        await flushPromises()
+
+        // unlocking never sets up a vault, only the setup step does
+        expect(unlockVault).toHaveBeenCalledWith(expect.anything(), passphrase, { setUp: false })
+        const vm = wrapper.vm as any
+        expect(vm.needsSetup).toBe(true)
+        // the password was typed to unlock, it must not carry over as the new one
+        expect(vm.password).toBe('')
+        expect(vm.setupValid).toBe(false)
+        expect(wrapper.find('vault-setup-stub').exists()).toBe(setupShown)
+        expect(wrapper.find('[data-testid="vault-setup-not-allowed"]').exists()).toBe(!setupShown)
+      }
+    )
   })
 
   describe('cancelling', () => {

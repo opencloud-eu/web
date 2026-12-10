@@ -82,4 +82,13 @@ describe('getAbilities', () => {
     const expectedResult = data.expectedActions.map((action) => ({ action, subject: 'Drive' }))
     expect(abilities).toEqual(expectedResult)
   })
+  it.each([
+    { permissions: [''], expectedActions: [] },
+    { permissions: ['Vaults.Create.all'], expectedActions: ['create-all'] },
+    { permissions: ['Vaults.Create.own'], expectedActions: ['create'] }
+  ])('gets correct abilities for subject "Vault"', function (data) {
+    const abilities = getAbilities(data.permissions)
+    const expectedResult = data.expectedActions.map((action) => ({ action, subject: 'Vault' }))
+    expect(abilities).toEqual(expectedResult)
+  })
 })
