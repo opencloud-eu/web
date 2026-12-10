@@ -125,8 +125,8 @@
       </div>
       <div
         v-if="infoExpanded"
-        class="upload-info-items px-4 pb-4 max-h-[50vh] overflow-y-auto"
-        :class="{ 'max-h-[calc(50vh-100px)]': showErrorLog }"
+        class="upload-info-items px-4 pb-4 max-h-[50dvh] overflow-y-auto"
+        :class="{ 'max-h-[calc(50dvh-100px)]': showErrorLog }"
       >
         <ul class="oc-list">
           <upload-info-item

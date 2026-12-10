@@ -1,5 +1,5 @@
 <template>
-  <main id="wayf" class="flex flex-col h-screen overflow-auto bg-role-surface-container">
+  <main id="wayf" class="flex flex-col h-dvh overflow-auto bg-role-surface-container">
     <div class="w-full h-full flex flex-col">
       <div class="flex flex-col flex-1 min-h-0">
         <!-- Header Section -->

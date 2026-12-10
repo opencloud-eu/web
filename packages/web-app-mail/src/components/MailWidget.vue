@@ -547,7 +547,7 @@ watch(
 .mail-compose-modal {
   width: 90vw;
   max-width: 90vw;
-  height: 90vh;
+  height: 90dvh;
   display: flex;
   flex-direction: column;
 }

@@ -81,14 +81,14 @@ describe('OcBottomDrawer', () => {
       expect(wrapper.find('dialog > div').classes()).toContain('h-full')
     })
     it('adds the maxHeight class when hasFullHeight is false', () => {
-      const { wrapper } = getWrapper({ hasFullHeight: false, maxHeight: 'max-h-[80vh]' })
-      expect(wrapper.find('dialog > div').classes()).toContain('max-h-[80vh]')
+      const { wrapper } = getWrapper({ hasFullHeight: false, maxHeight: 'max-h-[80dvh]' })
+      expect(wrapper.find('dialog > div').classes()).toContain('max-h-[80dvh]')
     })
   })
   describe('max height', () => {
     it('applies the correct maxHeight class', () => {
-      const { wrapper } = getWrapper({ maxHeight: 'max-h-[75vh]' })
-      expect(wrapper.find('dialog > div').classes()).toContain('max-h-[75vh]')
+      const { wrapper } = getWrapper({ maxHeight: 'max-h-[75dvh]' })
+      expect(wrapper.find('dialog > div').classes()).toContain('max-h-[75dvh]')
     })
   })
 })

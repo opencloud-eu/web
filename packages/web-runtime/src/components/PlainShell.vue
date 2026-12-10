@@ -1,6 +1,6 @@
 <template>
   <main
-    class="min-h-screen overflow-y-auto flex flex-col bg-gradient-to-br from-role-surface-container to-role-surface-container-highest dark:to-role-surface-container-lowest"
+    class="min-h-dvh overflow-y-auto flex flex-col bg-gradient-to-br from-role-surface-container to-role-surface-container-highest dark:to-role-surface-container-lowest"
     :style="backgroundImgStyle"
   >
     <slot name="banner" />

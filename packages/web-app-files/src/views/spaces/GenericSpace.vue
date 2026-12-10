@@ -22,14 +22,14 @@
         <not-found-message
           v-if="folderNotFound"
           :space="space"
-          :class="{ 'h-[40vh]': isSpaceFrontpage }"
+          :class="{ 'h-[40dvh]': isSpaceFrontpage }"
         />
         <template v-else>
           <custom-component-target :extension-point="genericSpaceHeaderExtensionPoint" />
           <no-content-message
             v-if="isCurrentFolderEmpty"
             id="files-space-empty"
-            :class="{ 'h-[40vh]': isSpaceFrontpage }"
+            :class="{ 'h-[40dvh]': isSpaceFrontpage }"
             img-src="images/illustrations/folder.svg"
           >
             <template #message>
