@@ -5,6 +5,7 @@ import {
   getLuminanace,
   getContrastRatio,
   generateHashedColorForString,
+  hashString,
   setDesiredContrastRatio,
   cssRgbToHex,
   getHexFromCssVar
@@ -67,6 +68,21 @@ describe('generateHashedColorForString', () => {
     ['at', '#000C33']
   ])('pads the color of "%s" to six digits', (name, color) => {
     expect(generateHashedColorForString(name)).toBe(color)
+  })
+})
+
+describe('hashString', () => {
+  it('returns the same unsigned 32 bit hash for the same string', () => {
+    const hash = hashString('opencloud')
+    expect(hashString('opencloud')).toBe(hash)
+    expect(Number.isInteger(hash)).toBe(true)
+    expect(hash).toBeGreaterThanOrEqual(0)
+    expect(hash).toBeLessThan(2 ** 32)
+  })
+
+  it('never returns a negative hash for long strings', () => {
+    const hashes = Array.from({ length: 50 }, (_, i) => hashString(`a long tag name ${i}`))
+    expect(hashes.every((hash) => hash >= 0)).toBe(true)
   })
 })
 

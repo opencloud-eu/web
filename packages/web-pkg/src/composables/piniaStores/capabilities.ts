@@ -48,6 +48,9 @@ const defaultValues = {
       delete_disabled: false,
       read_only_attributes: [] as string[],
       edit_login_allowed_disabled: false
+    },
+    tags: {
+      max_tag_length: 0
     }
   },
   notifications: {
@@ -99,6 +102,7 @@ export const useCapabilityStore = defineStore('capabilities', () => {
   const graphUsersEditLoginAllowedDisabled = computed(
     () => unref(capabilities).graph.users.edit_login_allowed_disabled
   )
+  const graphTagsMaxTagLength = computed(() => unref(capabilities).graph.tags.max_tag_length)
 
   const filesAppProviders = computed(() => unref(capabilities).files.app_providers)
   const filesArchivers = computed(() => unref(capabilities).files.archivers)
@@ -168,6 +172,7 @@ export const useCapabilityStore = defineStore('capabilities', () => {
     graphUsersChangeSelfPasswordDisabled,
     graphUsersEditLoginAllowedDisabled,
     graphUsersReadOnlyAttributes,
+    graphTagsMaxTagLength,
     filesAppProviders,
     filesArchivers,
     filesPrivateLinks,
