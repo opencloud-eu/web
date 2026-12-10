@@ -1,5 +1,5 @@
 import { SpaceResource } from '@opencloud-eu/web-client'
-import { WebDAV } from '@opencloud-eu/web-client/webdav'
+import { DavProperty, WebDAV } from '@opencloud-eu/web-client/webdav'
 import { Graph } from '@opencloud-eu/web-client/graph'
 import { DriveItem } from '@opencloud-eu/web-client/graph/generated'
 import { createGraphWebDav } from '../../../../src/services/client/graphWebDav'
@@ -93,13 +93,24 @@ describe('createGraphWebDav', () => {
     })
   })
 
-  it('asks for the previews and the download url', async () => {
+  it('asks for the previews', async () => {
     const { dav, statDriveItem } = getDav()
 
     await dav.getFileInfo(space, { fileId: 'storage$space!item' })
 
-    const options = statDriveItem.mock.calls[0][2]
-    expect(options.expand).toEqual(new Set(['thumbnails']))
-    expect(options.select).toContain('@microsoft.graph.downloadUrl')
+    expect(statDriveItem.mock.calls[0][2].expand).toEqual(new Set(['thumbnails']))
+  })
+
+  it('leaves a request for the download url to webdav', async () => {
+    const { dav, statDriveItem, inner } = getDav()
+
+    await dav.getFileInfo(
+      space,
+      { fileId: 'storage$space!item' },
+      { davProperties: [DavProperty.DownloadURL] }
+    )
+
+    expect(statDriveItem).not.toHaveBeenCalled()
+    expect(inner.listFiles).toHaveBeenCalledTimes(1)
   })
 })
