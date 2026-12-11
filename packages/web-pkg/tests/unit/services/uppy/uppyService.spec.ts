@@ -1,5 +1,6 @@
 import { mock } from 'vitest-mock-extended'
 import { Language } from 'vue3-gettext'
+import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import XHRUpload from '@uppy/xhr-upload'
 import Tus from '@uppy/tus'
 import {
@@ -340,6 +341,32 @@ describe('UppyService', () => {
 
       expect(removeFiles).not.toHaveBeenCalled()
     })
+  })
+
+  describe('upload targets', () => {
+    const space = mock<SpaceResource>({ id: 'space' })
+    const folder = mock<Resource>({ id: 'folder' })
+
+    it('returns the target of an upload', () => {
+      const uppyService = getUppyService()
+      uppyService.setUploadTarget('upload', { space, folder })
+      expect(uppyService.getUploadTarget('upload')).toEqual({ space, folder })
+    })
+    it('returns a folder set without a space as target without a space', () => {
+      const uppyService = getUppyService()
+      uppyService.setUploadFolder('upload', folder)
+      expect(uppyService.getUploadTarget('upload')).toEqual({ space: undefined, folder })
+    })
+    it.each(['removeUploadTarget', 'removeUploadFolder'] as const)(
+      'forgets the target with %s',
+      (method) => {
+        const uppyService = getUppyService()
+        uppyService.setUploadTarget('upload', { space, folder })
+        uppyService[method]('upload')
+        expect(uppyService.getUploadTarget('upload')).toBeUndefined()
+        expect(uppyService.uploadFolderMap).toEqual({})
+      }
+    )
   })
 })
 

@@ -47,9 +47,9 @@ function renameUploadFolderInEndpoint(endpoint: string, segments: string[], newF
 }
 
 export class UploadResourceConflict extends ConflictDialog {
-  resourcesStore: ResourcesStore
+  resourcesStore: Pick<ResourcesStore, 'resources'>
 
-  constructor(resourcesStore: ResourcesStore, language: Language) {
+  constructor(resourcesStore: Pick<ResourcesStore, 'resources'>, language: Language) {
     const { $gettext, $ngettext } = language
     super($gettext, $ngettext)
 

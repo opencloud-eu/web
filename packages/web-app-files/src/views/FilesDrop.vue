@@ -177,6 +177,7 @@ if (!uppyService.getPlugin('HandleUpload')) {
     clientService,
     language,
     route,
+    authStore,
     userStore,
     spacesStore,
     messageStore,
