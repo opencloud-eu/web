@@ -24,6 +24,32 @@ describe('resourceContents', () => {
         }
       })
     })
+    it.each(['files-common-favorites', 'files-common-search'])(
+      'should contain space count on route "%s" when spaces are listed',
+      (currentRouteName) => {
+        getWrapper({
+          currentRouteName,
+          resources: [
+            mock<SpaceResource>({ type: 'space', driveType: 'project', size: 171000 }),
+            mock<SpaceResource>({ type: 'space', driveType: 'project', size: 0 })
+          ],
+          setup: ({ resourceContentsText }) => {
+            expect(unref(resourceContentsText)).toBe(
+              '2 items with 171 kB in total (0 files, 0 folders, 2 spaces)'
+            )
+          }
+        })
+      }
+    )
+    it('should not contain space count on the favorites page when no spaces are listed', () => {
+      getWrapper({
+        currentRouteName: 'files-common-favorites',
+        resources: [mock<Resource>({ isFolder: false, type: 'file', name: 'file1' })],
+        setup: ({ resourceContentsText }) => {
+          expect(unref(resourceContentsText)).toBe('1 item in total (1 file, 0 folders)')
+        }
+      })
+    })
     it('should contain hidden count when areHiddenFilesShown equals false', () => {
       const resources = [
         mock<Resource>({ isFolder: true, type: 'folder', name: 'folder1' }),

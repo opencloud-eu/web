@@ -90,7 +90,10 @@ export const useResourceContents = ({
       unref(totalResourcesCount).folders +
       unref(totalResourcesCount).spaces
     const showSize = showSizeInformation && parseFloat(unref(itemSize)) > 0
-    const showSpaces = isLocationSharesActive(router, 'files-shares-via-link')
+    // e.g. favorites and search results can list spaces as well
+    const showSpaces =
+      unref(totalResourcesCount).spaces > 0 ||
+      isLocationSharesActive(router, 'files-shares-via-link')
 
     const itemTemplate = showSize
       ? $gettext('%{ itemsCount } item with %{ itemSize } in total')
