@@ -242,7 +242,10 @@ const accessDetails = computed<ContextualHelperDataListItem[]>(() => {
 
   list.push({ text: $gettext('Name'), headline: true }, { text: shareDisplayName.value })
   if (unref(externalShareDomain)) {
-    list.push({ text: $gettext('Domain'), headline: true }, { text: unref(externalShareDomain) })
+    list.push(
+      { text: $gettext('Institution'), headline: true },
+      { text: unref(externalShareDomain) }
+    )
   }
 
   list.push({ text: $gettext('Type'), headline: true }, { text: shareTypeText.value })
