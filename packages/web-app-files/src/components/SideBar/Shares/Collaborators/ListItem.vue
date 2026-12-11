@@ -45,6 +45,11 @@
               :title="$gettext('External user')"
             />
           </div>
+          <div
+            v-if="externalShareDomain"
+            class="files-collaborators-collaborator-domain text-sm wrap-anywhere"
+            v-text="externalShareDomain"
+          />
           <div>
             <div v-if="modifiable" class="flex flex-nowrap items-center">
               <role-dropdown
@@ -171,6 +176,24 @@ const shareDate = computed(() => {
 
 const isExternalShare = computed(() => share.shareType === ShareTypes.remote.value)
 
+// federated user ids have the form "<id>@<instance>", the instance may come with or without scheme
+const externalShareDomain = computed(() => {
+  if (!unref(isExternalShare)) {
+    return ''
+  }
+  const id = share.sharedWith.id || ''
+  const instance = id.slice(id.lastIndexOf('@') + 1)
+  if (!id.includes('@') || !instance) {
+    return ''
+  }
+  try {
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(instance) ? instance : `https://${instance}`)
+      .host
+  } catch {
+    return instance
+  }
+})
+
 const sharedViaTooltip = computed(() =>
   $gettext('Shared via the parent folder »%{sharedParentDir}«', {
     sharedParentDir: unref(sharedParentDir)
@@ -218,6 +241,12 @@ const accessDetails = computed<ContextualHelperDataListItem[]>(() => {
   const list: ContextualHelperDataListItem[] = []
 
   list.push({ text: $gettext('Name'), headline: true }, { text: shareDisplayName.value })
+  if (unref(externalShareDomain)) {
+    list.push(
+      { text: $gettext('Institution'), headline: true },
+      { text: unref(externalShareDomain) }
+    )
+  }
 
   list.push({ text: $gettext('Type'), headline: true }, { text: shareTypeText.value })
   list.push(

@@ -28,7 +28,8 @@ const selectors = {
   collaboratorRole: '.files-collaborators-collaborator-role',
   shareInheritanceIndicators: '.files-collaborators-collaborator-shared-via',
   expirationDateIcon: '[data-testid="recipient-info-expiration-date"]',
-  externalContextHelper: '.files-collaborators-collaborator-name-wrapper .oc-contextual-helper'
+  externalContextHelper: '.files-collaborators-collaborator-name-wrapper .oc-contextual-helper',
+  externalDomain: '.files-collaborators-collaborator-domain'
 }
 
 const getShareMock = ({
@@ -325,6 +326,39 @@ describe('Collaborator ListItem component', () => {
 
       expect(roleDropDown.props('isExternal')).toBeFalsy()
       expect(wrapper.find(selectors.externalContextHelper).exists()).toBeFalsy()
+    })
+    it.each([
+      ['abc@https://cloud.example.org', 'cloud.example.org'],
+      ['abc@cloud.example.org', 'cloud.example.org'],
+      ['abc@cloud.example.org:9200', 'cloud.example.org:9200'],
+      ['a@b@https://cloud.example.org/', 'cloud.example.org']
+    ])('shows the domain of external user "%s"', (id, domain) => {
+      const share = getShareMock({
+        shareType: ShareTypes.remote.value,
+        sharedWith: { id, displayName: 'einstein' }
+      })
+      const { wrapper } = createWrapper({ share })
+
+      expect(wrapper.find(selectors.externalDomain).text()).toBe(domain)
+      const accessDetails = wrapper
+        .findComponent<typeof EditDropdown>('edit-dropdown-stub')
+        .props('accessDetails')
+      expect(accessDetails).toContainEqual({ text: domain })
+    })
+    it.each(['abc', 'abc@'])('shows no domain for external user id "%s"', (id) => {
+      const share = getShareMock({
+        shareType: ShareTypes.remote.value,
+        sharedWith: { id, displayName: 'einstein' }
+      })
+      const { wrapper } = createWrapper({ share })
+
+      expect(wrapper.find(selectors.externalDomain).exists()).toBeFalsy()
+    })
+    it('shows no domain for internal users', () => {
+      const share = getShareMock({ sharedWith: { id: 'abc@example.org', displayName: 'einstein' } })
+      const { wrapper } = createWrapper({ share })
+
+      expect(wrapper.find(selectors.externalDomain).exists()).toBeFalsy()
     })
   })
 })
