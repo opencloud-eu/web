@@ -11,18 +11,21 @@ import {
 } from '@opencloud-eu/web-client'
 import type { DragDropContext, DragDropTarget } from '@opencloud-eu/design-system/composables'
 import {
-  FileActionOptions,
+  hasDroppedFolders,
+  isOsFileDrag,
   isResourceDrag,
   locationSpacesGeneric,
+  UppyService,
   useExtensionRegistry,
   useResourcesStore,
   useRouteName,
+  useService,
   useSpacesStore,
   useUserStore
 } from '@opencloud-eu/web-pkg'
 import { moveFileActionExtensionId } from '../extensions/useFileActions'
 import { useResourcesMove } from '../resourcesMove'
-import { getRegisteredFileAction } from '../../helpers/fileActionExtensions'
+import { canRunFileAction, getRegisteredFileAction } from '../../helpers/fileActionExtensions'
 import {
   getNavTreeDropRefusal,
   getNavTreeDropRefusalMessage,
@@ -45,22 +48,24 @@ const commonSourceRouteNames: (string | symbol)[] = [
 ]
 
 interface DropEvaluation {
-  /** the dragged resources, null for drags the tree doesn't accept */
-  resources: Resource[] | null
+  /** the dragged resources to move, none for files or folders of the operating system to upload */
+  resources?: Resource[]
   refusal: NavTreeDropRefusal | null
 }
 
 /**
- * Drops of resources onto folders of the sidebar nav tree, or the roots of spaces: dropping moves
- * them there. See getDraggedResources for the drags that count. Created once per tree, the nodes
- * get their drop targets from it. The Personal nav item uses it for the root of the personal space,
- * the Spaces nav item to decide about expanding.
+ * Drops onto folders of the sidebar nav tree, or the roots of spaces: dropping resources moves
+ * them there (see getDraggedResources for the drags that count), dropping files or folders of the
+ * operating system uploads them there. Created once per tree, the nodes get their drop targets
+ * from it. The Personal nav item uses it for the root of the personal space, the Spaces nav item
+ * to decide about expanding.
  */
 export function useNavTreeDrop() {
   const { $gettext } = useGettext()
   const resourcesStore = useResourcesStore()
   const spacesStore = useSpacesStore()
   const userStore = useUserStore()
+  const uppyService = useService<UppyService>('$uppyService')
   const routeName = useRouteName()
   const extensionRegistry = useExtensionRegistry()
   const { moveResources } = useResourcesMove()
@@ -68,10 +73,18 @@ export function useNavTreeDrop() {
   const { refreshFolder, loadSpacePermissions } = useNavTreeLoader()
 
   // isAllowed, notAllowedMessage, expandsOnDragOver and the drop evaluate the same drag event
-  let lastEvaluation: { event: DragEvent; target: NavTreeDropTarget; result: DropEvaluation }
-  // once per drag, a failed request gets retried with the next one
-  const requestedPermissions = new Set<string>()
-  useEventListener(document, 'dragstart', () => requestedPermissions.clear())
+  let lastEvaluation: {
+    event: DragEvent
+    target: NavTreeDropTarget
+    result: DropEvaluation | null
+  }
+  // once per drag and space, a failed request gets retried with the next one. reloaded spaces are
+  // new objects without permissions, they get requested again. drags of files of the operating
+  // system start no drag on the page.
+  let requestedPermissions = new WeakSet<SpaceResource>()
+  useEventListener(document, 'dragstart', () => {
+    requestedPermissions = new WeakSet()
+  })
 
   /**
    * The resources of a drag the trees accept: folders dragged out of the trees, and resources
@@ -102,51 +115,68 @@ export function useNavTreeDrop() {
     return draggedResources
   }
 
-  function evaluate(event: DragEvent, target: NavTreeDropTarget): DropEvaluation {
+  /** null for drags the trees ignore */
+  function evaluate(event: DragEvent, target: NavTreeDropTarget): DropEvaluation | null {
     if (lastEvaluation?.event === event && lastEvaluation.target === target) {
       return lastEvaluation.result
     }
+    // drags inside the app never count as files of the operating system
     const resources = getDraggedResources(event)
-    const result = { resources, refusal: resources ? getRefusal(resources, target) : null }
-    if (result.refusal === 'permissionsPending') {
+    let result: DropEvaluation | null = null
+    if (resources) {
+      result = { resources, refusal: getMoveRefusal(resources, target) }
+    } else if (isOsFileDrag(event)) {
+      result = { refusal: getUploadRefusal(target) }
+    }
+    if (result?.refusal === 'permissionsPending') {
       requestPermissions(target.space)
     }
     lastEvaluation = { event, target, result }
     return result
   }
 
-  // the root of a project space only knows whether resources can be dropped into it once the
-  // permissions of the space got loaded, e.g. not yet after a fresh load into the favorites
-  function arePermissionsUnknown({ resource }: NavTreeDropTarget) {
-    return isProjectSpaceResource(resource) && resource.graphPermissions === undefined
-  }
-
-  // a drag onto such a root asks for them
+  // a drag onto a root without known permissions asks for them
   function requestPermissions(space: SpaceResource) {
-    if (requestedPermissions.has(space.id)) {
+    if (requestedPermissions.has(space)) {
       return
     }
-    requestedPermissions.add(space.id)
+    requestedPermissions.add(space)
     loadSpacePermissions(space)
   }
 
-  function getRefusal(resources: Resource[], target: NavTreeDropTarget) {
+  /**
+   * null while the permissions of the target aren't known: the root of a project space only knows
+   * them once the permissions of the space got loaded, e.g. not yet after a fresh load into the
+   * favorites
+   */
+  function canUploadInto({ resource }: NavTreeDropTarget) {
+    if (isProjectSpaceResource(resource) && resource.graphPermissions === undefined) {
+      return null
+    }
+    return resource.canUpload?.({ user: userStore.user }) === true
+  }
+
+  function getUploadRefusal(target: NavTreeDropTarget): NavTreeDropRefusal | null {
+    const canUpload = canUploadInto(target)
+    if (canUpload === null) {
+      return 'permissionsPending'
+    }
+    return canUpload ? null : 'noUploadPermission'
+  }
+
+  function getMoveRefusal(resources: Resource[], target: NavTreeDropTarget) {
     const { space: targetSpace, resource: targetFolder } = target
     // looked up like the trash drop does, so a move action disabled by the admin disables the drop.
     // it decides about each resource itself, like for the resources of favorites or search results
     const moveAction = getRegisteredFileAction(extensionRegistry, moveFileActionExtensionId)
-    const options: FileActionOptions = { space: null, resources }
-    const areMovable =
-      !!moveAction && moveAction.isVisible(options) && !moveAction.isDisabled?.(options)
+    const areMovable = canRunFileAction(moveAction, { space: null, resources })
 
     return getNavTreeDropRefusal({
       resources,
       areMovable,
       targetSpace,
       targetFolder,
-      canUploadIntoTarget: arePermissionsUnknown(target)
-        ? null
-        : targetFolder.canUpload?.({ user: userStore.user }) === true
+      canUploadIntoTarget: canUploadInto(target)
     })
   }
 
@@ -170,8 +200,25 @@ export function useNavTreeDrop() {
   }
 
   // only gets called for allowed drops, isAllowed evaluated the drop event already
-  async function drop(event: DragEvent, target: NavTreeDropTarget, context: DragDropContext = {}) {
+  function drop(event: DragEvent, target: NavTreeDropTarget, context: DragDropContext = {}) {
     const { resources } = evaluate(event, target)
+    if (!resources) {
+      // right away, the dropped items can only be read while the drop event gets handled. the
+      // upload pipeline of the files app takes it from there, the trees follow the upload.
+      uppyService.uploadDroppedItems(event.dataTransfer, {
+        space: target.space,
+        folder: target.resource
+      })
+      // dropped folders show up in the target, like moved ones
+      if (hasDroppedFolders(event.dataTransfer)) {
+        context.expand?.()
+      }
+      return
+    }
+    return move(resources, target, context)
+  }
+
+  async function move(resources: Resource[], target: NavTreeDropTarget, context: DragDropContext) {
     // the drag state gets reset when the drag ends, the move updates the tree
     await moveResources({
       resources: [...resources],
@@ -197,22 +244,20 @@ export function useNavTreeDrop() {
   function getDropTarget(target: NavTreeDropTarget): DragDropTarget {
     return {
       isAllowed: (event) => {
-        const { resources, refusal } = evaluate(event, target)
-        return !!resources && !refusal
+        const evaluation = evaluate(event, target)
+        return !!evaluation && !evaluation.refusal
       },
       handler: (event, context) => drop(event, target, context),
       notAllowedMessage: (event) => {
-        const { refusal } = evaluate(event, target)
+        const refusal = evaluate(event, target)?.refusal
         return refusal ? getNavTreeDropRefusalMessage(refusal, $gettext) : ''
       },
       // when the drop is allowed, or only refused because the items already are in the folder, as
       // they can still be dropped into a subfolder, or because its permissions are still loading,
       // the folders below know theirs. for every other reason nothing below could accept them.
       expandsOnDragOver: (event) => {
-        const { resources, refusal } = evaluate(event, target)
-        if (!resources) {
-          return false
-        }
+        // undefined for drags the trees ignore
+        const refusal = evaluate(event, target)?.refusal
         return refusal === null || refusal === 'sameFolder' || refusal === 'permissionsPending'
       }
     }

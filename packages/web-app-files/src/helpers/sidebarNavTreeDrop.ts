@@ -1,21 +1,27 @@
 import { dirname, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import type { Language } from 'vue3-gettext'
+import { appDragDataTypePrefix } from '@opencloud-eu/web-pkg'
 import { isPathAtOrBelow, normalizePath } from './path'
 
 /** marks drags of folders out of the sidebar nav trees */
-export const navTreeDragDataType = 'application/x-opencloud-nav-tree-folders'
+export const navTreeDragDataType = `${appDragDataTypePrefix}nav-tree-folders`
 
 export function isNavTreeDrag(event: DragEvent) {
   return (event.dataTransfer?.types || []).includes(navTreeDragDataType)
 }
 
-/** why resources can't be dropped onto a folder of the sidebar nav tree */
+/**
+ * why resources or files of the operating system can't be dropped onto a folder of the sidebar
+ * nav tree
+ */
 export type NavTreeDropRefusal =
   | 'notMovable'
   | 'otherSpace'
   | 'intoItself'
   | 'sameFolder'
   | 'noPermission'
+  /** files of the operating system can't be uploaded into the target */
+  | 'noUploadPermission'
   /** the permissions of the target aren't known yet, e.g. of a project space nobody opened */
   | 'permissionsPending'
 
@@ -75,6 +81,7 @@ export function getNavTreeDropRefusalMessage(
     intoItself: () => $gettext("A folder can't be moved into itself"),
     sameFolder: () => $gettext('The items are already in this folder'),
     noPermission: () => $gettext("You don't have permission to move items here"),
+    noUploadPermission: () => $gettext("You don't have permission to upload here"),
     // no hint while they're loading
     permissionsPending: () => ''
   }

@@ -3,18 +3,18 @@ import { dirname, SpaceResource, urlJoin } from '@opencloud-eu/web-client'
 import {
   eventBus,
   getSucceededTransfers,
+  OcUppyFile,
   ResourcesChangedEvent,
   resourcesChangedEventTopic,
   TransferFinishedEvent,
   transferFinishedEventTopic,
   TransferType,
-  UploadResult,
   UppyService,
   useService,
   useSpacesStore
 } from '@opencloud-eu/web-pkg'
 import { useSidebarNavTreeStore } from '../piniaStores'
-import { isPathAtOrBelow, normalizePath } from '../../helpers/path'
+import { normalizePath } from '../../helpers/path'
 import { getNavTreeAncestorPaths, getNavTreeNodeKey } from '../../helpers/sidebarNavTree'
 import { useNavTreeLoader } from './useNavTreeLoader'
 
@@ -108,25 +108,16 @@ export function useNavTreeSync() {
     }
   }
 
-  // an uploaded folder got created in the folder that was open, with everything below it. loaded
-  // folders on the way get reloaded, also when files failed, their folders exist. the folder open
-  // in the main view syncs via the resources store.
-  function syncUpload({ successful = [], failed = [] }: UploadResult) {
-    const refreshed = new Set<string>()
-    for (const { meta } of [...successful, ...failed]) {
-      const space = spacesStore.spaces.find(({ id }) => id === meta.spaceId)
-      if (!space || !meta.relativeFolder) {
-        continue
-      }
-      const folderPath = urlJoin(meta.currentFolder, meta.relativeFolder)
-      for (const path of getNavTreeAncestorPaths(folderPath)) {
-        const key = getNavTreeNodeKey(space.id, path)
-        if (refreshed.has(key) || !isPathAtOrBelow(path, meta.currentFolder)) {
-          continue
-        }
-        refreshed.add(key)
-        refreshFolder(space, path)
-      }
+  // an upload created a folder, its parent lists it from now on. the folder open in the main view
+  // syncs via the resources store.
+  function syncCreatedFolder({ meta }: OcUppyFile) {
+    if (!meta?.isFolder) {
+      return
+    }
+    const space = spacesStore.spaces.find(({ id }) => id === meta.spaceId)
+    if (space) {
+      // the path of the parent below the upload target
+      refreshFolder(space, urlJoin(meta.currentFolder, meta.relativeFolder))
     }
   }
 
@@ -137,13 +128,13 @@ export function useNavTreeSync() {
   function subscribe() {
     const changesToken = eventBus.subscribe(resourcesChangedEventTopic, syncChange)
     const transfersToken = eventBus.subscribe(transferFinishedEventTopic, syncTransfer)
-    const uploadsToken = uppyService.subscribe('uploadCompleted', syncUpload)
+    const createdFoldersToken = uppyService.subscribe('uploadSuccess', syncCreatedFolder)
     return () => {
       eventBus.unsubscribe(resourcesChangedEventTopic, changesToken)
       eventBus.unsubscribe(transferFinishedEventTopic, transfersToken)
-      uppyService.unsubscribe('uploadCompleted', uploadsToken)
+      uppyService.unsubscribe('uploadSuccess', createdFoldersToken)
     }
   }
 
-  return { syncChange, syncTransfer, syncUpload, subscribe }
+  return { syncChange, syncTransfer, syncCreatedFolder, subscribe }
 }

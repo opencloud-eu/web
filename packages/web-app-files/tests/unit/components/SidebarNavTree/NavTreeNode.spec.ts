@@ -38,7 +38,7 @@ const space = {
   getDriveAliasAndItem: ({ path }: Resource) => `personal/admin${path === '/' ? '' : path}`
 } as SpaceResource
 
-function folder(path: string) {
+function folder(path: string, { canUpload = true } = {}) {
   return {
     id: `space-1!${path}`,
     storageId: 'space-1',
@@ -47,7 +47,7 @@ function folder(path: string) {
     path,
     isFolder: true,
     type: 'folder',
-    canUpload: () => true
+    canUpload: () => canUpload
   } as unknown as Resource
 }
 
@@ -55,11 +55,16 @@ function key(path: string) {
   return getNavTreeNodeKey('space-1', path)
 }
 
-function dispatchDrag(element: Element, type: string) {
+function dispatchDrag(
+  element: Element,
+  type: string,
+  types = [resourceDragDataType],
+  items: unknown[] = []
+) {
   const event = new Event(type, { bubbles: true, cancelable: true })
-  Object.defineProperty(event, 'dataTransfer', { value: { types: [resourceDragDataType] } })
+  Object.defineProperty(event, 'dataTransfer', { value: { types, items } })
   element.dispatchEvent(event)
-  return event
+  return event as DragEvent
 }
 
 function prepareDrag(draggedResources: Resource[], { isMovable = true } = {}) {
@@ -376,6 +381,83 @@ describe('NavTreeNode', () => {
 
       expect(event.defaultPrevented).toBe(true)
       wrapper.unmount()
+    })
+    describe('files of the operating system', () => {
+      function dragFiles(wrapper: Wrapper, type: string) {
+        return dispatchDrag(wrapper.find(selectors.row).element, type, ['Files'])
+      }
+
+      // a folder of the operating system, as the browser lists it while handling the drop
+      function dropFolder(wrapper: Wrapper) {
+        const folderItem = { kind: 'file', webkitGetAsEntry: () => ({ isDirectory: true }) }
+        const row = wrapper.find(selectors.row).element
+        dispatchDrag(row, 'dragover', ['Files'], [folderItem])
+        dispatchDrag(row, 'drop', ['Files'], [folderItem])
+      }
+
+      it.each([
+        { canUpload: true, expanded: 'true' },
+        { canUpload: false, expanded: 'false' }
+      ])(
+        'expands the folder right away when folders get dropped onto it, if it takes them (can upload: $canUpload)',
+        async ({ canUpload, expanded }) => {
+          const { wrapper, mocks } = getWrapper({ resource: folder('/target', { canUpload }) })
+          mockListing(mocks, [folder('/target/sub')])
+          vi.advanceTimersByTime(1)
+
+          dropFolder(wrapper)
+          await flushPromises()
+
+          expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe(expanded)
+          wrapper.unmount()
+        }
+      )
+
+      it('uploads them into the folder', () => {
+        const { wrapper, mocks } = getWrapper({ resource: folder('/target') })
+        vi.advanceTimersByTime(1)
+
+        expect(dragFiles(wrapper, 'dragover').defaultPrevented).toBe(true)
+        const event = dragFiles(wrapper, 'drop')
+
+        expect(mocks.$uppyService.uploadDroppedItems).toHaveBeenCalledExactlyOnceWith(
+          event.dataTransfer,
+          { space, folder: expect.objectContaining({ path: '/target' }) }
+        )
+        expect(moveResources).not.toHaveBeenCalled()
+        wrapper.unmount()
+      })
+      it('refuses them with a hint where the user must not upload', async () => {
+        const { wrapper, mocks } = getWrapper({
+          resource: folder('/target', { canUpload: false })
+        })
+        vi.advanceTimersByTime(1)
+
+        expect(dragFiles(wrapper, 'dragover').defaultPrevented).toBe(false)
+        await flushPromises()
+        vi.runOnlyPendingTimers()
+        await flushPromises()
+        expect(wrapper.find(selectors.announcer).text()).toContain(
+          "You don't have permission to upload here"
+        )
+        dragFiles(wrapper, 'drop')
+
+        expect(mocks.$uppyService.uploadDroppedItems).not.toHaveBeenCalled()
+        wrapper.unmount()
+      })
+      it('expands the folder once they rested on it', async () => {
+        const { wrapper, mocks } = getWrapper({ resource: folder('/target') })
+        mockListing(mocks, [folder('/target/sub')])
+        vi.advanceTimersByTime(1)
+
+        dragFiles(wrapper, 'dragover')
+        await flushPromises()
+        vi.runOnlyPendingTimers()
+        await flushPromises()
+
+        expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe('true')
+        wrapper.unmount()
+      })
     })
     it('expands the folder once an allowed drag rested on it', async () => {
       const { wrapper, mocks } = getWrapper({ resource: folder('/target') })

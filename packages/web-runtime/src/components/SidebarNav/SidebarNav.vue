@@ -4,6 +4,9 @@
     :aria-label="$gettext('Sidebar')"
     class="bg-role-surface-container z-40 flex flex-col rounded-s-xl overflow-hidden max-w-[230px] min-w-[230px]"
     :style="draggedWidth"
+    @dragenter="refuseUnhandledOsFileDrop"
+    @dragover="refuseUnhandledOsFileDrop"
+    @drop="refuseUnhandledOsFileDrop"
   >
     <div v-if="floatingActionButton && !isTablet" class="oc-sidebar-nav-fab shrink-0 px-3 pt-3">
       <oc-button
@@ -79,7 +82,8 @@ import {
   useExtensionRegistry,
   FloatingActionButtonExtension,
   useConfigStore,
-  useEmbedMode
+  useEmbedMode,
+  refuseUnhandledOsFileDrop
 } from '@opencloud-eu/web-pkg'
 import { useSidebarNavStore } from '../../composables/sidebarNav'
 import { useIsMobile } from '@opencloud-eu/design-system/composables'

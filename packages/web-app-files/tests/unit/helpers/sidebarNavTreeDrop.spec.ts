@@ -93,7 +93,8 @@ describe('getNavTreeDropRefusalMessage', () => {
       'otherSpace',
       'intoItself',
       'sameFolder',
-      'noPermission'
+      'noPermission',
+      'noUploadPermission'
     ]
     const messages = refusals.map((refusal) =>
       getNavTreeDropRefusalMessage(refusal, (msg: string) => msg)

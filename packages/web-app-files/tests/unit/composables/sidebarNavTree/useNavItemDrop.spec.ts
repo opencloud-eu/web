@@ -143,6 +143,39 @@ describe('useSpacesNavItemDrop', () => {
   })
 })
 
+describe('files of the operating system', () => {
+  function getOsFileDragEvent() {
+    return { dataTransfer: { types: ['Files'] } } as unknown as DragEvent
+  }
+
+  it('uploads them into the root of the personal space at Personal, expanding it', () => {
+    const { personalDrop, moveResources, uppyService } = getWrapper({
+      currentSpace: null,
+      routeName: 'files-trash-generic',
+      dragged: []
+    })
+    const event = getOsFileDragEvent()
+
+    expect(personalDrop.expandsOnDragOver(event)).toBe(true)
+    expect(personalDrop.isAllowed(event)).toBe(true)
+    personalDrop.handler(event)
+
+    expect(uppyService.uploadDroppedItems).toHaveBeenCalledExactlyOnceWith(event.dataTransfer, {
+      space: personalSpace,
+      folder: personalSpace
+    })
+    expect(moveResources).not.toHaveBeenCalled()
+  })
+  it('expands Spaces without accepting or explaining anything', () => {
+    const { spacesDrop } = getWrapper({ currentSpace: personalSpace, dragged: [] })
+    const event = getOsFileDragEvent()
+
+    expect(spacesDrop.expandsOnDragOver(event)).toBe(true)
+    expect(spacesDrop.isAllowed(event)).toBe(false)
+    expect(spacesDrop.notAllowedMessage(event)).toBe('')
+  })
+})
+
 function getWrapper({
   currentSpace,
   dragged = [resource('/folder/a')],
@@ -184,5 +217,5 @@ function getWrapper({
       pluginOptions: { piniaOptions: { spacesState: { spaces, currentSpace } } }
     }
   )
-  return { personalDrop, spacesDrop, moveResources }
+  return { personalDrop, spacesDrop, moveResources, uppyService: mocks.$uppyService }
 }

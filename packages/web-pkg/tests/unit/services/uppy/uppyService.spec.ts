@@ -368,6 +368,97 @@ describe('UppyService', () => {
       }
     )
   })
+
+  describe('uploadDroppedItems', () => {
+    const space = mock<SpaceResource>({ id: 'space' })
+    const folder = mock<Resource>({ id: 'folder' })
+
+    function fileEntry(name: string, fullPath = `/${name}`) {
+      return {
+        isFile: true,
+        isDirectory: false,
+        name,
+        fullPath,
+        file: (resolve: (file: File) => void) => resolve(new File([name], name))
+      }
+    }
+
+    function directoryEntry(fullPath: string, entries: unknown[]) {
+      let isRead = false
+      return {
+        isFile: false,
+        isDirectory: true,
+        name: fullPath.split('/').pop(),
+        fullPath,
+        createReader: () => ({
+          readEntries: (resolve: (entries: unknown[]) => void) => {
+            resolve(isRead ? [] : entries)
+            isRead = true
+          }
+        })
+      }
+    }
+
+    // like the browser, which empties the items once the drop event got handled
+    function getDataTransfer(entries: unknown[]) {
+      const dataTransfer = {
+        items: entries.map((entry) => ({ kind: 'file', webkitGetAsEntry: () => entry }))
+      }
+      return {
+        dataTransfer: dataTransfer as unknown as DataTransfer,
+        endDropEvent: () => {
+          dataTransfer.items = []
+        }
+      }
+    }
+
+    it('adds the dropped files and folders as one upload into the target', async () => {
+      const uppyService = getUppyService()
+      const added: OcUppyFile[] = []
+      uppyService.uppy.on('files-added', (files) => added.push(...files))
+      const { dataTransfer, endDropEvent } = getDataTransfer([
+        fileEntry('a.txt'),
+        directoryEntry('/Pics', [
+          fileEntry('b.png', '/Pics/b.png'),
+          directoryEntry('/Pics/empty', [])
+        ])
+      ])
+
+      const upload = uppyService.uploadDroppedItems(dataTransfer, { space, folder })
+      endDropEvent()
+      await upload
+
+      expect(added.map(({ meta }) => meta.relativePath).sort()).toEqual([
+        '/Pics/b.png',
+        '/Pics/empty',
+        undefined
+      ])
+      const uploadIds = new Set(added.map(({ meta }) => meta.uploadId))
+      expect(uploadIds.size).toBe(1)
+      expect(uppyService.getUploadTarget([...uploadIds][0])).toEqual({ space, folder })
+    })
+    it('sets no target when nothing got dropped', async () => {
+      const uppyService = getUppyService()
+      const addFiles = vi.spyOn(uppyService, 'addFiles')
+      const { dataTransfer } = getDataTransfer([])
+
+      await uppyService.uploadDroppedItems(dataTransfer, { space, folder })
+
+      expect(addFiles).not.toHaveBeenCalled()
+      expect(uppyService.uploadFolderMap).toEqual({})
+    })
+    it('forgets the target when the files could not be added', async () => {
+      const uppyService = getUppyService()
+      vi.spyOn(uppyService, 'addFiles').mockImplementation(() => {
+        throw new Error('not added')
+      })
+      const { dataTransfer } = getDataTransfer([fileEntry('a.txt')])
+
+      await uppyService.uploadDroppedItems(dataTransfer, { space, folder })
+
+      expect(uppyService.uploadFolderMap).toEqual({})
+    })
+  })
 })
 
 function getUppyService() {
