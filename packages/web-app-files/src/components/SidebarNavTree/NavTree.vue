@@ -2,7 +2,7 @@
   <oc-tree
     v-bind="$attrs"
     :data="nodes"
-    id-key="key"
+    :get-id="getKey"
     :get-children="getChildren"
     :expanded="expandedKeys"
     :item-props="getItemProps"
@@ -21,8 +21,6 @@
 
 <script setup lang="ts">
 import { computed, unref } from 'vue'
-import type { RouteLocationRaw } from 'vue-router'
-import type { DragDropTarget } from '@opencloud-eu/design-system/composables'
 import type { TreeItemPropsGetter } from '@opencloud-eu/design-system/helpers'
 import { isSpaceResource, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
@@ -37,21 +35,17 @@ import { useNavTreeDrop, useNavTreeExpand } from '../../composables/sidebarNavTr
 import { getNavTreeNodeKey } from '../../helpers/sidebarNavTree'
 import { navTreeDragDataType } from '../../helpers/sidebarNavTreeDrop'
 
-interface NavTreeNode {
-  key: string
-  space: SpaceResource
-  /** the folder of the node, or the space itself for the root of a space */
-  resource: Resource
-  to: RouteLocationRaw
-  drop: DragDropTarget
-  onDragstart: (event: DragEvent) => void
-}
-
 defineOptions({ inheritAttrs: false })
 
+/** a folder and the space it is shown in, or the root of a space with the space as resource */
+interface NavTreeNode {
+  space: SpaceResource
+  resource: Resource
+}
+
 const { roots } = defineProps<{
-  /** the folders of the first level, or the roots of spaces with the space as resource */
-  roots: { space: SpaceResource; resource: Resource }[]
+  /** the folders of the first level, or the roots of spaces */
+  roots: NavTreeNode[]
 }>()
 
 const navTreeStore = useSidebarNavTreeStore()
@@ -59,30 +53,25 @@ const { expandFolder } = useNavTreeExpand()
 const { getDropTarget } = useNavTreeDrop()
 const { dragItem, startDrag } = useResourceDragSource()
 
-// a folder keeps its node and what belongs to it, so the tree only renders what changed
+// a folder keeps its node as long as it stays in its space, so the tree knows it is the same one
 const knownNodes = new WeakMap<Resource, NavTreeNode>()
 
-function toNode(space: SpaceResource, resource: Resource): NavTreeNode {
-  const key = getNavTreeNodeKey(space.id, resource.path)
-  const knownNode = knownNodes.get(resource)
-  if (knownNode?.space === space && knownNode.key === key) {
-    return knownNode
+function toNode(space: SpaceResource, resource: Resource) {
+  let node = knownNodes.get(resource)
+  if (node?.space !== space) {
+    node = { space, resource }
+    knownNodes.set(resource, node)
   }
-  const node: NavTreeNode = {
-    key,
-    space,
-    resource,
-    to: getRoute(space, resource),
-    drop: getDropTarget({ space, resource }),
-    onDragstart: (event) => onDragStart(event, resource)
-  }
-  knownNodes.set(resource, node)
   return node
 }
 
-// the folders stay in the store, the tree asks for the ones below a node
-function getChildren({ key, space }: NavTreeNode) {
-  return navTreeStore.getFolders(key)?.map((folder) => toNode(space, folder))
+function getKey({ space, resource }: NavTreeNode) {
+  return getNavTreeNodeKey(space.id, resource.path)
+}
+
+// the folders stay in the store, the ones below a node are in the space of the node
+function getChildren(node: NavTreeNode) {
+  return navTreeStore.getFolders(getKey(node))?.map((folder) => toNode(node.space, folder))
 }
 
 const nodes = computed(() => roots.map(({ space, resource }) => toNode(space, resource)))
@@ -92,8 +81,13 @@ function expand({ space, resource }: NavTreeNode) {
   expandFolder(space, resource.path)
 }
 
-function collapse({ key }: NavTreeNode) {
-  navTreeStore.setExpanded(key, false)
+function collapse(node: NavTreeNode) {
+  navTreeStore.setExpanded(getKey(node), false)
+}
+
+function isDragged(resource: Resource) {
+  const dragged = unref(dragItem)
+  return !!dragged && dragged.id === resource.id
 }
 
 function getRoute(space: SpaceResource, resource: Resource) {
@@ -113,22 +107,25 @@ function onDragStart(event: DragEvent, resource: Resource) {
   startDrag(event, { item: resource, resources: [resource], dataType: navTreeDragDataType })
 }
 
+// called once per node. what changes is computed, so a change only concerns the nodes it changes.
 function getItemProps(node: NavTreeNode): ReturnType<TreeItemPropsGetter<NavTreeNode>> {
-  const { key, space, resource } = node
-  const areFoldersKnown = navTreeStore.areFoldersKnown(key)
+  const { space, resource } = node
+  const key = getKey(node)
+  const areFoldersKnown = computed(() => navTreeStore.areFoldersKnown(key))
+  const drop = getDropTarget(node)
   return {
-    to: node.to,
+    to: getRoute(space, resource),
+    isExpandable: computed(() => !unref(areFoldersKnown) || navTreeStore.hasFolders(key)),
     // the chevron stays for folders without subfolders, they just aren't parents in the tree
-    isExpandable: !areFoldersKnown || navTreeStore.hasFolders(key),
     hasToggle: true,
     // the first load shows a loading state, later ones refresh the known folders silently
-    isLoading: navTreeStore.isLoading(key) && !areFoldersKnown,
-    isCurrent: navTreeStore.isCurrentLocation(space, resource.path),
+    isLoading: computed(() => navTreeStore.isLoading(key) && !unref(areFoldersKnown)),
+    isCurrent: computed(() => navTreeStore.isCurrentLocation(space, resource.path)),
     // not for its own drag, which starts on it
-    drop: unref(dragItem)?.id === resource.id ? undefined : node.drop,
+    drop: computed(() => (isDragged(resource) ? undefined : drop)),
     // folders can be dragged onto the folders and roots of the trees, the roots of spaces stay
     draggable: !isSpaceResource(resource),
-    onDragstart: node.onDragstart
+    onDragstart: (event: DragEvent) => onDragStart(event, resource)
   }
 }
 </script>
