@@ -20,8 +20,15 @@ import { useLayout } from './composables/layout'
 import { useAppCrash } from './composables/crash'
 import { useGuestSessionExpiryWarning } from './composables/guestLink'
 import { onMounted, ref, unref, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { additionalTranslations } from './helpers/additionalTranslations' // eslint-disable-line
-import { eventBus, isLocationSpacesActive, useRouter, useThemeStore } from '@opencloud-eu/web-pkg'
+import {
+  eventBus,
+  isLocationSpacesActive,
+  refuseUnhandledOsFileDrop,
+  useRouter,
+  useThemeStore
+} from '@opencloud-eu/web-pkg'
 import { RouteLocation, useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useGettext } from 'vue3-gettext'
@@ -37,6 +44,10 @@ const { layout, layoutType } = useLayout({ router })
 const { crashCode } = useAppCrash()
 
 useGuestSessionExpiryWarning()
+
+// drop targets accept files of the operating system before the event reaches the document, the
+// browser would open the rest instead of the app
+useEventListener(document, ['dragenter', 'dragover', 'drop'], refuseUnhandledOsFileDrop)
 
 const announcement = ref<string>()
 let isRouteDocumentTitle = false

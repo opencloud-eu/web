@@ -2,16 +2,16 @@
   <oc-tr
     :lazy="lazy ? { colspan: fullColspan } : undefined"
     :data-item-id="item[idKey as keyof Item]"
-    :draggable="dragDrop"
+    :draggable="dragDrop || isDraggable"
     class="oc-tbody-tr border-t h-10.5"
     :class="rowClasses"
     @click="$emit('click', $event)"
     @contextmenu="$emit('contextmenu', $event)"
     @dragstart="$emit('dragstart', $event)"
     @drop="$emit('drop', $event)"
-    @dragenter.prevent="$emit('dragenter', $event)"
+    @dragenter="dragEnter"
     @dragleave.prevent="$emit('dragleave', $event)"
-    @dragover.prevent
+    @dragover="acceptDrag"
     @item-visible="$emit('itemVisible')"
     @item-hidden="$emit('itemHidden')"
   >
@@ -41,6 +41,7 @@ import { computed } from 'vue'
 import OcTr from '../OcTableTr/OcTableTr.vue'
 import OcTd from '../OcTableTd/OcTableTd.vue'
 import {
+  acceptAppDrag,
   Item as BaseItem,
   FieldType,
   SizeType,
@@ -84,10 +85,15 @@ export interface Props {
    */
   lazy?: boolean
   /**
-   * @docs Determines if the row is draggable.
+   * @docs Makes the row draggable and a drop target for drags inside the app.
    * @default false
    */
   dragDrop?: boolean
+  /**
+   * @docs Makes the row draggable without making it a drop target. `dragDrop` enables both.
+   * @default false
+   */
+  isDraggable?: boolean
   /**
    * @docs The horizontal padding size of the row's cells.
    * @default small
@@ -104,10 +110,11 @@ const {
   idKey = 'id',
   lazy = false,
   dragDrop = false,
+  isDraggable = false,
   paddingX = 'small'
 } = defineProps<Props>()
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'click', event: MouseEvent): void
   (e: 'contextmenu', event: MouseEvent): void
   (e: 'dragstart', event: DragEvent): void
@@ -121,6 +128,18 @@ defineEmits<{
 defineSlots<{
   [dynamicSlot: string]: (props: { item: Item; highlighted: boolean }) => unknown
 }>()
+
+function acceptDrag(event: DragEvent) {
+  if (!dragDrop) {
+    return
+  }
+  acceptAppDrag(event)
+}
+
+function dragEnter(event: DragEvent) {
+  acceptDrag(event)
+  emit('dragenter', event)
+}
 
 const highlighted = computed(() => isHighlighted(item))
 const disabled = computed(() => isDisabled(item))

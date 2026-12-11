@@ -92,4 +92,52 @@ describe('OcTableRow', () => {
     expect(wrapper.emitted('click')).toHaveLength(1)
     expect(wrapper.emitted('contextmenu')).toHaveLength(1)
   })
+
+  describe('drags', () => {
+    function drag(element: Element, type: string, types: string[]) {
+      const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent
+      Object.defineProperty(event, 'dataTransfer', { value: { types } })
+      element.dispatchEvent(event)
+      return event
+    }
+
+    it.each([
+      { type: 'dragenter', types: ['Files'] },
+      { type: 'dragover', types: ['Files'] },
+      { type: 'dragenter', types: ['text/plain', 'text/uri-list'] },
+      { type: 'dragover', types: ['text/plain', 'text/uri-list'] }
+    ])(
+      'accepts no drags from outside the app on $type, like files or text ($types)',
+      ({ type, types }) => {
+        const wrapper = getWrapper({ dragDrop: true })
+        expect(drag(wrapper.element, type, types).defaultPrevented).toBe(false)
+      }
+    )
+
+    it.each([
+      { type: 'dragenter', types: ['application/x-opencloud-resources'] },
+      { type: 'dragover', types: ['application/x-opencloud-resources', 'Files'] }
+    ])('accepts drags inside the app on $type with "dragDrop"', ({ type, types }) => {
+      const wrapper = getWrapper({ dragDrop: true })
+      expect(drag(wrapper.element, type, types).defaultPrevented).toBe(true)
+    })
+
+    it.each([{}, { isDraggable: true }])('accepts no drags without "dragDrop" (%o)', (props) => {
+      const wrapper = getWrapper(props)
+      const types = ['application/x-opencloud-resources']
+      expect(drag(wrapper.element, 'dragenter', types).defaultPrevented).toBe(false)
+      expect(drag(wrapper.element, 'dragover', types).defaultPrevented).toBe(false)
+    })
+
+    it('makes the row draggable without making it a drop target with "isDraggable"', () => {
+      expect(getWrapper({ isDraggable: true }).attributes('draggable')).toBe('true')
+    })
+
+    it('emits dragenter for every drag', () => {
+      const wrapper = getWrapper({ dragDrop: true })
+      drag(wrapper.element, 'dragenter', ['Files'])
+      drag(wrapper.element, 'dragenter', ['application/x-opencloud-resources'])
+      expect(wrapper.emitted('dragenter')).toHaveLength(2)
+    })
+  })
 })

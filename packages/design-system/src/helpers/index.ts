@@ -1,6 +1,7 @@
 export * from './applyCustomProp'
 export * from './colors'
 export * from './constants'
+export * from './dragAndDrop'
 export * from './icons'
 export * from './installOptions'
 export * from './isComposingEvent'

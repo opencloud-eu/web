@@ -65,6 +65,7 @@
         :lazy="lazy"
         :scroll-container="scrollContainer"
         :drag-drop="dragDrop"
+        :is-draggable="isDraggable"
         :is-highlighted="isHighlighted ?? defaultIsHighlighted"
         :is-disabled="isDisabled ?? defaultIsDisabled"
         @click="$emit(constants.EVENT_TROW_CLICKED, [item, $event])"
@@ -147,6 +148,11 @@ export interface Props {
    * @default false
    */
   dragDrop?: boolean
+  /**
+   * @docs Makes the rows draggable without making them drop targets. `dragDrop` enables both.
+   * @default false
+   */
+  isDraggable?: boolean
   /**
    * @docs Determines if the table has a header row.
    * @default true
@@ -286,6 +292,7 @@ const {
   fields,
   disabled = [],
   dragDrop = false,
+  isDraggable = false,
   hasHeader = true,
   headerPosition = 0,
   highlighted = undefined,

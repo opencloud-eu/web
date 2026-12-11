@@ -408,6 +408,49 @@ describe('ResourceTiles component', () => {
       expect(wrapper.emitted('update:selectedIds')).toBeDefined()
       expect(wrapper.emitted('fileDropped')).toBeUndefined()
     })
+    it.each([
+      { type: 'dragenter', types: ['Files'], dragDrop: true, accepts: false },
+      { type: 'dragover', types: ['Files'], dragDrop: true, accepts: false },
+      { type: 'dragenter', types: ['text/plain', 'text/uri-list'], dragDrop: true, accepts: false },
+      { type: 'dragover', types: ['text/plain', 'text/uri-list'], dragDrop: true, accepts: false },
+      {
+        type: 'dragenter',
+        types: ['application/x-opencloud-resources'],
+        dragDrop: true,
+        accepts: true
+      },
+      {
+        type: 'dragover',
+        types: ['application/x-opencloud-resources', 'Files'],
+        dragDrop: true,
+        accepts: true
+      },
+      {
+        type: 'dragenter',
+        types: ['application/x-opencloud-resources'],
+        dragDrop: false,
+        accepts: false
+      },
+      {
+        type: 'dragover',
+        types: ['application/x-opencloud-resources'],
+        dragDrop: false,
+        accepts: false
+      }
+    ])(
+      'accepts only drags inside the app on $type, as drop target ($dragDrop), no drags from outside ($types)',
+      ({ type, types, dragDrop, accepts }) => {
+        const { wrapper } = getWrapper({
+          props: { resources: spacesResources, dragDrop, isDraggable: true },
+          stubs: { ResourceTile: true }
+        })
+        const event = { dataTransfer: { types }, preventDefault: vi.fn() }
+
+        wrapper.findComponent<any>('resource-tile-stub').vm.$emit(type, event)
+
+        expect(event.preventDefault).toHaveBeenCalledTimes(accepts ? 1 : 0)
+      }
+    )
   })
   describe('context menu', () => {
     it('does not show for disabled resources', () => {

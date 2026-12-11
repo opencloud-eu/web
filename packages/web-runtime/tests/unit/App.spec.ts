@@ -59,6 +59,59 @@ describe('App', () => {
     wrapper.unmount()
   })
 
+  describe('files of the operating system dragged over the app', () => {
+    let wrapper: ReturnType<typeof getWrapper>['wrapper']
+    let element: HTMLElement
+
+    beforeEach(() => {
+      wrapper = getWrapper().wrapper
+      element = document.createElement('div')
+      document.body.appendChild(element)
+    })
+
+    afterEach(() => {
+      wrapper.unmount()
+      element.remove()
+    })
+
+    function drag(type: string, types: string[], { accept = false } = {}) {
+      const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent
+      Object.defineProperty(event, 'dataTransfer', { value: { types, dropEffect: 'copy' } })
+      if (accept) {
+        element.addEventListener(type, (e) => e.preventDefault(), { once: true })
+      }
+      element.dispatchEvent(event)
+      return event
+    }
+
+    it.each(['dragenter', 'dragover', 'drop'])(
+      'refuses a %s outside of drop targets, so the browser does not open the files',
+      (type) => {
+        const event = drag(type, ['Files'])
+
+        expect(event.defaultPrevented).toBe(true)
+        expect(event.dataTransfer.dropEffect).toBe('none')
+      }
+    )
+
+    it('leaves a drag that a drop target accepted alone', () => {
+      const event = drag('dragover', ['Files'], { accept: true })
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(event.dataTransfer.dropEffect).toBe('copy')
+    })
+
+    it.each([
+      { name: 'drags inside the app', types: ['application/x-opencloud-resources', 'Files'] },
+      { name: 'text drags', types: ['text/plain', 'text/uri-list'] }
+    ])('leaves $name alone', ({ types }) => {
+      const event = drag('dragover', types)
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(event.dataTransfer.dropEffect).toBe('copy')
+    })
+  })
+
   describe('crash screen', () => {
     let loader: HTMLElement
     let wrapper: ReturnType<typeof getWrapper>['wrapper']
