@@ -142,6 +142,7 @@
                 :aria-selected="
                   activeCellId === getResultCellId(provider, providerSearchResultValue)
                 "
+                :aria-label="getResultCellLabel(provider, providerSearchResultValue)"
                 :data-search-id="providerSearchResultValue.id"
                 :class="{
                   'active bg-role-secondary-container':
@@ -177,6 +178,7 @@ import {
   isLocationCommonActive,
   isLocationSpacesActive,
   queryItemAsString,
+  ResourcePreview,
   useAuthStore,
   useIsAppActive,
   useKeyboardActions,
@@ -196,7 +198,8 @@ import {
   useTemplateRef,
   watch,
   nextTick,
-  onMounted
+  onMounted,
+  toRaw
 } from 'vue'
 import { SearchLocationFilterConstants } from '@opencloud-eu/web-pkg'
 import { SearchBarFilter } from '@opencloud-eu/web-pkg'
@@ -642,6 +645,15 @@ function getMoreResultsId(provider: SearchProvider) {
 
 function getResultCellId(provider: SearchProvider, { id }: SearchResultValue) {
   return `files-global-search-result-${provider.id}-${id}`
+}
+
+// a resource preview shows path and highlights too, which are too verbose to announce. Other
+// previews' data isn't necessarily display text, so their cells stay named from content
+function getResultCellLabel(provider: SearchProvider, { data }: SearchResultValue) {
+  if (toRaw(provider.previewSearch.component) !== ResourcePreview) {
+    return undefined
+  }
+  return data.name
 }
 
 // the focus stays in the input while navigating, so the active cell is announced via aria-activedescendant

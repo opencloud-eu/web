@@ -1,7 +1,7 @@
 import SearchBar from '../../../src/portals/SearchBar.vue'
 import { enableAutoUnmount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { mock } from 'vitest-mock-extended'
-import { h, markRaw, nextTick, ref, shallowRef } from 'vue'
+import { Component, h, markRaw, nextTick, ref, shallowRef } from 'vue'
 import { defineComponent } from 'vue'
 import {
   defaultPlugins,
@@ -15,6 +15,7 @@ import {
   eventBus,
   SearchBarFilter,
   SearchLocationFilterConstants,
+  SearchList,
   SearchResult,
   useAuthStore,
   useMessages,
@@ -37,6 +38,10 @@ const component = defineComponent({
   template: '<div @click="onClick"></div>'
 })
 
+const { resourcePreviewStub } = vi.hoisted(() => ({
+  resourcePreviewStub: { name: 'ResourcePreviewStub', template: '<div></div>' } as Component
+}))
+
 const providerFiles = {
   id: 'files',
   displayName: 'Files',
@@ -44,9 +49,9 @@ const providerFiles = {
   previewSearch: {
     available: true,
     search: vi.fn(),
-    component: markRaw(component)
+    component: markRaw(resourcePreviewStub)
   },
-  listSearch: {}
+  listSearch: {} as SearchList
 }
 
 const providerContacts = {
@@ -108,7 +113,8 @@ vi.mock('lodash-es', () => ({
 vi.mock('../../../src/composables/useAvailableProviders')
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<any>()),
-  useIsAppActive: () => false
+  useIsAppActive: () => false,
+  ResourcePreview: resourcePreviewStub
 }))
 
 enableAutoUnmount(afterEach)
@@ -117,8 +123,8 @@ beforeEach(() => {
   providerFiles.previewSearch.search.mockImplementation(() => {
     return {
       values: [
-        { id: 'f1', data: 'albert.txt' },
-        { id: 'f2', data: 'marie.txt' }
+        { id: 'f1', data: { id: 'f1', name: 'albert.txt' } },
+        { id: 'f2', data: { id: 'f2', name: 'marie.txt' } }
       ]
     }
   })
@@ -126,8 +132,8 @@ beforeEach(() => {
   providerContacts.previewSearch.search.mockImplementation(() => {
     return {
       values: [
-        { id: 'c1', data: 'albert' },
-        { id: 'c2', data: 'marie' }
+        { id: 'c1', data: { id: 'c1', name: 'albert' } },
+        { id: 'c2', data: { id: 'c2', name: 'marie' } }
       ]
     }
   })
@@ -485,6 +491,16 @@ describe('Search Bar portal component', () => {
       const cells = wrapper.findAll('[role="row"] > [role="gridcell"].preview')
       expect(cells.map((c) => c.attributes('data-search-id'))).toEqual(['f1', 'f2', 'c1', 'c2'])
     })
+    test('names resource cells after the resource and leaves other cells named from content', async () => {
+      const wrapper = await getSearchWithResults()
+      const cells = wrapper.findAll('[role="gridcell"].preview')
+      expect(cells.map((c) => c.attributes('aria-label'))).toEqual([
+        'albert.txt',
+        'marie.txt',
+        undefined,
+        undefined
+      ])
+    })
     test('references the more results cell first', async () => {
       const wrapper = await getSearchWithResults()
       const input = wrapper.find(selectors.searchInput)
@@ -577,7 +593,7 @@ describe('Search Bar portal component', () => {
     })
     test('opens the results page for the new term on Enter after arrow navigation and typing', async () => {
       providerFiles.previewSearch.search.mockReturnValue({
-        values: [{ id: 'f1', data: 'albert.txt' }]
+        values: [{ id: 'f1', data: { id: 'f1', name: 'albert.txt' } }]
       })
       const { wrapper, mocks } = getMountedWrapper({
         providers: [providerFiles],
