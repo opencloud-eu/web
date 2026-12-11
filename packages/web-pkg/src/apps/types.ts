@@ -1,4 +1,4 @@
-import type { App, ComponentCustomProperties, Ref } from 'vue'
+import type { App, Component, ComponentCustomProperties, Ref } from 'vue'
 import type { RouteLocationRaw, Router, RouteRecordRaw } from 'vue-router'
 import type { Extension, ExtensionPoint } from '../composables/piniaStores'
 import type { IconFillType } from '../helpers'
@@ -15,6 +15,7 @@ import type {
   PreviewService,
   UppyService
 } from '../services'
+import type { DragDropTarget } from '@opencloud-eu/design-system/composables'
 import type { AuthContext, AuthServiceInterface } from '../composables'
 
 export interface GlobalProperties extends ComponentCustomProperties, Language {
@@ -53,18 +54,16 @@ export interface AppNavigationItem {
   authContext?: Extract<AuthContext, 'user' | 'guest'>
   /** makes the item a drop target, e.g. for resources dragged out of a resource view */
   drop?: AppNavigationItemDrop
+  /**
+   * content the user can expand below the item, e.g. a folder tree. the item gets a toggle for it
+   * and starts collapsed. only rendered in the desktop sidebar. a drag resting on the item expands
+   * it as decided by `drop.expandsOnDragOver`, which defaults to `drop.isAllowed`.
+   */
+  expandableContent?: Component
 }
 
-export interface AppNavigationItemDrop {
-  /** whether the dragged content may be dropped onto the item, gets called while dragging over it */
-  isAllowed: (event: DragEvent) => boolean
-  handler: (event: DragEvent) => void
-  /**
-   * explains why the dragged content can't be dropped, shown while dragging it over the item.
-   * an empty message shows nothing, e.g. for drags the item doesn't handle at all
-   */
-  notAllowedMessage?: (event: DragEvent) => string
-}
+/** makes a navigation item a drop target */
+export type AppNavigationItemDrop = DragDropTarget
 
 export type AppConfigObject = Record<string, any>
 

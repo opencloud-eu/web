@@ -24,7 +24,10 @@ vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ResourceTransfer: vi.fn()
 }))
 
-const spaceA = mock<SpaceResource>({ id: 'space-a' })
+const spaceA = mock<SpaceResource>({
+  id: 'space-a',
+  getDriveAliasAndItem: ({ path }: Resource) => `personal/a${path}`
+})
 const spaceB = mock<SpaceResource>({ id: 'space-b' })
 const targetFolder = { id: 'target', path: '/target' } as Resource
 
@@ -228,6 +231,123 @@ describe('useResourcesMove', () => {
     const { upsertResource } = useResourcesStore()
     expect(upsertResource).toHaveBeenCalledExactlyOnceWith(loaded)
   })
+  describe('folders dragged in a folder tree', () => {
+    it('follows the open folder when a folder above it got moved', async () => {
+      const currentFolder = {
+        ...resource('sub', 'space-a', '/source/a1/sub'),
+        fileId: 'sub'
+      } as Resource
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({
+        successful: [{ ...moved, path: '/target/a1' }],
+        failed: []
+      })
+
+      expect(mocks.$router.push).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          params: expect.objectContaining({ driveAliasAndItem: 'personal/a/target/a1/sub' }),
+          query: expect.objectContaining({ fileId: 'sub' })
+        })
+      )
+    })
+    it('stays in the open folder when another folder got moved', async () => {
+      const currentFolder = resource('a10', 'space-a', '/source/a10')
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({
+        successful: [{ ...moved, path: '/target/a1' }],
+        failed: []
+      })
+
+      expect(mocks.$router.push).not.toHaveBeenCalled()
+    })
+    it.each([
+      { title: 'the open folder', currentFolder: targetFolder, target: targetFolder },
+      {
+        title: 'the root of the space the open folder is the root of',
+        currentFolder: resource('root-folder', 'space-a', '/'),
+        target: { ...spaceA, path: '' } as Resource
+      }
+    ])('lists a folder that got moved into $title', async ({ currentFolder, target }) => {
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+      const fetched = { ...moved, path: '/target/a1' } as Resource
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(fetched)
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder: target })
+      await startWorker.mock.calls[0][1]({ successful: [fetched], failed: [] })
+
+      expect(useResourcesStore().upsertResource).toHaveBeenCalledExactlyOnceWith(fetched)
+    })
+    it('replaces the row of a folder that got replaced by one moved into the open folder', async () => {
+      const replaced = resource('old', 'space-a', '/target/a1')
+      const { moveResources, startWorker, mocks } = getWrapper({
+        currentFolder: targetFolder,
+        resources: [replaced, resource('other', 'space-a', '/target/other')]
+      })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+      const fetched = { ...moved, path: '/target/a1' } as Resource
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(fetched)
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [fetched], failed: [] })
+
+      const { removeResources, upsertResource } = useResourcesStore()
+      expect(removeResources).toHaveBeenCalledWith([replaced])
+      expect(upsertResource).toHaveBeenCalledExactlyOnceWith(fetched)
+    })
+    it('does not list a folder that got moved elsewhere', async () => {
+      const currentFolder = resource('other', 'space-a', '/other')
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder })
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [moved], failed: [] })
+
+      expect(mocks.$clientService.webdav.getFileInfo).not.toHaveBeenCalled()
+      expect(useResourcesStore().upsertResource).not.toHaveBeenCalled()
+    })
+    it('resets the selection when listed resources got moved', async () => {
+      const currentFolder = resource('z', 'space-a', '/z')
+      const listed = resource('z1', 'space-a', '/z/z1')
+      const { moveResources, startWorker } = getWrapper({ currentFolder, resources: [listed] })
+
+      await moveResources({ resources: [listed], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [listed], failed: [] })
+
+      expect(useResourcesStore().resetSelection).toHaveBeenCalled()
+    })
+    it('keeps the selection of the open folder when a folder elsewhere got moved', async () => {
+      const currentFolder = resource('z', 'space-a', '/z')
+      const listed = resource('z1', 'space-a', '/z/z1')
+      const { moveResources, startWorker } = getWrapper({ currentFolder, resources: [listed] })
+      const moved = { ...resource('x', 'space-a', '/a/x'), isFolder: true } as Resource
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [moved], failed: [] })
+
+      expect(useResourcesStore().resetSelection).not.toHaveBeenCalled()
+    })
+    it('leaves a view without an open folder alone, e.g. a shared folder in "Shared with others"', async () => {
+      const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
+      const { moveResources, startWorker } = getWrapper({
+        resources: [moved],
+        routeName: 'files-shares-with-others'
+      })
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [moved], failed: [] })
+
+      const { removeResources, upsertResource } = useResourcesStore()
+      expect(removeResources).not.toHaveBeenCalled()
+      expect(upsertResource).not.toHaveBeenCalled()
+    })
+  })
   it('starts a worker for each transfer', async () => {
     const { moveResources, startWorker } = getWrapper()
 
@@ -243,9 +363,17 @@ describe('useResourcesMove', () => {
 
 function getWrapper({
   transferError,
-  transferData = [{ transferType: TransferType.MOVE }],
-  currentFolder = null
-}: { transferError?: Error; transferData?: unknown[]; currentFolder?: Resource } = {}) {
+  transferData,
+  currentFolder = null,
+  resources = [],
+  routeName = 'files-spaces-generic'
+}: {
+  transferError?: Error
+  transferData?: unknown[]
+  currentFolder?: Resource
+  resources?: Resource[]
+  routeName?: string
+} = {}) {
   const showResultMessage = vi.fn()
   const openFolders: Resource[] = []
   const transfers: {
@@ -265,10 +393,19 @@ function getWrapper({
       ) {
         transfers.push({ sourceSpace, resources, targetSpace, targetFolder })
         openFolders.push(unref(openFolder))
+        const data =
+          transferData ||
+          resources.map((resource) => ({
+            resource,
+            targetSpace,
+            path: `${targetFolder.path}/${resource.id}`,
+            transferType: TransferType.MOVE
+          }))
+        this.getTransferData = transferError
+          ? vi.fn().mockRejectedValue(transferError)
+          : vi.fn().mockResolvedValue(data)
       }
-      getTransferData = transferError
-        ? vi.fn().mockRejectedValue(transferError)
-        : vi.fn().mockResolvedValue(transferData)
+      getTransferData: () => Promise<unknown>
       showResultMessage = showResultMessage
     } as unknown as typeof ResourceTransfer
   )
@@ -281,7 +418,7 @@ function getWrapper({
   )
 
   const mocks = defaultComponentMocks({
-    currentRoute: mock<RouteLocation>({ name: 'files-spaces-generic' })
+    currentRoute: mock<RouteLocation>({ name: routeName })
   })
   let instance: ReturnType<typeof useResourcesMove>
   getComposableWrapper(
@@ -291,7 +428,7 @@ function getWrapper({
     {
       mocks,
       provide: mocks,
-      pluginOptions: { piniaOptions: { resourcesStore: { currentFolder } } }
+      pluginOptions: { piniaOptions: { resourcesStore: { currentFolder, resources } } }
     }
   )
   return {

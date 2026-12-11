@@ -1,10 +1,17 @@
-import { useExtensionRegistry, CustomComponentExtension, Extension } from '@opencloud-eu/web-pkg'
+import {
+  useExtensionRegistry,
+  CustomComponentExtension,
+  Extension,
+  FloatingActionButtonExtension,
+  NavItem
+} from '@opencloud-eu/web-pkg'
 import { useSidebarNavStore } from '../../../../src/composables/sidebarNav'
 import SidebarNav from '../../../../src/components/SidebarNav/SidebarNav.vue'
 import sidebarNavItemFixtures from '../../../__fixtures__/sidebarNavItems'
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { mock } from 'vitest-mock-extended'
-import { h, ref } from 'vue'
+import { defineComponent, h, ref } from 'vue'
+import SidebarNavItem from '../../../../src/components/SidebarNav/SidebarNavItem.vue'
 
 const mockIsTablet = ref(false)
 vi.mock('@opencloud-eu/design-system/composables', async (importOriginal) => {
@@ -69,6 +76,109 @@ describe('OcSidebarNav', () => {
     })
   })
 
+  describe('expandable content', () => {
+    const ExpandableContent = defineComponent({ render: () => h('div') })
+    const navItems = [{ ...sidebarNavItemFixtures[0], expandableContent: ExpandableContent }]
+
+    afterEach(() => {
+      mockIsTablet.value = false
+    })
+
+    it('passes the expandable content of an item on desktop', () => {
+      const { wrapper } = getWrapper({ navItems })
+      expect(wrapper.findComponent(SidebarNavItem).props('expandableContent')).toBe(
+        ExpandableContent
+      )
+    })
+    it('keeps the expanded state with its item when an item appears before it', async () => {
+      const { wrapper } = getWrapper({ navItems, stubItems: false })
+      await wrapper.find('.oc-sidebar-nav-item-toggle').trigger('click')
+
+      const added = { ...sidebarNavItemFixtures[1], id: 'added' } as NavItem
+      await wrapper.setProps({ navItems: [added, ...navItems] })
+
+      const [addedItem, expandedItem] = wrapper.findAllComponents(SidebarNavItem)
+      expect(addedItem.find('.oc-sidebar-nav-item-toggle').exists()).toBe(false)
+      expect(expandedItem.find('.oc-sidebar-nav-item-content').exists()).toBe(true)
+    })
+    it('keeps an item expanded when the nav gets rendered again, e.g. after the account page', async () => {
+      const { wrapper, remount } = getWrapper({ navItems, stubItems: false })
+      await wrapper.find('.oc-sidebar-nav-item-toggle').trigger('click')
+      wrapper.unmount()
+
+      const renderedAgain = remount()
+
+      expect(renderedAgain.find('.oc-sidebar-nav-item-content').exists()).toBe(true)
+      await renderedAgain.find('.oc-sidebar-nav-item-toggle').trigger('click')
+      expect(renderedAgain.find('.oc-sidebar-nav-item-content').exists()).toBe(false)
+    })
+    it('does not pass the expandable content of an item on tablets', () => {
+      mockIsTablet.value = true
+      const { wrapper } = getWrapper({ navItems })
+      expect(wrapper.findComponent(SidebarNavItem).props('expandableContent')).toBeUndefined()
+    })
+  })
+
+  describe('files of the operating system', () => {
+    // Vue ignores a bubbled event in listeners attached in the same millisecond, so time passes
+    // between mounting and dragging, like it does for real drags
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    function dispatchDrag(element: Element, type: string, types: string[]) {
+      vi.advanceTimersByTime(1)
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', { value: { types, dropEffect: 'copy' } })
+      element.dispatchEvent(event)
+      return event as DragEvent
+    }
+
+    it.each(['dragenter', 'dragover', 'drop'])(
+      'refuses them where nothing accepts them on %s, so the browser does not open them',
+      (type) => {
+        const { wrapper } = getWrapper()
+        const event = dispatchDrag(wrapper.find('.oc-sidebar-nav').element, type, ['Files'])
+
+        expect(event.defaultPrevented).toBe(true)
+        expect(event.dataTransfer.dropEffect).toBe('none')
+      }
+    )
+  })
+
+  describe('floating action button', () => {
+    const floatingActionButton = mock<FloatingActionButtonExtension>({
+      id: 'com.github.opencloud-eu.web.files.floating-action-button',
+      type: 'floatingActionButton',
+      label: () => 'New',
+      mode: () => 'handler',
+      isVisible: () => true,
+      isDisabled: () => false,
+      dropComponent: undefined
+    })
+
+    it('stays above the scrolling nav content', () => {
+      const { wrapper } = getWrapper({ floatingActionButton })
+      const button = wrapper.find('.oc-app-floating-action-button')
+      expect(button.exists()).toBe(true)
+      expect(
+        wrapper.find('.oc-sidebar-nav-scroll-area').find('.oc-app-floating-action-button').exists()
+      ).toBe(false)
+      expect(wrapper.find('.oc-sidebar-nav-scroll-area').find('.oc-sidebar-nav').exists()).toBe(
+        true
+      )
+    })
+    it('is not rendered on tablets', () => {
+      mockIsTablet.value = true
+      const { wrapper } = getWrapper({ floatingActionButton })
+      expect(wrapper.find('.oc-app-floating-action-button').exists()).toBe(false)
+      mockIsTablet.value = false
+    })
+  })
+
   describe('support card', () => {
     it('keeps rendering the support card when it was dismissed before', () => {
       window.localStorage.setItem('oc_supportCardDismissed', 'true')
@@ -119,7 +229,10 @@ function getWrapper({
   route = '/files/spaces',
   extensions = [] as Extension[],
   configOptions = {},
-  backendStatus = { productversion: '3.5.0' }
+  backendStatus = { productversion: '3.5.0' },
+  navItems = sidebarNavItemFixtures as NavItem[],
+  floatingActionButton = undefined as FloatingActionButtonExtension,
+  stubItems = true
 } = {}) {
   const mocks = defaultComponentMocks({ currentRoute: mock({ path: route }) })
 
@@ -140,22 +253,30 @@ function getWrapper({
   })
 
   const { requestExtensions } = useExtensionRegistry()
-  vi.mocked(requestExtensions).mockReturnValue(extensions)
+  vi.mocked(requestExtensions).mockImplementation(({ id }) => {
+    if (id.endsWith('.floating-action-button')) {
+      return floatingActionButton ? [floatingActionButton] : []
+    }
+    return extensions
+  })
 
+  const options = {
+    props: {
+      navItems,
+      closed
+    },
+    global: {
+      renderStubDefaultSlot: true,
+      plugins,
+      mocks,
+      provide: mocks,
+      stubs: { SidebarNavItem: stubItems, SupportCard: true }
+    }
+  }
   return {
-    wrapper: mount(SidebarNav, {
-      props: {
-        navItems: sidebarNavItemFixtures,
-        closed
-      },
-      global: {
-        renderStubDefaultSlot: true,
-        plugins,
-        mocks,
-        provide: mocks,
-        stubs: { SidebarNavItem: true, SupportCard: true }
-      }
-    })
+    wrapper: mount(SidebarNav, options),
+    // like rendering the nav again, e.g. after visiting another page, with the same stores
+    remount: () => mount(SidebarNav, options)
   }
 }
 

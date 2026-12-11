@@ -4,6 +4,7 @@ import { unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import {
   createFileRouteOptions,
+  getSucceededTransfers,
   ResourceTransfer,
   TransferData,
   TransferType,
@@ -18,6 +19,7 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { groupResourcesBySpace } from '../../helpers/resource'
 import { useMoveResultMessage } from '../actions/useMoveResultMessage'
+import { isFolderAbove, normalizePath, rebasePath } from '../../helpers/path'
 
 export interface MoveResourcesOptions {
   resources: Resource[]
@@ -57,6 +59,16 @@ export function useResourcesMove() {
   const { currentFolder } = storeToRefs(resourcesStore)
   const { createUndoOperationId, showMoveResultMessage } = useMoveResultMessage()
 
+  // the root of a space can be given as the space itself, which has another id than its root folder
+  function isOpenFolder(space: SpaceResource, folder: Resource) {
+    const openFolder = unref(currentFolder)
+    if (!openFolder) {
+      return false
+    }
+    const isSamePath = normalizePath(openFolder.path) === normalizePath(folder.path)
+    return openFolder.id === folder.id || (openFolder.storageId === space.id && isSamePath)
+  }
+
   // favorites and search results list resources of several folders
   function isCommonView() {
     return (
@@ -65,9 +77,54 @@ export function useResourcesMove() {
     )
   }
 
+  /**
+   * whether the view lists what a move concerns and still is the one it started in: the folder
+   * that was open, or favorites and search results. other views without an open folder list their
+   * own kind of resources, e.g. the shares, a move within a folder tree leaves them as they are.
+   */
+  function isViewToUpdate(originalCurrentFolderId: string | undefined) {
+    const openFolder = unref(currentFolder)
+    if (!openFolder) {
+      return isCommonView()
+    }
+    return openFolder.id === originalCurrentFolderId
+  }
+
   // a move out of a folder view takes the resources out of it, favorites and search results stay
   function isMoveOutOfFolderView(transferType: TransferType) {
     return transferType === TransferType.MOVE && !isCommonView()
+  }
+
+  // where the main view goes after a move that took its open folder along: the folder got moved
+  // itself or with a folder above it (e.g. one dragged in a folder tree). replacing it or a folder
+  // above it gets refused before the move starts, see ResourceTransfer.
+  function getMovedOpenFolderLocation(transferData: TransferData[], successful: Resource[]) {
+    const movedOpenFolder = successful.find((resource) =>
+      isSameResource(resource, unref(currentFolder))
+    )
+    if (movedOpenFolder) {
+      return { path: movedOpenFolder.path, fileId: movedOpenFolder.fileId }
+    }
+    const transfers = getSucceededTransfers(transferData, successful)
+    const movedAbove = transfers.find(({ resource }) =>
+      isFolderAbove(resource, unref(currentFolder))
+    )
+    if (!movedAbove) {
+      return null
+    }
+    const { path, fileId } = unref(currentFolder)
+    return { path: rebasePath(path, movedAbove.resource.path, movedAbove.path), fileId }
+  }
+
+  // a resource that got replaced in the open folder is listed with another id than the one that
+  // took its place
+  function removeReplacedResources(resource: Resource) {
+    const replaced = resourcesStore.resources.filter(
+      ({ id, path }) => path === resource.path && id !== resource.id
+    )
+    if (replaced.length) {
+      resourcesStore.removeResources(replaced)
+    }
   }
 
   // the transferred resources show up in the view if they are listed there or went into the open
@@ -80,7 +137,7 @@ export function useResourcesMove() {
     const loaded = await Promise.allSettled(
       successful.map((resource) => clientService.webdav.getFileInfo(targetSpace, resource))
     )
-    const isDestinationActiveFolder = unref(currentFolder)?.id === targetFolder.id
+    const isDestinationActiveFolder = isOpenFolder(targetSpace, targetFolder)
     for (const result of loaded) {
       if (result.status !== 'fulfilled') {
         continue
@@ -90,6 +147,9 @@ export function useResourcesMove() {
         resource.remoteItemId = targetSpace.id
       }
       const isResourceInCurrentList = resourcesStore.resources.some(({ id }) => id === resource.id)
+      if (isDestinationActiveFolder) {
+        removeReplacedResources(resource)
+      }
       if (isResourceInCurrentList || isDestinationActiveFolder) {
         resourcesStore.upsertResource(resource)
       }
@@ -98,8 +158,8 @@ export function useResourcesMove() {
 
   /**
    * a move out of a folder view removes the moved resources from it, or follows the open folder if
-   * it got moved itself. a copy into another space or a move in favorites or search results
-   * updates the listed resources instead.
+   * it got moved. a copy into another space, a move into the open folder or a move in favorites or
+   * search results updates the listed resources instead.
    */
   function updateResourceView({
     transferData,
@@ -116,20 +176,16 @@ export function useResourcesMove() {
   }) {
     // the transfer type is copy for a move into another space
     if (isMoveOutOfFolderView(transferData[0].transferType)) {
-      const movedCurrentFolder = successful.find((resource) =>
-        isSameResource(resource, unref(currentFolder))
-      )
-      if (movedCurrentFolder) {
-        return router.push(
-          createFileRouteOptions(sourceSpace, {
-            path: movedCurrentFolder.path,
-            fileId: movedCurrentFolder.fileId
-          })
-        )
+      const location = getMovedOpenFolderLocation(transferData, successful)
+      if (location) {
+        return router.push(createFileRouteOptions(sourceSpace, location))
       }
 
       resourcesStore.removeResources(successful)
-      return
+      // moved into the open folder, e.g. by dragging a folder of a folder tree onto another one
+      if (!isOpenFolder(targetSpace, targetFolder)) {
+        return
+      }
     }
     return upsertTransferredResources(targetSpace, targetFolder, successful)
   }
@@ -177,6 +233,10 @@ export function useResourcesMove() {
       return
     }
     const originalCurrentFolderId = unref(currentFolder)?.id
+    // the selection belongs to the listed resources, moving others (e.g. in a folder tree) keeps it
+    const isMovingListedResources = resources.some(({ id }) =>
+      resourcesStore.resources.some((listed) => listed.id === id)
+    )
 
     startWorker(transferData, ({ successful, failed }) => {
       showMoveResultMessage({
@@ -199,11 +259,13 @@ export function useResourcesMove() {
 
       onMoved?.(successful)
 
-      if (unref(currentFolder) && originalCurrentFolderId !== unref(currentFolder).id) {
+      if (!isViewToUpdate(originalCurrentFolderId)) {
         return
       }
 
-      resourcesStore.resetSelection()
+      if (isMovingListedResources) {
+        resourcesStore.resetSelection()
+      }
       return updateResourceView({
         transferData,
         successful,

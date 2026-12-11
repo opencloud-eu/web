@@ -10,9 +10,12 @@ import SpaceProjects from './views/spaces/Projects.vue'
 import TrashOverview from './views/trash/Overview.vue'
 import translations from 'virtual:l10n/web-app-files'
 import {
+  AppNavigationItem,
+  AppNavigationItemDrop,
   ApplicationInformation,
-  ClassicApplicationScript,
   defineWebApplication,
+  GlobalProperties,
+  useAuthStore,
   useCapabilityStore,
   useEmbedMode,
   useSpacesStore,
@@ -24,11 +27,21 @@ import { buildRoutes } from '@opencloud-eu/web-pkg'
 // dirty: importing view from other extension within project
 import SearchResults from '../../web-app-search/src/views/List.vue'
 import { isPersonalSpaceResource } from '@opencloud-eu/web-client'
-import { unref } from 'vue'
+import { markRaw, unref } from 'vue'
 import { extensionPoints } from './extensionPoints'
 import { useGettext } from 'vue3-gettext'
 import { APPID } from './appid'
 import { createTrashNavItemDrop } from './helpers/trashNavItemDrop'
+import {
+  useNavTreeSync,
+  usePersonalNavItemDrop,
+  useSpacesNavItemDrop
+} from './composables/sidebarNavTree'
+import PersonalNavTree from './components/SidebarNavTree/PersonalNavTree.vue'
+import SpacesNavTree from './components/SidebarNavTree/SpacesNavTree.vue'
+
+const personalNavTree = markRaw(PersonalNavTree)
+const spacesNavTree = markRaw(SpacesNavTree)
 
 const appInfo: ApplicationInformation = {
   id: APPID,
@@ -37,11 +50,30 @@ const appInfo: ApplicationInformation = {
   extensions: []
 }
 
-export const navItems: ClassicApplicationScript['navItems'] = ({ $ability, $gettext }) => {
+export const navItems = (
+  { $ability, $gettext }: GlobalProperties,
+  // the drop hooks need a setup context, see the app setup
+  {
+    trashDrop,
+    personalDrop,
+    spacesDrop
+  }: {
+    trashDrop?: AppNavigationItemDrop
+    personalDrop?: AppNavigationItemDrop
+    spacesDrop?: AppNavigationItemDrop
+  } = {}
+): AppNavigationItem[] => {
   const spacesStores = useSpacesStore()
   const userStore = useUserStore()
   const capabilityStore = useCapabilityStore()
+  const authStore = useAuthStore()
   const { isEnabled: isEmbedModeEnabled } = useEmbedMode()
+
+  // on public link pages the webdav client uses the public link, the folder trees of the user's
+  // spaces can't load there. Personal and Spaces stay plain links to them, without trees and drops.
+  function hasNavTrees() {
+    return !authStore.publicLinkContextReady
+  }
 
   return [
     {
@@ -63,6 +95,12 @@ export const navItems: ClassicApplicationScript['navItems'] = ({ $ability, $gett
         return !!spacesStores.spaces.find(
           (drive) => isPersonalSpaceResource(drive) && drive.isOwner(userStore.user)
         )
+      },
+      get expandableContent() {
+        return hasNavTrees() ? personalNavTree : undefined
+      },
+      get drop() {
+        return hasNavTrees() ? personalDrop : undefined
       },
       priority: 10
     },
@@ -112,6 +150,12 @@ export const navItems: ClassicApplicationScript['navItems'] = ({ $ability, $gett
       isVisible() {
         return capabilityStore.spacesProjects
       },
+      get expandableContent() {
+        return hasNavTrees() ? spacesNavTree : undefined
+      },
+      get drop() {
+        return hasNavTrees() ? spacesDrop : undefined
+      },
       priority: 40
     },
     {
@@ -121,7 +165,7 @@ export const navItems: ClassicApplicationScript['navItems'] = ({ $ability, $gett
         path: `/${appInfo.id}/trash/overview`
       },
       activeFor: [{ path: `/${appInfo.id}/trash` }],
-      drop: createTrashNavItemDrop({ $gettext }),
+      drop: trashDrop,
       isVisible() {
         return (
           capabilityStore.davTrashbin === '1.0' &&
@@ -138,6 +182,11 @@ export default defineWebApplication({
   setup() {
     const { $gettext } = useGettext()
     appInfo.name = $gettext('Files')
+    // the folder trees follow own changes, moves and copies, wherever they got started
+    useNavTreeSync().subscribe()
+    const trashDrop = createTrashNavItemDrop({ $gettext })
+    const personalDrop = usePersonalNavItemDrop()
+    const spacesDrop = useSpacesNavItemDrop()
 
     return {
       appInfo,
@@ -160,7 +209,8 @@ export default defineWebApplication({
           Overview: TrashOverview
         }
       }),
-      navItems,
+      navItems: (globalProperties: GlobalProperties) =>
+        navItems(globalProperties, { trashDrop, personalDrop, spacesDrop }),
       translations,
       extensions: extensions(appInfo),
       extensionPoints: extensionPoints()

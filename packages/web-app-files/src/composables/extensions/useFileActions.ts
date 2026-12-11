@@ -39,6 +39,7 @@ const adminSettingsSpacesContextActionsExtensionPointId =
 
 export const deleteFileActionExtensionId =
   'com.github.opencloud-eu.web.files.context-action.delete-file'
+export const moveFileActionExtensionId = 'com.github.opencloud-eu.web.files.context-action.move'
 
 export const useFileActions = (): ActionExtension[] => {
   const { actions: copyActions } = useFileActionsCopy()
@@ -161,7 +162,7 @@ export const useFileActions = (): ActionExtension[] => {
       }
     },
     {
-      id: 'com.github.opencloud-eu.web.files.context-action.move',
+      id: moveFileActionExtensionId,
       extensionPointIds: [
         contextActionsExtensionPoint.id,
         batchActionsExtensionPoint.id,

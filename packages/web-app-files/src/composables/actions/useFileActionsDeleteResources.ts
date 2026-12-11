@@ -19,6 +19,7 @@ import {
   publishResourcesChanged
 } from '@opencloud-eu/web-pkg'
 import { Resource, SpaceResource, dirname } from '@opencloud-eu/web-client'
+import { isFolderAbove } from '../../helpers/path'
 import { computed, ref, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { storeToRefs } from 'pinia'
@@ -260,15 +261,17 @@ export const useFileActionsDeleteResources = () => {
             })
           }
 
-          if (
-            unref(resourcesToDelete).length &&
-            isSameResource(unref(resourcesToDelete)[0], unref(currentFolder))
-          ) {
-            // current folder is being deleted
+          // the open folder is gone, by itself or with a folder above it (e.g. one dragged out of a
+          // folder tree)
+          const goneFolder = deletedResources.find((resource) => {
+            const openFolder = unref(currentFolder)
+            return isSameResource(resource, openFolder) || isFolderAbove(resource, openFolder)
+          })
+          if (goneFolder) {
             router.push(
               createFileRouteOptions(spaceForDeletion, {
-                path: dirname(unref(resourcesToDelete)[0].path),
-                fileId: unref(resourcesToDelete)[0].parentFolderId
+                path: dirname(goneFolder.path),
+                fileId: goneFolder.parentFolderId
               })
             )
           }

@@ -67,12 +67,13 @@ describe('deleteResources', () => {
       expect(routerRef.push).toHaveBeenCalledTimes(0)
     })
 
-    it('should call the delete action on the current folder', async () => {
+    it('leaves the current folder when it got deleted', async () => {
       const resourcesToDelete = [currentFolder]
       let pending: ReturnType<ReturnType<typeof useFileActionsDeleteResources>['filesList_delete']>
       let routerRef: ReturnType<typeof defaultComponentMocks>['$router']
       getWrapper({
         currentFolder,
+        result: resourcesToDelete,
         setup: ({ filesList_delete }, { router }) => {
           pending = filesList_delete(resourcesToDelete)
           routerRef = router
@@ -82,13 +83,17 @@ describe('deleteResources', () => {
       expect(routerRef.push).toHaveBeenCalledTimes(1)
     })
 
-    it('leaves the current folder when it got deleted, even if the quota reload fails', async () => {
+    it.each([
+      { name: 'the current folder', path: '/above/folder/sub' },
+      { name: 'a folder above the current folder', path: '/above' }
+    ])('leaves $name when it got deleted, even if the quota reload fails', async ({ path }) => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined)
-      const deleted = { id: 'sub', storageId: 'space', path: '/folder/sub', isFolder: true }
+      const deleted = { id: path, storageId: 'space', path, isFolder: true }
+      const openFolder = { id: '/above/folder/sub', storageId: 'space', path: '/above/folder/sub' }
       let pending: ReturnType<ReturnType<typeof useFileActionsDeleteResources>['filesList_delete']>
       const finishedWorkers: (() => Promise<void>)[] = []
       const { mocks } = getWrapper({
-        currentFolder: deleted,
+        currentFolder: openFolder,
         result: [deleted],
         routeName: 'files-spaces-generic',
         finishedWorkers,
