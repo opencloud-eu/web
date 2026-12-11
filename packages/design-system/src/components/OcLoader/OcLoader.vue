@@ -14,6 +14,7 @@
       { 'oc-loader-flat rounded-none h-1': flat },
       { 'rounded-[500px] h-4': !flat }
     ]"
+    role="progressbar"
     :aria-label="ariaLabel"
   />
 </template>
