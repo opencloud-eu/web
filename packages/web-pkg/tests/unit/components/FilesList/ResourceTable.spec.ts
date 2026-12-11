@@ -624,22 +624,33 @@ describe('ResourceTable', () => {
       const folderRow = wrapper.find('.oc-tbody-tr-documents')
       await folderRow.trigger('dragenter', { dataTransfer: { types: [] } })
       const isHighlighted = folderRow.classes().includes(highlightClass)
+      const dragOver = new Event('dragover', { bubbles: true, cancelable: true }) as DragEvent
+      Object.defineProperty(dragOver, 'dataTransfer', {
+        value: { types: ['application/x-opencloud-resources'] }
+      })
+      folderRow.element.dispatchEvent(dragOver)
       await folderRow.trigger('drop', { dataTransfer: { types: [] } })
-      return { wrapper, folderRow, isHighlighted }
+      return { wrapper, folderRow, isHighlighted, isAccepted: dragOver.defaultPrevented }
     }
 
     it('makes rows draggable and drop targets with "dragDrop"', async () => {
-      const { wrapper, folderRow, isHighlighted } = await dragOntoFolder({ dragDrop: true })
+      const { wrapper, folderRow, isHighlighted, isAccepted } = await dragOntoFolder({
+        dragDrop: true
+      })
       expect(folderRow.attributes('draggable')).toBe('true')
       expect(isHighlighted).toBe(true)
+      expect(isAccepted).toBe(true)
       expect(wrapper.emitted('fileDropped')).toEqual([['documents']])
       wrapper.unmount()
     })
 
     it('makes rows draggable but no drop targets with "isDraggable"', async () => {
-      const { wrapper, folderRow, isHighlighted } = await dragOntoFolder({ isDraggable: true })
+      const { wrapper, folderRow, isHighlighted, isAccepted } = await dragOntoFolder({
+        isDraggable: true
+      })
       expect(folderRow.attributes('draggable')).toBe('true')
       expect(isHighlighted).toBe(false)
+      expect(isAccepted).toBe(false)
       expect(wrapper.emitted('fileDropped')).toBeUndefined()
       wrapper.unmount()
     })
