@@ -8,19 +8,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, unref } from 'vue'
-
 const { target } = defineProps<{
   target: string
 }>()
 
-const targetElement = computed(() => document.getElementById(target))
-
 function skipToTarget() {
-  if (unref(targetElement)) {
-    targetElement.value.setAttribute('tabindex', '-1')
-    targetElement.value.focus()
-    targetElement.value.scrollIntoView()
+  // resolved on click, the target element changes with the layout
+  const targetElement = document.getElementById(target)
+  if (!targetElement) {
+    return
   }
+  targetElement.setAttribute('tabindex', '-1')
+  targetElement.focus()
+  targetElement.scrollIntoView()
 }
 </script>

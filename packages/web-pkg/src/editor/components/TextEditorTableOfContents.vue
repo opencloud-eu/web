@@ -1,7 +1,7 @@
 <template>
   <div class="text-editor-table-of-contents sticky top-0 z-10 h-0 self-end">
     <nav
-      class="absolute top-4 inset-e-4 flex max-h-[60vh] flex-col rounded-md border border-role-border bg-role-surface shadow-lg"
+      class="absolute top-4 inset-e-4 flex max-h-[60dvh] flex-col rounded-md border border-role-border bg-role-surface shadow-lg"
       :class="{ 'w-64': !collapsed }"
       :aria-label="$gettext('Table of contents')"
     >

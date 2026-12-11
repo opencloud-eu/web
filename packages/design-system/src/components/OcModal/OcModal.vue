@@ -11,7 +11,7 @@
       <div
         :id="elementId"
         :class="classes"
-        class="z-[calc(var(--z-index-modal)+1)] rounded-xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-role-surface-container-highest"
+        class="z-[calc(var(--z-index-modal)+1)] rounded-xl w-full max-w-xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl border border-role-surface-container-highest"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="titleId"

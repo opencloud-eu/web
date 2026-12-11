@@ -25,7 +25,7 @@
       class="w-full"
       @show-drop="scrollSelectedChapterIntoView"
     >
-      <oc-list class="max-h-[60vh] overflow-y-auto">
+      <oc-list class="max-h-[60dvh] overflow-y-auto">
         <li v-for="chapter in chapters" :key="chapter.id">
           <oc-button
             class="epub-reader-chapter-option w-full justify-start"

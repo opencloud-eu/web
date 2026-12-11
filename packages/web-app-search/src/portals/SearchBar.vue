@@ -650,7 +650,7 @@ watch(
   }
 
   #files-global-search-options {
-    max-height: calc(100vh - 60px);
+    max-height: calc(100dvh - 60px);
   }
   #files-global-search .oc-search-input {
     @apply inline sm:block transition-none bg-role-surface;

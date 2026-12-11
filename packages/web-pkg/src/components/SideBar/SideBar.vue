@@ -71,7 +71,7 @@ const sidebarProps = computed(() => {
       ...unref(attrs),
       isFocusTrapActive: !loading,
       hasFullHeight: true,
-      maxHeight: 'max-h-[80vh]',
+      maxHeight: 'max-h-[80dvh]',
       class: 'z-100',
       ariaLabel: $gettext('Sidebar'),
       onClicked: onBottomDrawerClicked
