@@ -233,6 +233,10 @@ export function useResourcesMove() {
       return
     }
     const originalCurrentFolderId = unref(currentFolder)?.id
+    // the selection belongs to the listed resources, moving others (e.g. in a folder tree) keeps it
+    const isMovingListedResources = resources.some(({ id }) =>
+      resourcesStore.resources.some((listed) => listed.id === id)
+    )
 
     startWorker(transferData, ({ successful, failed }) => {
       showMoveResultMessage({
@@ -259,7 +263,9 @@ export function useResourcesMove() {
         return
       }
 
-      resourcesStore.resetSelection()
+      if (isMovingListedResources) {
+        resourcesStore.resetSelection()
+      }
       return updateResourceView({
         transferData,
         successful,
