@@ -10,7 +10,7 @@ export interface TreeItemControls {
   select?: () => void
 }
 
-export interface TreeContext {
+export interface TreeItemsContext {
   /** registers the treeitem element of a node, so the keyboard can expand and collapse it */
   register: (item: HTMLElement, controls: TreeItemControls, options?: { focus?: boolean }) => void
   unregister: (item: HTMLElement) => void
@@ -27,7 +27,7 @@ interface TreeKeyContext {
 
 type TreeKeyHandler = (context: TreeKeyContext) => void
 
-const treeKey: InjectionKey<TreeContext> = Symbol('ocTree')
+const treeItemsKey: InjectionKey<TreeItemsContext> = Symbol('ocTreeItems')
 
 function getLevel(item: HTMLElement) {
   return Number(item.getAttribute('aria-level'))
@@ -211,7 +211,7 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
     updateTabStop()
   }
 
-  provide(treeKey, {
+  provideTreeItems({
     register(item, itemControls, { focus = false } = {}) {
       controls.set(item, itemControls)
       if (focus) {
@@ -251,6 +251,11 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
   return { onKeydown, onFocusin, onFocusout }
 }
 
-export function useTreeContext() {
-  return inject(treeKey, undefined)
+/** the items of a tree register with it, so it can move between them with the keyboard */
+function provideTreeItems(items: TreeItemsContext) {
+  provide(treeItemsKey, items)
+}
+
+export function useTreeItems() {
+  return inject(treeItemsKey, undefined)
 }
