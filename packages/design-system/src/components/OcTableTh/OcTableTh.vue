@@ -5,7 +5,7 @@
     :align-v="alignV"
     :width="width"
     :wrap="wrap"
-    class="oc-th aria-[sort]:cursor-pointer"
+    class="oc-th"
     @click="$emit('click', $event)"
   >
     <slot />

@@ -338,6 +338,15 @@ describe('ResourceTable', () => {
     })
   })
 
+  it.each(['mdate', 'sdate', 'ddate'])('does not make the %s cells focusable', (field) => {
+    const { wrapper } = getMountedWrapper()
+    const cells = wrapper.findAll(`.oc-table-data-cell-${field}`)
+    expect(cells.length).toBeGreaterThan(0)
+    cells.forEach((cell) => {
+      expect(cell.find('[tabindex]').exists()).toBe(false)
+    })
+  })
+
   it('formats the resource size to a human readable format', () => {
     const { wrapper } = getMountedWrapper()
     expect(wrapper.find('.oc-tbody-tr-forest .oc-table-data-cell-size').text()).toEqual('111 MB')
@@ -893,6 +902,17 @@ describe('ResourceTable', () => {
     it('does not make the status sortable for files', () => {
       const { wrapper } = getMountedWrapper()
       expect(wrapper.find('.oc-table-header-cell-indicators .oc-button-sort').exists()).toBeFalsy()
+    })
+  })
+
+  describe('caption', () => {
+    it('names the table "Files" for files', () => {
+      const { wrapper } = getMountedWrapper()
+      expect(wrapper.find('caption').text()).toContain('Files')
+    })
+    it('names the table "Spaces" for spaces', () => {
+      const { wrapper } = getMountedWrapper({ props: { resourceType: 'space' } })
+      expect(wrapper.find('caption').text()).toContain('Spaces')
     })
   })
 

@@ -9,8 +9,8 @@ exports[`account information page > account information section > displays basic
     </colgroup>
     <thead class="oc-thead border-b sr-only">
       <tr data-v-98c4aba8="">
-        <th data-v-27e13406="" data-v-c53469a5="" class="oc-table-cell text-start align-middle oc-th aria-[sort]:cursor-pointer">Information name</th>
-        <th data-v-27e13406="" data-v-c53469a5="" class="oc-table-cell text-start align-middle oc-th aria-[sort]:cursor-pointer">Information value</th>
+        <th data-v-27e13406="" data-v-c53469a5="" class="oc-table-cell text-start align-middle oc-th">Information name</th>
+        <th data-v-27e13406="" data-v-c53469a5="" class="oc-table-cell text-start align-middle oc-th">Information value</th>
       </tr>
     </thead>
     <tbody>
@@ -90,8 +90,8 @@ exports[`account information page > public link context > should render a limite
       </colgroup>
       <thead class="oc-thead border-b sr-only">
         <tr data-v-98c4aba8="">
-          <th data-v-27e13406="" data-v-c53469a5="" class="oc-table-cell text-start align-middle oc-th aria-[sort]:cursor-pointer">Information name</th>
-          <th data-v-27e13406="" data-v-c53469a5="" class="oc-table-cell text-start align-middle oc-th aria-[sort]:cursor-pointer">Information value</th>
+          <th data-v-27e13406="" data-v-c53469a5="" class="oc-table-cell text-start align-middle oc-th">Information name</th>
+          <th data-v-27e13406="" data-v-c53469a5="" class="oc-table-cell text-start align-middle oc-th">Information value</th>
         </tr>
       </thead>
       <tbody>

@@ -2,9 +2,9 @@
 
 exports[`OcResource > displays parent folder name default if calculated name is empty 1`] = `
 "<div class="oc-resource inline-flex justify-start items-center max-w-full overflow-visible">
-  <div class="relative inline-flex"><button type="button" aria-label="Open »example.pdf«" class="oc-button-secondary oc-button-raw oc-button-secondary-raw gap-0 justify-start text-base min-h-4 no-hover oc-button cursor-pointer disabled:opacity-60 disabled:cursor-default oc-resource-link max-w-full inline-flex relative hover:underline" draggable="false">
+  <div class="relative inline-flex"><button type="button" class="oc-button-secondary oc-button-raw oc-button-secondary-raw gap-0 justify-start text-base min-h-4 no-hover oc-button cursor-pointer disabled:opacity-60 disabled:cursor-default oc-resource-link max-w-full inline-flex oc-resource-icon-link relative hover:underline" draggable="false" tabindex="-1" aria-hidden="true">
       <!--v-if-->
-      <!-- @slot Content of the button --> <span class="oc-icon box-content inline-block align-baseline [&amp;_svg]:block size-6 oc-resource-icon inline-flex items-center rounded-xs" aria-hidden="true"><svg data-testid="inline-svg-stub" src="icons/resource-type-pdf-fill.svg" unique-ids="false" aria-hidden="true" focusable="false" class="size-6"></svg></span>
+      <!-- @slot Content of the button --> <span class="oc-icon box-content inline-block align-baseline [&amp;_svg]:block size-6 oc-resource-icon inline-flex items-center rounded-xs"><svg data-testid="inline-svg-stub" src="icons/resource-type-pdf-fill.svg" unique-ids="false" aria-hidden="true" focusable="false" class="size-6"></svg></span>
     </button>
     <!--v-if-->
   </div>
