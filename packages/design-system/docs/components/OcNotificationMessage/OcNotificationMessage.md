@@ -11,6 +11,8 @@ prev: false
 The `OcNotificationMessage` component can be used to display notification messages to the user.
 You usually want to wrap it inside the [OcNotifications](./OcNotifications) component which serves as a container that can be positioned in different places on the screen.
 
+The component is no live region: screen readers don't reliably announce a live region that gets inserted together with its content. Announce the message through a live region that is already part of the page instead, e.g. with the [OcHiddenAnnouncer](./OcHiddenAnnouncer) component.
+
 ## Examples
 
 ### Default

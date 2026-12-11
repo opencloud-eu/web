@@ -79,6 +79,18 @@ describe('OcHiddenAnnouncer', () => {
       await vi.runAllTimersAsync()
       expect(wrapper.text()).toBe('Copied')
     })
+    it('should keep the text of consecutive identical messages distinct', async () => {
+      const wrapper = mount(OcHiddenAnnouncer)
+      wrapper.vm.announce('Copied')
+      await vi.runAllTimersAsync()
+      const firstText = wrapper.element.textContent
+
+      wrapper.vm.announce('Copied')
+      await vi.runAllTimersAsync()
+      const secondText = wrapper.element.textContent
+
+      expect([firstText, secondText]).toEqual(expect.arrayContaining(['Copied', 'Copied\u00a0']))
+    })
     it('should only render the latest message on quick successive calls', async () => {
       const wrapper = mount(OcHiddenAnnouncer)
       wrapper.vm.announce('first')

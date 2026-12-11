@@ -2,6 +2,14 @@
   <span class="sr-only oc-hidden-announcer" :aria-live="level" aria-atomic="true" v-text="text" />
 </template>
 
+<script lang="ts">
+// Some screen readers (e.g. Orca) skip a live region text equal to the previous one, even if the
+// region got cleared in between. A no-break space on every other announcement keeps them distinct.
+// Shared between all instances because those screen readers compare across regions.
+const DISTINCT_SUFFIX = '\u00a0'
+let appendSuffix = false
+</script>
+
 <script setup lang="ts">
 import { HTMLAttributes, ref, watch } from 'vue'
 import { useTimeoutFn } from '@vueuse/core'
@@ -26,9 +34,10 @@ const { announcement = '', level = 'polite' } = defineProps<Props>()
 const ANNOUNCEMENT_DELAY = 100
 
 const text = ref(announcement)
-const { start, stop } = useTimeoutFn(
+const { start, stop, isPending } = useTimeoutFn(
   (message: string) => {
-    text.value = message
+    text.value = appendSuffix ? message + DISTINCT_SUFFIX : message
+    appendSuffix = !appendSuffix
   },
   ANNOUNCEMENT_DELAY,
   { immediate: false }
@@ -50,5 +59,5 @@ watch(
   }
 )
 
-defineExpose({ announce })
+defineExpose({ announce, isPending })
 </script>

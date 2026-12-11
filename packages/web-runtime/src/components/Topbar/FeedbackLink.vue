@@ -14,7 +14,13 @@
     >
       <oc-icon name="feedback" fill-type="line" />
     </oc-button>
-    <p id="oc-feedback-link-description" class="sr-only" v-text="descriptionOrFallback" />
+    <!-- only read via aria-describedby, not a second time while browsing -->
+    <p
+      id="oc-feedback-link-description"
+      class="sr-only"
+      aria-hidden="true"
+      v-text="descriptionOrFallback"
+    />
   </div>
 </template>
 
