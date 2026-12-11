@@ -2,12 +2,13 @@ import { computed, Ref, ref, unref } from 'vue'
 import { useResourcesStore } from '../piniaStores'
 import { Resource } from '@opencloud-eu/web-client'
 import { useResourceDragSource } from './useResourceDragSource'
+import { appDragDataTypePrefix } from '../../helpers/dragAndDrop'
 
 /**
  * Data type that marks drags of resources out of a resource view, so drop targets can tell them
  * apart from other drags (like files from the operating system).
  */
-export const resourceDragDataType = 'application/x-opencloud-resources'
+export const resourceDragDataType = `${appDragDataTypePrefix}resources`
 
 export function isResourceDrag(event: DragEvent) {
   return (event.dataTransfer?.types || []).includes(resourceDragDataType)

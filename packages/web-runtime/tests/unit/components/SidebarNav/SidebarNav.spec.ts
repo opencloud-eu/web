@@ -119,6 +119,36 @@ describe('OcSidebarNav', () => {
     })
   })
 
+  describe('files of the operating system', () => {
+    // Vue ignores a bubbled event in listeners attached in the same millisecond, so time passes
+    // between mounting and dragging, like it does for real drags
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    function dispatchDrag(element: Element, type: string, types: string[]) {
+      vi.advanceTimersByTime(1)
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', { value: { types, dropEffect: 'copy' } })
+      element.dispatchEvent(event)
+      return event as DragEvent
+    }
+
+    it.each(['dragenter', 'dragover', 'drop'])(
+      'refuses them where nothing accepts them on %s, so the browser does not open them',
+      (type) => {
+        const { wrapper } = getWrapper()
+        const event = dispatchDrag(wrapper.find('.oc-sidebar-nav').element, type, ['Files'])
+
+        expect(event.defaultPrevented).toBe(true)
+        expect(event.dataTransfer.dropEffect).toBe('none')
+      }
+    )
+  })
+
   describe('floating action button', () => {
     const floatingActionButton = mock<FloatingActionButtonExtension>({
       id: 'com.github.opencloud-eu.web.files.floating-action-button',

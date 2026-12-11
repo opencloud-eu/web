@@ -6,7 +6,7 @@ import {
   useExtensionRegistry,
   useResourcesStore
 } from '@opencloud-eu/web-pkg'
-import { getRegisteredFileAction } from './fileActionExtensions'
+import { canRunFileAction, getRegisteredFileAction } from './fileActionExtensions'
 import { isNavTreeDrag } from './sidebarNavTreeDrop'
 import { deleteFileActionExtensionId } from '../composables/extensions/useFileActions'
 
@@ -40,11 +40,7 @@ export function createTrashNavItemDrop({
 
   function isAllowed(event: DragEvent) {
     const options = getActionOptions(event)
-    const deleteAction = getDeleteAction()
-    if (!options || !deleteAction) {
-      return false
-    }
-    return deleteAction.isVisible(options) && !deleteAction.isDisabled?.(options)
+    return !!options && canRunFileAction(getDeleteAction(), options)
   }
 
   function handler(event: DragEvent) {

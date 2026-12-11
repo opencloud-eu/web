@@ -15,6 +15,7 @@ import {
   ApplicationInformation,
   defineWebApplication,
   GlobalProperties,
+  useAuthStore,
   useCapabilityStore,
   useEmbedMode,
   useSpacesStore,
@@ -39,6 +40,9 @@ import {
 import PersonalNavTree from './components/SidebarNavTree/PersonalNavTree.vue'
 import SpacesNavTree from './components/SidebarNavTree/SpacesNavTree.vue'
 
+const personalNavTree = markRaw(PersonalNavTree)
+const spacesNavTree = markRaw(SpacesNavTree)
+
 const appInfo: ApplicationInformation = {
   id: APPID,
   icon: 'folder-6',
@@ -62,7 +66,14 @@ export const navItems = (
   const spacesStores = useSpacesStore()
   const userStore = useUserStore()
   const capabilityStore = useCapabilityStore()
+  const authStore = useAuthStore()
   const { isEnabled: isEmbedModeEnabled } = useEmbedMode()
+
+  // on public link pages the webdav client uses the public link, the folder trees of the user's
+  // spaces can't load there. Personal and Spaces stay plain links to them, without trees and drops.
+  function hasNavTrees() {
+    return !authStore.publicLinkContextReady
+  }
 
   return [
     {
@@ -85,8 +96,12 @@ export const navItems = (
           (drive) => isPersonalSpaceResource(drive) && drive.isOwner(userStore.user)
         )
       },
-      expandableContent: markRaw(PersonalNavTree),
-      drop: personalDrop,
+      get expandableContent() {
+        return hasNavTrees() ? personalNavTree : undefined
+      },
+      get drop() {
+        return hasNavTrees() ? personalDrop : undefined
+      },
       priority: 10
     },
     {
@@ -135,8 +150,12 @@ export const navItems = (
       isVisible() {
         return capabilityStore.spacesProjects
       },
-      expandableContent: markRaw(SpacesNavTree),
-      drop: spacesDrop,
+      get expandableContent() {
+        return hasNavTrees() ? spacesNavTree : undefined
+      },
+      get drop() {
+        return hasNavTrees() ? spacesDrop : undefined
+      },
       priority: 40
     },
     {
