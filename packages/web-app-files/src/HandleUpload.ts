@@ -5,28 +5,37 @@ import { RouteLocationNormalizedLoaded } from 'vue-router'
 import { Resource, SpaceResource, basename, dirname, urlJoin } from '@opencloud-eu/web-client'
 import { getResourcesByName, UploadResourceConflict } from './helpers/resource'
 import {
+  AuthStore,
   ExtensionRegistry,
   VaultEngine,
   MessageStore,
   ResourcesStore,
   SpacesStore,
   UserStore,
-  locationPublicLink,
+  createFileRouteOptions,
   formatFileSize,
   OcUppyFile,
   OcUppyMeta,
   OcUppyBody,
   resolveVaultEngine,
   encryptVaultPath,
+  getVaultClaim,
   getVaultNameMaxBytes,
   getTextByteSize,
   getUploadMtime,
   getSpaceDisplayName,
+  locationGuestLink,
+  locationPublicLink,
   streamToBlob,
-  TUS_ALLOWED_META_FIELDS
+  TUS_ALLOWED_META_FIELDS,
+  UploadTarget
 } from '@opencloud-eu/web-pkg'
 import { locationSpacesGeneric, UppyService } from '@opencloud-eu/web-pkg'
-import { isPersonalSpaceResource, isShareSpaceResource } from '@opencloud-eu/web-client'
+import {
+  isPersonalSpaceResource,
+  isPublicSpaceResource,
+  isShareSpaceResource
+} from '@opencloud-eu/web-client'
 import { ClientService, queryItemAsString } from '@opencloud-eu/web-pkg'
 import { PluginOpts } from '@uppy/core'
 import { keyBy } from 'lodash-es'
@@ -45,6 +54,7 @@ export interface HandleUploadOptions {
   clientService: ClientService
   language: Language
   route: Ref<RouteLocationNormalizedLoaded>
+  authStore: AuthStore
   userStore: UserStore
   messageStore: MessageStore
   spacesStore: SpacesStore
@@ -66,12 +76,15 @@ export interface HandleUploadOptions {
  * 3. check quota if spaces are enabled
  * 4. create directory tree if needed
  * 5. start upload
+ *
+ * Files go into the target set via `uppyService.setUploadTarget`, or into the current folder.
  */
 export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody> {
   clientService: ClientService
   language: Language
   route: Ref<RouteLocationNormalizedLoaded>
   space: Ref<SpaceResource>
+  authStore: AuthStore
   userStore: UserStore
   messageStore: MessageStore
   spacesStore: SpacesStore
@@ -92,6 +105,7 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
     this.language = opts.language
     this.route = opts.route
     this.space = opts.space
+    this.authStore = opts.authStore
     this.userStore = opts.userStore
     this.messageStore = opts.messageStore
     this.spacesStore = opts.spacesStore
@@ -110,14 +124,12 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
     return this.uppy.getPlugin('Tus') ? 'tus' : 'xhrUpload'
   }
 
-  getUploadFolder(uploadId: string): Resource {
-    // check if an upload folder has been set for this upload id
-    if (uploadId && this.uppyService.uploadFolderMap[uploadId]) {
-      return this.uppyService.uploadFolderMap[uploadId]
+  getUploadTarget(uploadId: string): UploadTarget {
+    const target = uploadId ? this.uppyService.getUploadTarget(uploadId) : undefined
+    return {
+      space: target?.space || unref(this.space),
+      folder: target?.folder || this.resourcesStore.currentFolder
     }
-
-    // fall back to current folder
-    return this.resourcesStore.currentFolder
   }
 
   /**
@@ -133,20 +145,63 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
     }
   }
 
-  isCurrentFolder(uploadFolder?: Resource): boolean {
+  /**
+   * Existing resources in the target folder, to check for conflicts and replaced files.
+   * The current folder's are loaded already.
+   */
+  async loadTargetFolderContents(target: UploadTarget): Promise<Pick<ResourcesStore, 'resources'>> {
+    if (this.isCurrentFolder(target)) {
+      return this.resourcesStore
+    }
+    const { space, folder } = target
+    const { children } = await this.clientService.webdav.listFiles(space, { path: folder.path })
+    return { resources: children }
+  }
+
+  isCurrentFolder({ space, folder }: UploadTarget): boolean {
     const currentFolder = this.resourcesStore.currentFolder
-    if (!uploadFolder || !currentFolder) {
+    if (!folder || !currentFolder) {
       return false
     }
-    return (
-      uploadFolder.storageId === currentFolder.storageId && uploadFolder.path === currentFolder.path
-    )
+    // resources of shares from the same space share a storage id, so the space has to match
+    return space?.id === unref(this.space)?.id && folder.path === currentFolder.path
+  }
+
+  /**
+   * Route data for the links to the target folder in the upload info. Uploads into the
+   * current folder take it from the current route.
+   */
+  getTargetRouteMeta(
+    target: UploadTarget
+  ): Pick<OcUppyMeta, 'routeName' | 'routeDriveAliasAndItem' | 'routeShareId'> {
+    if (this.isCurrentFolder(target)) {
+      const { name, params, query } = unref(this.route)
+      return {
+        routeName: name as string,
+        routeDriveAliasAndItem: queryItemAsString(params?.driveAliasAndItem) || '',
+        routeShareId: queryItemAsString(query?.shareId) || ''
+      }
+    }
+
+    const { space, folder } = target
+    let routeName = locationSpacesGeneric.name as string
+    if (isPublicSpaceResource(space)) {
+      routeName = locationPublicLink.name as string
+    } else if (this.authStore.isGuestContext) {
+      routeName = locationGuestLink.name as string
+    }
+    const { params, query } = createFileRouteOptions(space, { path: folder.path })
+    return {
+      routeName,
+      routeDriveAliasAndItem: queryItemAsString(params.driveAliasAndItem),
+      routeShareId: queryItemAsString(query.shareId) || ''
+    }
   }
 
   /**
    * Converts the input files to UppyResources
    */
-  prepareFiles(files: OcUppyFile[], uploadFolder: Resource): OcUppyFile[] {
+  prepareFiles(files: OcUppyFile[], target: UploadTarget): OcUppyFile[] {
     const filesToUpload: Record<string, OcUppyFile> = {}
 
     if (!this.resourcesStore.currentFolder && unref(this.route)?.params?.token) {
@@ -179,9 +234,9 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
       }
       return Object.values(filesToUpload)
     }
-    const { id: currentFolderId, path: currentFolderPath } = uploadFolder
-
-    const { name, params, query } = unref(this.route)
+    const { space, folder } = target
+    const { id: currentFolderId, path: currentFolderPath } = folder
+    const routeMeta = this.getTargetRouteMeta(target)
     const topLevelFolderIds: Record<string, string> = {}
 
     for (const file of files) {
@@ -199,7 +254,7 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
         topLevelFolderId = topLevelFolderIds[topLevelDirectory]
       }
 
-      const webDavUrl = unref(this.space).getWebDavUrl({
+      const webDavUrl = space.getWebDavUrl({
         path: currentFolderPath.split('/').map(encodeURIComponent).join('/')
       })
 
@@ -217,10 +272,10 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
         ...(mtime !== undefined && { mtime }),
         isFolder: file.type === 'directory',
         // current path & space
-        spaceId: unref(this.space).id,
-        spaceName: unref(this.space).name,
-        driveAlias: unref(this.space).driveAlias,
-        driveType: unref(this.space).driveType,
+        spaceId: space.id,
+        spaceName: space.name,
+        driveAlias: space.driveAlias,
+        driveType: space.driveType,
         currentFolder: currentFolderPath,
         currentFolderId,
         // upload data
@@ -229,10 +284,7 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
         tusEndpoint: endpoint,
         uploadId: crypto.randomUUID(),
         topLevelFolderId,
-        // route data
-        routeName: name as string,
-        routeDriveAliasAndItem: queryItemAsString(params?.driveAliasAndItem) || '',
-        routeShareId: queryItemAsString(query?.shareId) || ''
+        ...routeMeta
       }
 
       this.setUploadEndpoint(file, endpoint)
@@ -252,15 +304,14 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
 
   async checkQuotaExceeded(
     filesToUpload: OcUppyFile[],
-    mergedFolders: string[] = []
+    mergedFolders: string[] = [],
+    existingResources: Resource[] = this.resourcesStore.resources
   ): Promise<boolean> {
-    const resourcesByName = getResourcesByName(this.resourcesStore.resources)
+    const resourcesByName = getResourcesByName(existingResources)
 
     const uploadSizeSpaceMapping = filesToUpload.reduce((acc, uppyFile) => {
-      let targetUploadSpace: SpaceResource
-
       // folder dummies have no size and would turn the summed upload size into NaN
-      if (uppyFile.type === 'directory' || uppyFile.meta.routeName === locationPublicLink.name) {
+      if (uppyFile.type === 'directory') {
         return acc
       }
 
@@ -269,12 +320,12 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
         return acc
       }
 
-      if (uppyFile.meta.routeName === locationSpacesGeneric.name) {
-        targetUploadSpace = this.spacesStore.spaces.find(({ id }) => id === uppyFile.meta.spaceId)
-      }
-
+      const targetUploadSpace = this.spacesStore.spaces.find(
+        ({ id }) => id === uppyFile.meta.spaceId
+      )
       if (
         !targetUploadSpace ||
+        isPublicSpaceResource(targetUploadSpace) ||
         isShareSpaceResource(targetUploadSpace) ||
         (isPersonalSpaceResource(targetUploadSpace) &&
           !targetUploadSpace.isOwner(this.userStore.user))
@@ -371,12 +422,11 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
    * for the vault they get uploaded into, since their encrypted names would be
    * rejected by the server.
    */
-  removeVaultNamesTooLong(filesToUpload: OcUppyFile[], uploadFolder: Resource): OcUppyFile[] {
-    const maxNameBytes = getVaultNameMaxBytes(
-      this.extensionRegistry,
-      unref(this.space),
-      uploadFolder?.path
-    )
+  removeVaultNamesTooLong(
+    filesToUpload: OcUppyFile[],
+    { space, folder }: UploadTarget
+  ): OcUppyFile[] {
+    const maxNameBytes = getVaultNameMaxBytes(this.extensionRegistry, space, folder?.path)
     if (!maxNameBytes) {
       return filesToUpload
     }
@@ -423,13 +473,12 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
    */
   async createDirectoryTree(
     filesToUpload: OcUppyFile[],
-    uploadFolder: Resource,
+    { space, folder }: UploadTarget,
     mergedFolders: string[] = [],
     cancelSignal?: AbortSignal
   ): Promise<{ filesToUpload: OcUppyFile[]; folderFiles: OcUppyFile[] }> {
     const { webdav } = this.clientService
-    const space = unref(this.space)
-    const { id: currentFolderId, path: currentFolderPath } = uploadFolder
+    const { id: currentFolderId, path: currentFolderPath } = folder
 
     const routeName = filesToUpload[0].meta.routeName
     const routeDriveAliasAndItem = filesToUpload[0].meta.routeDriveAliasAndItem
@@ -564,8 +613,8 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
     }
 
     const uploadId = files[0].meta?.uploadId
-    const uploadFolder = this.getUploadFolder(uploadId)
-    const preparedFiles = this.prepareFiles(files, uploadFolder)
+    const target = this.getUploadTarget(uploadId)
+    const preparedFiles = this.prepareFiles(files, target)
 
     const cancelController = new AbortController()
     // released on cancel right away so the files can be dropped again while preparation winds down
@@ -576,8 +625,9 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
     this.uppyService.holdBackFiles(preparedFiles)
     this.uppy.on('cancel-all', onCancel)
     try {
-      await this.uploadBatch(preparedFiles, uploadFolder, uploadId, cancelController.signal)
+      await this.uploadBatch(preparedFiles, target, cancelController.signal)
     } finally {
+      this.uppyService.removeUploadTarget(uploadId)
       this.uppy.off('cancel-all', onCancel)
       // after a cancel, a new batch may already hold the same files
       if (!cancelController.signal.aborted) {
@@ -592,8 +642,7 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
    */
   private async uploadBatch(
     preparedFiles: OcUppyFile[],
-    uploadFolder: Resource,
-    uploadId: string,
+    target: UploadTarget,
     cancelSignal: AbortSignal
   ) {
     let filesToUpload = preparedFiles
@@ -607,18 +656,46 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
       }
     }
 
-    filesToUpload = this.removeVaultNamesTooLong(filesToUpload, uploadFolder)
+    const vaultEngine = await resolveVaultEngine(
+      this.extensionRegistry,
+      target.space,
+      target.folder?.path
+    )
+    if (!vaultEngine && getVaultClaim(this.extensionRegistry, target.space, target.folder?.path)) {
+      // without the engine of a locked vault, the files would end up there unencrypted
+      const { $gettext } = this.language
+      this.messageStore.showErrorMessage({
+        title: $gettext('Encrypted folder is locked'),
+        desc: $gettext('Open and unlock the folder to upload files into it.')
+      })
+      return this.uppyService.clearInputs()
+    }
+
+    filesToUpload = this.removeVaultNamesTooLong(filesToUpload, target)
     if (!filesToUpload.length) {
       return this.uppyService.clearInputs()
     }
 
-    // name conflict handling. skipped when uploads target a folder other than the
-    // user's current one (caller used setUploadFolder, e.g. unzip extracting into a
-    // fresh folder). getConflicts only checks the current folder and would fire
-    // false positives in that case.
+    let targetFolderContents: Pick<ResourcesStore, 'resources'>
+    if (this.conflictHandlingEnabled || this.quotaCheckEnabled) {
+      try {
+        targetFolderContents = await this.loadTargetFolderContents(target)
+      } catch (error) {
+        console.error(error)
+        this.messageStore.showErrorMessage({
+          title: this.language.$gettext('Upload failed'),
+          errors: [error]
+        })
+        return this.uppyService.clearInputs()
+      }
+      if (cancelSignal.aborted) {
+        return this.uppyService.clearInputs()
+      }
+    }
+
     let mergedFolders: string[] = []
-    if (this.conflictHandlingEnabled && this.isCurrentFolder(uploadFolder)) {
-      const conflictHandler = new UploadResourceConflict(this.resourcesStore, this.language)
+    if (this.conflictHandlingEnabled) {
+      const conflictHandler = new UploadResourceConflict(targetFolderContents, this.language)
       const conflicts = conflictHandler.getConflicts(filesToUpload)
       if (conflicts.length) {
         const dashboard = document.getElementsByClassName('uppy-Dashboard')
@@ -643,7 +720,7 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
         mergedFolders = result.mergedFolders
 
         // "keep both" appends a suffix, which can push a name past the vault limit
-        filesToUpload = this.removeVaultNamesTooLong(filesToUpload, uploadFolder)
+        filesToUpload = this.removeVaultNamesTooLong(filesToUpload, target)
         if (!filesToUpload.length) {
           return this.uppyService.clearInputs()
         }
@@ -652,7 +729,11 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
 
     // quota check after the conflict handling, so that only files that will actually be uploaded count
     if (this.quotaCheckEnabled) {
-      const quotaExceeded = await this.checkQuotaExceeded(filesToUpload, mergedFolders)
+      const quotaExceeded = await this.checkQuotaExceeded(
+        filesToUpload,
+        mergedFolders,
+        targetFolderContents.resources
+      )
       if (quotaExceeded) {
         return this.uppyService.clearInputs()
       }
@@ -668,13 +749,8 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
     // names against the (cleartext) resource store, so encrypting names any
     // earlier would hide every real name collision and silently overwrite.
     // It also encrypts the cleartext names produced by a "keep both" choice.
-    const vaultEngine = await resolveVaultEngine(
-      this.extensionRegistry,
-      unref(this.space),
-      uploadFolder?.path
-    )
     if (vaultEngine) {
-      filesToUpload = await this.applyVaultEncryption(filesToUpload, uploadFolder, vaultEngine)
+      filesToUpload = await this.applyVaultEncryption(filesToUpload, target, vaultEngine)
     }
 
     if (cancelSignal.aborted) {
@@ -686,7 +762,7 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
     if (this.directoryTreeCreateEnabled) {
       const result = await this.createDirectoryTree(
         filesToUpload,
-        uploadFolder,
+        target,
         mergedFolders,
         cancelSignal
       )
@@ -705,7 +781,6 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
         successful.push(...folderFiles)
       }
       this.uppyService.publish('uploadCompleted', { successful })
-      this.uppyService.removeUploadFolder(uploadId)
       return this.uppyService.clearInputs()
     }
 
@@ -714,7 +789,6 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
       files: { ...this.uppy.getState().files, ...keyBy(filesToUpload, 'id') }
     })
     this.uppyService.uploadFiles()
-    this.uppyService.removeUploadFolder(uploadId)
   }
 
   /**
@@ -727,11 +801,10 @@ export class HandleUpload extends BasePlugin<PluginOpts, OcUppyMeta, OcUppyBody>
    */
   private async applyVaultEncryption(
     filesToUpload: OcUppyFile[],
-    uploadFolder: Resource,
+    { space, folder }: UploadTarget,
     vaultEngine: VaultEngine
   ): Promise<OcUppyFile[]> {
-    const space = unref(this.space)
-    const encryptedFolderPath = await encryptVaultPath(vaultEngine, uploadFolder.path)
+    const encryptedFolderPath = await encryptVaultPath(vaultEngine, folder.path)
 
     for (const file of filesToUpload) {
       if (file.type === 'directory') {

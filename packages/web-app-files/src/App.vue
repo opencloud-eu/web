@@ -6,9 +6,12 @@
 <script setup lang="ts">
 import { watch, unref } from 'vue'
 import { useRoute, useResourcesStore } from '@opencloud-eu/web-pkg'
+import { useUploadPipeline } from './composables'
 
 const { resetSelection } = useResourcesStore()
 const route = useRoute()
+
+useUploadPipeline()
 
 watch(
   () => unref(route).path,

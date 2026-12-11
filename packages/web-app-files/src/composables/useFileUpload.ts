@@ -1,31 +1,12 @@
 import {
-  useMessages,
   useResourcesStore,
-  useRoute,
-  useSpacesStore,
   useUserStore,
   useClientService,
-  useConfigStore,
-  useExtensionRegistry
+  useConfigStore
 } from '@opencloud-eu/web-pkg'
 import { computed, onMounted, onBeforeUnmount, unref, watch, Ref } from 'vue'
-import {
-  Resource,
-  SpaceResource,
-  isPublicSpaceResource,
-  isShareSpaceResource,
-  urlJoin
-} from '@opencloud-eu/web-client'
-import {
-  useService,
-  useUpload,
-  UppyService,
-  UploadResult,
-  OcUppyFile,
-  OcUppyMeta
-} from '@opencloud-eu/web-pkg'
-import { HandleUpload } from '../HandleUpload'
-import { useGettext } from 'vue3-gettext'
+import { Resource, SpaceResource, isShareSpaceResource, urlJoin } from '@opencloud-eu/web-client'
+import { useService, UppyService, UploadResult, OcUppyFile } from '@opencloud-eu/web-pkg'
 import { storeToRefs } from 'pinia'
 import PQueue from 'p-queue'
 
@@ -36,32 +17,10 @@ export const useFileUpload = (space: Ref<SpaceResource>) => {
   const uppyService = useService<UppyService>('$uppyService')
   const clientService = useClientService()
   const userStore = useUserStore()
-  const spacesStore = useSpacesStore()
-  const messageStore = useMessages()
-  const route = useRoute()
-  const language = useGettext()
-  const extensionRegistry = useExtensionRegistry()
   const configStore = useConfigStore()
 
   const resourcesStore = useResourcesStore()
   const { currentFolder } = storeToRefs(resourcesStore)
-
-  useUpload({ uppyService })
-
-  if (!uppyService.getPlugin('HandleUpload')) {
-    uppyService.addPlugin(HandleUpload, {
-      clientService,
-      language,
-      route,
-      space,
-      userStore,
-      spacesStore,
-      messageStore,
-      resourcesStore,
-      uppyService,
-      extensionRegistry
-    })
-  }
 
   let uploadCompletedSub: string
   let uploadCancelledSub: string
@@ -101,36 +60,30 @@ export const useFileUpload = (space: Ref<SpaceResource>) => {
     }
 
     try {
-      await refreshQuota(files[0].meta)
-      await refreshResources(files, listFolder)
+      await refreshResources(files.filter(isInCurrentFolder), listFolder)
     } catch (e) {
       // the refresh fails if e.g. the upload target folder has been deleted in the meantime
       console.error(e)
     }
   }
 
-  async function refreshQuota({ spaceId, driveType }: OcUppyMeta) {
-    if (isPublicSpaceResource(unref(space))) {
-      return
+  // uploads into the current folder or one of its sub folders change the listed items,
+  // also those of a folder upload into a parent folder
+  function isInCurrentFolder({ meta }: OcUppyFile) {
+    const folder = unref(currentFolder)
+    if (!folder || meta.spaceId !== unref(space).id) {
+      return false
     }
-
-    const isOwnSpace = spacesStore.spaces.find(({ id }) => id === spaceId)?.isOwner(userStore.user)
-    if (driveType !== 'project' && !isOwnSpace) {
-      return
-    }
-
-    const client = clientService.graphAuthenticated
-    const updatedSpace = await client.drives.getDrive(spaceId)
-    spacesStore.updateSpaceField({
-      id: updatedSpace.id,
-      field: 'spaceQuota',
-      value: updatedSpace.spaceQuota
-    })
+    const parentPath = urlJoin(meta.currentFolder, meta.relativeFolder || '')
+    return (
+      parentPath === folder.path ||
+      parentPath.startsWith(urlJoin(folder.path, { trailingSlash: true }))
+    )
   }
 
   async function refreshResources(files: OcUppyFile[], listFolder: boolean) {
     const folder = unref(currentFolder)
-    if (!folder || files[0].meta.spaceId !== unref(space).id) {
+    if (!files.length) {
       return
     }
 
@@ -178,7 +131,7 @@ export const useFileUpload = (space: Ref<SpaceResource>) => {
 
     const names = new Set<string>()
     for (const { name, meta } of files) {
-      // the user may have navigated away or uploaded into a sub folder
+      // the user may have navigated to a parent folder or uploaded into a sub folder
       if (meta.currentFolder !== folder.path) {
         return undefined
       }
@@ -209,7 +162,6 @@ export const useFileUpload = (space: Ref<SpaceResource>) => {
   })
 
   onBeforeUnmount(() => {
-    uppyService.removePlugin(uppyService.getPlugin('HandleUpload'))
     uppyService.unsubscribe('uploadCompleted', uploadCompletedSub)
     uppyService.unsubscribe('uploadCancelled', uploadCancelledSub)
     uppyService.unsubscribe('uploadSuccess', uploadSuccessSub)
