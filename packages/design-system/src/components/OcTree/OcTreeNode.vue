@@ -15,15 +15,11 @@
     <template v-if="isExpanded && children.length" #children>
       <oc-tree-node
         v-for="(child, index) in children"
-        :key="getId(child)"
+        :key="tree.getId(child)"
         :node="child"
         :level="level + 1"
         :posinset="index + 1"
         :setsize="children.length"
-        :id-key="idKey"
-        :children-key="childrenKey"
-        :get-children="getChildren"
-        :item-props="itemProps"
         @expand="emit('expand', $event)"
         @collapse="emit('collapse', $event)"
         @select="emit('select', $event)"
@@ -38,24 +34,11 @@ import OcTreeItem from './OcTreeItem.vue'
 import type { TreeItemPropsGetter, TreeNode } from '../../helpers'
 import { useTreeNodes } from './useTreeNodes'
 
-const {
-  node,
-  level,
-  posinset,
-  setsize,
-  idKey,
-  childrenKey,
-  getChildren = undefined,
-  itemProps = undefined
-} = defineProps<{
+const { node, level, posinset, setsize } = defineProps<{
   node: TreeNode
   level: number
   posinset: number
   setsize: number
-  idKey: string
-  childrenKey: string
-  getChildren?: (node: TreeNode) => TreeNode[] | undefined
-  itemProps?: TreeItemPropsGetter
 }>()
 
 const emit = defineEmits<{
@@ -64,12 +47,8 @@ const emit = defineEmits<{
   (e: 'select', node: TreeNode): void
 }>()
 
-function getId(treeNode: TreeNode) {
-  return treeNode[idKey]
-}
-
-const id = computed(() => getId(node))
 const tree = useTreeNodes()
+const id = computed(() => tree.getId(node))
 function ItemContent() {
   return tree.renderItem({ node, level })
 }
@@ -93,13 +72,13 @@ function areSameNodes(a: TreeNode[] | undefined, b: TreeNode[]) {
 // what the function reads may change for every node at once, e.g. the current location. only
 // the nodes that get other properties from it are rendered again.
 const ownItemProps = computed<ItemProps>((previous) => {
-  const next = itemProps?.(node)
+  const next = tree.getItemProps(node)
   return areSameItemProps(previous, next) ? previous : next
 })
 // every node asks for its own children, so a change below one node only renders that one again
 // a new list of the same nodes, e.g. from a function that reads a store, is no change
 const children = computed<TreeNode[]>((previous) => {
-  const next: TreeNode[] = (getChildren ? getChildren(node) : node[childrenKey]) ?? []
+  const next = tree.getChildren(node)
   return areSameNodes(previous, next) ? previous : next
 })
 </script>
