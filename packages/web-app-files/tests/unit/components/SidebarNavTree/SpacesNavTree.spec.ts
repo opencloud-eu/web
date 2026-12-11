@@ -5,6 +5,7 @@ import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-
 import { flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { mock } from 'vitest-mock-extended'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
+import NavTree from '../../../../src/components/SidebarNavTree/NavTree.vue'
 import SpacesNavTree from '../../../../src/components/SidebarNavTree/SpacesNavTree.vue'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 
@@ -56,6 +57,9 @@ describe('SpacesNavTree', () => {
       'Sales'
     ])
     expect(wrapper.find('[role="tree"]').attributes('aria-label')).toBe('Spaces')
+    // the roots are the spaces themselves, which can't be dragged and get their own permissions
+    const roots = wrapper.findComponent(NavTree).props('roots')
+    expect(roots.every(({ space, resource }) => resource === space)).toBe(true)
   })
   it('tells if there are no spaces', () => {
     const { wrapper } = getWrapper({ spaces: [] })

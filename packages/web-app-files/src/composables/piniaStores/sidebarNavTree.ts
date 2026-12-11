@@ -156,17 +156,24 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     return unref(nodes)[key]
   }
 
-  /** the visible subfolders sorted by name, undefined while they are unknown */
-  function getFolders(key: string): Resource[] | undefined {
+  function getVisibleFolders(key: string): Resource[] | undefined {
     const folders =
       key === unref(currentFolderKey) ? unref(currentFolderFolders) : getNode(key)?.folders
-    if (!folders) {
-      return undefined
+    if (!folders || resourcesStore.areHiddenFilesShown) {
+      return folders
     }
-    if (resourcesStore.areHiddenFilesShown) {
-      return sortNavTreeResources(folders)
-    }
-    return sortNavTreeResources(folders.filter((folder) => !isHiddenResource(folder)))
+    return folders.filter((folder) => !isHiddenResource(folder))
+  }
+
+  /** the visible subfolders sorted by name, undefined while they are unknown */
+  function getFolders(key: string): Resource[] | undefined {
+    const folders = getVisibleFolders(key)
+    return folders && sortNavTreeResources(folders)
+  }
+
+  /** whether there are visible subfolders, without sorting them */
+  function hasFolders(key: string) {
+    return !!getVisibleFolders(key)?.length
   }
 
   function isLoading(key: string) {
@@ -331,6 +338,7 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     isCurrentLocation,
     getNode,
     getFolders,
+    hasFolders,
     syncFromResources,
     isLoading,
     areFoldersKnown,
