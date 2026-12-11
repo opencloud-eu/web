@@ -57,17 +57,29 @@ With `data` the tree renders its items itself and keeps track of the expanded an
 :::
 
 - `get-children` returns the nodes below a node, so they can stay in a store and only the first level is passed as `data`. Without it they are read from the node (`children-key`).
+- `get-id` returns what identifies a node, e.g. when that is put together from several of its properties. Without it the id is read from the node (`id-key`).
 - `item-props` gives the item of a node anything an `oc-tree-item` takes.
-- `get-id` returns what identifies a node, when that isn't a property of it (`id-key`).
 - The `expand` event is the place to load the nodes below a node.
+
+The ids have to be unique and stay the same. Replacing `data` then keeps the items, the expanded nodes and the focus.
 
 #### Large trees
 
 The tree only renders the nodes again that a change concerns. A few things keep that cheap:
 
-- Ids (`id-key`) that are unique and stay the same. Replacing `data` then keeps the items, the expanded nodes and the focus.
-- `item-props` is called once per node and can return computed properties, e.g. `isCurrent: computed(() => ...)`. When what they read changes, only they are calculated again. Reactive state that `item-props` reads itself makes the tree call it again for every node.
-- A node that says whether it `isExpandable` isn't asked for the nodes below it (`get-children`) until it gets expanded.
-- Objects and functions that `item-props` and `get-children` return are compared with `===`: the same ones as before are no change.
+- `item-props` is called once per node and can return computed properties:
+
+  ```ts
+  // calculated again for every node when `current` changes
+  const itemProps = (node) => ({ isCurrent: unref(current) === node.id })
+  // only the computed properties are calculated again, and only the nodes they change render
+  const itemProps = (node) => ({ isCurrent: computed(() => unref(current) === node.id) })
+  ```
+
+  Composables that inject, like `useRoute`, belong into the setup of the component or into `item-props` itself, not into a computed property, as in any component.
+
+- A node whose `item-props` state whether it `isExpandable` isn't asked for the nodes below it (`get-children`) until it gets expanded.
+- A node is the same as before if it is the same object (`===`), and so is a value that `item-props` returns. A new list of the same nodes is no change. A new object for a node renders its item again and calls `item-props` for it again.
+- For the same reason a change inside an object goes unnoticed, unless the object is reactive: hand out a new object for what changed.
 
 ::: component-api

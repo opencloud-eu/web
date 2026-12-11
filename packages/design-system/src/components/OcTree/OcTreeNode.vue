@@ -1,7 +1,7 @@
 <template>
   <oc-tree-item
-    v-bind="ownItemProps"
-    :is-expandable="isExpandable"
+    :is-expandable="children.length > 0"
+    v-bind="itemProps"
     :level="level"
     :posinset="posinset"
     :setsize="setsize"
@@ -29,18 +29,11 @@
 </template>
 
 <script setup lang="ts">
-import {
-  computed,
-  effectScope,
-  type EffectScope,
-  onScopeDispose,
-  shallowRef,
-  unref,
-  watchEffect
-} from 'vue'
-import OcTreeItem, { type Props as TreeItemProps } from './OcTreeItem.vue'
-import type { TreeItemPropsGetter, TreeNode } from '../../helpers'
+import { computed, unref } from 'vue'
+import OcTreeItem from './OcTreeItem.vue'
+import type { TreeNode } from '../../helpers'
 import { useTreeNodes } from './useTreeNodes'
+import { useTreeNodeItemProps } from './useTreeNodeItemProps'
 
 const { node, level, posinset, setsize } = defineProps<{
   node: TreeNode
@@ -63,46 +56,19 @@ function ItemContent() {
 const isExpanded = computed(() => tree.isExpanded(unref(id)))
 const isSelected = computed(() => tree.isSelected(unref(id)))
 
-type ItemProps = ReturnType<TreeItemPropsGetter>
-
-type OwnItemProps = (Partial<TreeItemProps> & Record<string, unknown>) | undefined
-
-function areSameItemProps(a: OwnItemProps, b: OwnItemProps) {
-  if (!a || !b) {
-    return a === b
-  }
-  const keys = Object.keys(a)
-  return keys.length === Object.keys(b).length && keys.every((key) => key in b && a[key] === b[key])
-}
+const { itemProps, statesIsExpandable } = useTreeNodeItemProps(() => node)
 
 function areSameNodes(a: TreeNode[] | undefined, b: TreeNode[]) {
   return a?.length === b.length && b.every((treeNode, index) => treeNode === a[index])
 }
 
-// the function for the properties is called once per node. the refs it returns, e.g. computed
-// ones, belong to the node, so a change only concerns the nodes whose value it changes. it is
-// called again when something changes that it reads itself, or when the node gets replaced.
-const itemPropsOfNode = shallowRef<ItemProps>()
-let itemPropsScope: EffectScope | undefined
-watchEffect(() => {
-  itemPropsScope?.stop()
-  itemPropsScope = effectScope(true)
-  itemPropsOfNode.value = itemPropsScope.run(() => tree.getItemProps(node))
-})
-onScopeDispose(() => itemPropsScope?.stop())
-
-const ownItemProps = computed<OwnItemProps>((previous) => {
-  const props = unref(itemPropsOfNode)
-  const next =
-    props && Object.fromEntries(Object.entries(props).map(([key, value]) => [key, unref(value)]))
-  return areSameItemProps(previous, next) ? previous : next
-})
-
-// a new list of the same nodes, e.g. from a function that reads a store, is no change
+// a new list of the same nodes, e.g. from a function that reads a store, is no change. a collapsed
+// node that states whether it can be expanded isn't asked for the nodes below it.
 const children = computed<TreeNode[]>((previous) => {
+  if (unref(statesIsExpandable) && !unref(isExpanded)) {
+    return previous ?? []
+  }
   const next = tree.getChildren(node)
   return areSameNodes(previous, next) ? previous : next
 })
-// a node that says whether it can be expanded isn't asked for the nodes below it until it is
-const isExpandable = computed(() => unref(ownItemProps)?.isExpandable ?? unref(children).length > 0)
 </script>
