@@ -1,5 +1,5 @@
 import { MaybeRefOrGetter, onBeforeUnmount, toValue, watch } from 'vue'
-import { TreeItemControls, useTreeContext } from './useTreeKeyboard'
+import { TreeItemControls, useTreeItems } from './useTreeKeyboard'
 
 /**
  * Registers the treeitem element of an item at its tree, which handles the keyboard for it. The
@@ -14,7 +14,7 @@ export function useTreeItem({
   isLink: () => boolean
   controls: TreeItemControls
 }) {
-  const tree = useTreeContext()
+  const tree = useTreeItems()
   let registered: HTMLElement | null = null
   let hadFocus = false
 

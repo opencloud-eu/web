@@ -1,70 +1,45 @@
 <template>
   <oc-tree-item
     :is-expandable="children.length > 0"
-    v-bind="itemProps?.(node)"
+    v-bind="itemProps"
     :level="level"
     :posinset="posinset"
     :setsize="setsize"
     :is-expanded="isExpanded"
-    :is-selected="selected === id"
+    :is-selected="isSelected"
     @expand="emit('expand', node)"
     @collapse="emit('collapse', node)"
     @select="emit('select', node)"
   >
-    <slot name="item" :node="node" :level="level" />
+    <item-content />
     <template v-if="isExpanded && children.length" #children>
       <oc-tree-node
         v-for="(child, index) in children"
-        :key="getId(child)"
+        :key="tree.getId(child)"
         :node="child"
         :level="level + 1"
         :posinset="index + 1"
         :setsize="children.length"
-        :id-key="idKey"
-        :children-key="childrenKey"
-        :get-children="getChildren"
-        :expanded="expanded"
-        :selected="selected"
-        :item-props="itemProps"
         @expand="emit('expand', $event)"
         @collapse="emit('collapse', $event)"
         @select="emit('select', $event)"
-      >
-        <template #item="slotProps">
-          <slot name="item" v-bind="slotProps" />
-        </template>
-      </oc-tree-node>
+      />
     </template>
   </oc-tree-item>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, unref } from 'vue'
 import OcTreeItem from './OcTreeItem.vue'
-import type { TreeItemPropsGetter, TreeNode, TreeNodeId } from '../../helpers'
+import type { TreeNode } from '../../helpers'
+import { useTreeNodes } from './useTreeNodes'
+import { useTreeNodeItemProps } from './useTreeNodeItemProps'
 
-const {
-  node,
-  level,
-  posinset,
-  setsize,
-  idKey,
-  childrenKey,
-  getChildren = undefined,
-  expanded,
-  selected = undefined,
-  itemProps = undefined
-} = defineProps<{
+const { node, level, posinset, setsize } = defineProps<{
   node: TreeNode
   level: number
   posinset: number
   setsize: number
-  idKey: string
-  childrenKey: string
-  getChildren?: (node: TreeNode) => TreeNode[] | undefined
-  expanded: TreeNodeId[]
-  selected?: TreeNodeId
-  itemProps?: TreeItemPropsGetter
 }>()
 
 const emit = defineEmits<{
@@ -73,17 +48,27 @@ const emit = defineEmits<{
   (e: 'select', node: TreeNode): void
 }>()
 
-defineSlots<{ item?: (props: { node: TreeNode; level: number }) => unknown }>()
+const tree = useTreeNodes()
+const id = computed(() => tree.getId(node))
+function ItemContent() {
+  return tree.renderItem({ node, level })
+}
+const isExpanded = computed(() => tree.isExpanded(unref(id)))
+const isSelected = computed(() => tree.isSelected(unref(id)))
 
-function getId(treeNode: TreeNode) {
-  return treeNode[idKey]
+const { itemProps, statesIsExpandable } = useTreeNodeItemProps(() => node)
+
+function areSameNodes(a: TreeNode[] | undefined, b: TreeNode[]) {
+  return a?.length === b.length && b.every((treeNode, index) => treeNode === a[index])
 }
 
-const id = computed(() => getId(node))
-const isExpanded = computed(() => expanded.includes(id.value))
-// every node asks for its own children, so a change below one node only renders that one again
-const children = computed<TreeNode[]>(() => {
-  const nodes = getChildren ? getChildren(node) : node[childrenKey]
-  return nodes ?? []
+// a new list of the same nodes, e.g. from a function that reads a store, is no change. a collapsed
+// node that states whether it can be expanded isn't asked for the nodes below it.
+const children = computed<TreeNode[]>((previous) => {
+  if (unref(statesIsExpandable) && !unref(isExpanded)) {
+    return previous ?? []
+  }
+  const next = tree.getChildren(node)
+  return areSameNodes(previous, next) ? previous : next
 })
 </script>
