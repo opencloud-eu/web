@@ -312,6 +312,27 @@ describe('useResourcesMove', () => {
       expect(mocks.$clientService.webdav.getFileInfo).not.toHaveBeenCalled()
       expect(useResourcesStore().upsertResource).not.toHaveBeenCalled()
     })
+    it('resets the selection when listed resources got moved', async () => {
+      const currentFolder = resource('z', 'space-a', '/z')
+      const listed = resource('z1', 'space-a', '/z/z1')
+      const { moveResources, startWorker } = getWrapper({ currentFolder, resources: [listed] })
+
+      await moveResources({ resources: [listed], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [listed], failed: [] })
+
+      expect(useResourcesStore().resetSelection).toHaveBeenCalled()
+    })
+    it('keeps the selection of the open folder when a folder elsewhere got moved', async () => {
+      const currentFolder = resource('z', 'space-a', '/z')
+      const listed = resource('z1', 'space-a', '/z/z1')
+      const { moveResources, startWorker } = getWrapper({ currentFolder, resources: [listed] })
+      const moved = { ...resource('x', 'space-a', '/a/x'), isFolder: true } as Resource
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({ successful: [moved], failed: [] })
+
+      expect(useResourcesStore().resetSelection).not.toHaveBeenCalled()
+    })
     it('leaves a view without an open folder alone, e.g. a shared folder in "Shared with others"', async () => {
       const moved = { ...resource('a1', 'space-a', '/source/a1'), isFolder: true } as Resource
       const { moveResources, startWorker } = getWrapper({
