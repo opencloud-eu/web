@@ -240,6 +240,22 @@ describe('OcTree', () => {
       await wrapper.setProps({ suffixes: ['two'] })
       expect(item(wrapper, 'b two')).toBeDefined()
     })
+    it('identifies the nodes with get-id instead of a property of theirs', async () => {
+      const wrapper = getDataWrapper({
+        data: [{ space: 's', path: '/a', label: 'A', children: [{ label: 'A1' }] }],
+        getId: (node: { space?: string; path?: string; label: string }) => {
+          return node.path ? `${node.space}:${node.path}` : node.label
+        },
+        expanded: ['s:/a']
+      })
+      expect(item(wrapper, 'A1')).toBeDefined()
+
+      await item(wrapper, 'A1').trigger('click')
+      expect(wrapper.emitted('update:selected')[0]).toEqual(['A1'])
+
+      await wrapper.find('.oc-tree-item-toggle').trigger('click')
+      expect(wrapper.emitted('update:expanded')[0]).toEqual([[]])
+    })
     it('follows keys and functions that get replaced', async () => {
       const wrapper = getDataWrapper({
         data: [{ id: 'x', name: 'x', label: 'X', children: [{ id: 'x1', label: 'X1' }] }],

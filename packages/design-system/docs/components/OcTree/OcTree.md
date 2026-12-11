@@ -58,6 +58,7 @@ With `data` the tree renders its items itself and keeps track of the expanded an
 
 - `get-children` returns the nodes below a node, so they can stay in a store and only the first level is passed as `data`. Without it they are read from the node (`children-key`).
 - `item-props` gives the item of a node anything an `oc-tree-item` takes.
+- `get-id` returns what identifies a node, when that isn't a property of it (`id-key`).
 - The `expand` event is the place to load the nodes below a node.
 
 #### Large trees
