@@ -40,6 +40,8 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update apache/tika docker tag to v4.4.0 [[#4811](https://github.com/opencloud-eu/web/pull/4811)]
+- fix(deps): update dependency qs to v6.17.2 [[#4807](https://github.com/opencloud-eu/web/pull/4807)]
 - chore(deps): update node.js to v26.15.0 [[#4797](https://github.com/opencloud-eu/web/pull/4797)]
 - chore(deps): update dependency filesize to v11.0.36 [[#4795](https://github.com/opencloud-eu/web/pull/4795)]
 - chore(deps): update node.js to v26.15.0 [[#4786](https://github.com/opencloud-eu/web/pull/4786)]
