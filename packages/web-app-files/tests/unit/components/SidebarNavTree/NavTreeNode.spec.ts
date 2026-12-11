@@ -159,6 +159,19 @@ describe('NavTreeNode', () => {
 
     expect(treeItem(wrapper).props('isLoading')).toBe(true)
   })
+  it('refreshes known subfolders silently, without a loading state', async () => {
+    const { wrapper, mocks } = getWrapper({ resource: folder('/Documents') })
+    mockListing(mocks, [folder('/Documents/a')])
+    await toggle(wrapper)
+    await toggle(wrapper)
+    mocks.$clientService.webdav.listFiles.mockReturnValue(new Promise(() => undefined))
+
+    await wrapper.find(selectors.toggle).trigger('click')
+
+    expect(mocks.$clientService.webdav.listFiles).toHaveBeenCalledTimes(2)
+    expect(treeItem(wrapper).props('isLoading')).toBe(false)
+    expect(wrapper.findAll(selectors.item).map((item) => item.text())).toContain('a')
+  })
   it('hides the subfolders when collapsed and reloads them when expanded again', async () => {
     const { wrapper, mocks } = getWrapper({ resource: folder('/Documents') })
     mockListing(mocks, [folder('/Documents/a')])
