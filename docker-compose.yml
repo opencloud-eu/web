@@ -260,7 +260,7 @@ services:
     restart: 'no'
 
   traefik:
-    image: traefik:v3.8.1
+    image: traefik:v3.8.2
     restart: unless-stopped
     entrypoint:
       [
