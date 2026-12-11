@@ -240,6 +240,24 @@ describe('OcTree', () => {
       await wrapper.setProps({ suffixes: ['two'] })
       expect(item(wrapper, 'b two')).toBeDefined()
     })
+    it('follows keys and functions that get replaced', async () => {
+      const wrapper = getDataWrapper({
+        data: [{ id: 'x', name: 'x', label: 'X', children: [{ id: 'x1', label: 'X1' }] }],
+        expanded: ['x']
+      })
+      expect(item(wrapper, 'X1')).toBeDefined()
+
+      await wrapper.setProps({ getChildren: () => [{ id: 'x2', label: 'X2' }] })
+      expect(item(wrapper, 'X2')).toBeDefined()
+
+      await wrapper.setProps({ itemProps: () => ({ isLoading: true }) })
+      expect(wrapper.findComponent(OcTreeItem).props('isLoading')).toBe(true)
+
+      await wrapper.setProps({ idKey: 'name', expanded: [] })
+      expect(wrapper.findAll('[role="treeitem"]')).toHaveLength(1)
+      await wrapper.setProps({ expanded: ['x'] })
+      expect(wrapper.findAll('[role="treeitem"]')).toHaveLength(2)
+    })
     it('notices properties that replace others of the same number', async () => {
       const current = ref(false)
       const wrapper = getDataWrapper({

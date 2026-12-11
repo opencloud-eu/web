@@ -1,7 +1,10 @@
 import { inject, InjectionKey, provide, VNodeChild } from 'vue'
-import type { TreeNode, TreeNodeId } from '../../helpers'
+import type { TreeItemPropsGetter, TreeNode, TreeNodeId } from '../../helpers'
 
 interface TreeNodesContext {
+  getId: (node: TreeNode) => TreeNodeId
+  getChildren: (node: TreeNode) => TreeNode[]
+  getItemProps: TreeItemPropsGetter
   isExpanded: (id: TreeNodeId) => boolean
   isSelected: (id: TreeNodeId) => boolean
   /**

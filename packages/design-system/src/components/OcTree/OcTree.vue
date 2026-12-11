@@ -12,15 +12,11 @@
     <template v-if="data">
       <oc-tree-node
         v-for="(node, index) in data"
-        :key="node[idKey]"
+        :key="getId(node)"
         :node="node"
         :level="0"
         :posinset="index + 1"
         :setsize="data.length"
-        :id-key="idKey"
-        :children-key="childrenKey"
-        :get-children="getChildren"
-        :item-props="itemProps"
         @expand="onExpand"
         @collapse="onCollapse"
         @select="onSelect"
@@ -131,6 +127,13 @@ onBeforeUpdate(() => {
 
 const expandedIds = computed(() => new Set(unref(expanded)))
 provideTreeNodes({
+  getId,
+  getChildren(node) {
+    return (getChildren ? getChildren(node) : node[childrenKey]) ?? []
+  },
+  getItemProps(node) {
+    return itemProps?.(node)
+  },
   isExpanded(id) {
     return unref(expandedIds).has(id)
   },
