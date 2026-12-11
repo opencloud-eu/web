@@ -1,6 +1,6 @@
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { flushPromises } from '@vue/test-utils'
-import { type ComponentPublicInstance, defineComponent, ref, unref } from 'vue'
+import { type ComponentPublicInstance, computed, defineComponent, ref, unref } from 'vue'
 import OcTree from './OcTree.vue'
 import OcTreeItem from './OcTreeItem.vue'
 
@@ -257,6 +257,56 @@ describe('OcTree', () => {
       expect(wrapper.findAll('[role="treeitem"]')).toHaveLength(1)
       await wrapper.setProps({ expanded: ['x'] })
       expect(wrapper.findAll('[role="treeitem"]')).toHaveLength(2)
+    })
+    it('calls item-props once per node when it returns computed properties', async () => {
+      const current = ref('a')
+      const calls: string[] = []
+      const updated: string[] = []
+      const wrapper = mount(OcTree, {
+        props: {
+          data,
+          itemProps: (node: { id: string }) => {
+            calls.push(node.id)
+            return { isCurrent: computed(() => unref(current) === node.id), hasToggle: true }
+          }
+        },
+        global: { plugins: defaultPlugins(), mixins: [trackUpdatedNodes(updated)] }
+      })
+      expect(calls).toEqual(['a', 'b'])
+      expect(wrapper.findAllComponents(OcTreeItem)[0].props('isCurrent')).toBe(true)
+      expect(wrapper.findAllComponents(OcTreeItem)[0].props('hasToggle')).toBe(true)
+
+      current.value = 'b'
+      await flushPromises()
+      expect(calls).toEqual(['a', 'b'])
+      expect(updated.sort()).toEqual(['a', 'b'])
+      expect(wrapper.findAllComponents(OcTreeItem)[1].props('isCurrent')).toBe(true)
+    })
+    it('calls item-props again for a node that gets replaced', async () => {
+      const wrapper = getDataWrapper({
+        data: [{ id: 'x', label: 'X', isLoading: false }],
+        itemProps: (node: { isLoading: boolean }) => ({ isLoading: computed(() => node.isLoading) })
+      })
+
+      await wrapper.setProps({ data: [{ id: 'x', label: 'X', isLoading: true }] })
+      expect(wrapper.findComponent(OcTreeItem).props('isLoading')).toBe(true)
+    })
+    it('does not ask a collapsed node for the nodes below it when it says whether it has some', async () => {
+      const asked: string[] = []
+      const wrapper = getDataWrapper({
+        data: [{ id: 'x', label: 'X' }],
+        getChildren: (node: { id: string }) => {
+          asked.push(node.id)
+          return node.id === 'x' ? [{ id: 'x1', label: 'X1' }] : []
+        },
+        itemProps: () => ({ isExpandable: true })
+      })
+      expect(asked).toEqual([])
+      expect(wrapper.findComponent(OcTreeItem).props('isExpandable')).toBe(true)
+
+      await wrapper.setProps({ expanded: ['x'] })
+      expect(asked).toEqual(['x'])
+      expect(item(wrapper, 'X1')).toBeDefined()
     })
     it('notices properties that replace others of the same number', async () => {
       const current = ref(false)
