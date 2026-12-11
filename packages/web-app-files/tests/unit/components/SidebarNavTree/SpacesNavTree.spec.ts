@@ -1,11 +1,12 @@
+import { OcTreeItem } from '@opencloud-eu/design-system/components'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { getVaultClaim, useSpacesStore, VaultClaim } from '@opencloud-eu/web-pkg'
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { mock } from 'vitest-mock-extended'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
+import NavTree from '../../../../src/components/SidebarNavTree/NavTree.vue'
 import SpacesNavTree from '../../../../src/components/SidebarNavTree/SpacesNavTree.vue'
-import NavTreeNode from '../../../../src/components/SidebarNavTree/NavTreeNode.vue'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
@@ -37,8 +38,8 @@ describe('SpacesNavTree', () => {
     })
     const { wrapper } = getWrapper({ spaces: [space('Secrets'), space('Marketing')] })
 
-    const nodes = wrapper.findAllComponents(NavTreeNode)
-    expect(nodes.map((node) => node.props('resource').name)).toEqual(['Marketing'])
+    const nodes = wrapper.findAllComponents(OcTreeItem)
+    expect(nodes.map((node) => node.find('[role="treeitem"]').text())).toEqual(['Marketing'])
   })
   it('lists the enabled project spaces sorted by name', () => {
     const { wrapper } = getWrapper({
@@ -50,10 +51,15 @@ describe('SpacesNavTree', () => {
       ]
     })
 
-    const nodes = wrapper.findAllComponents(NavTreeNode)
-    expect(nodes.map((node) => node.props('resource').name)).toEqual(['Marketing', 'Sales'])
-    expect(nodes.every((node) => node.props('resource') === node.props('space'))).toBe(true)
+    const nodes = wrapper.findAllComponents(OcTreeItem)
+    expect(nodes.map((node) => node.find('[role="treeitem"]').text())).toEqual([
+      'Marketing',
+      'Sales'
+    ])
     expect(wrapper.find('[role="tree"]').attributes('aria-label')).toBe('Spaces')
+    // the roots are the spaces themselves, which can't be dragged and get their own permissions
+    const roots = wrapper.findComponent(NavTree).props('roots')
+    expect(roots.every(({ space, resource }) => resource === space)).toBe(true)
   })
   it('tells if there are no spaces', () => {
     const { wrapper } = getWrapper({ spaces: [] })
@@ -79,7 +85,7 @@ describe('SpacesNavTree', () => {
     })
     await flushPromises()
 
-    const [marketingNode, salesNode] = wrapper.findAllComponents(NavTreeNode)
+    const [marketingNode, salesNode] = wrapper.findAllComponents(OcTreeItem)
     expect(marketingNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('true')
     expect(salesNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('false')
     expect(wrapper.find('[aria-current="location"]').text()).toBe('docs')
@@ -109,7 +115,7 @@ describe('SpacesNavTree', () => {
     spacesStore.spaces = [...spacesStore.spaces, space('Support')]
     await flushPromises()
 
-    const marketingNode = wrapper.findAllComponents(NavTreeNode)[0]
+    const marketingNode = wrapper.findAllComponents(OcTreeItem)[0]
     expect(marketingNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('false')
   })
 })

@@ -1,19 +1,10 @@
 <template>
-  <nav-tree-root
+  <nav-tree
     v-if="folders.length"
     class="oc-personal-nav-tree"
     :aria-label="$gettext('Personal folders')"
-  >
-    <nav-tree-node
-      v-for="(folder, index) in folders"
-      :key="folder.path"
-      :space="personalSpace"
-      :resource="folder"
-      :level="0"
-      :posinset="index + 1"
-      :setsize="folders.length"
-    />
-  </nav-tree-root>
+    :roots="roots"
+  />
   <nav-tree-status
     v-else-if="isLoading || areFoldersKnown"
     :is-loading="isLoading"
@@ -27,8 +18,7 @@
 import { computed, unref, watch } from 'vue'
 import { SpaceResource } from '@opencloud-eu/web-client'
 import { useSpacesStore } from '@opencloud-eu/web-pkg'
-import NavTreeNode from './NavTreeNode.vue'
-import NavTreeRoot from './NavTreeRoot.vue'
+import NavTree from './NavTree.vue'
 import NavTreeStatus from './NavTreeStatus.vue'
 import { useSidebarNavTreeStore } from '../../composables/piniaStores'
 import { useNavTreeExpand, useNavTreeReveal } from '../../composables/sidebarNavTree'
@@ -46,6 +36,9 @@ const rootKey = computed(() => {
 })
 
 const folders = computed(() => (unref(rootKey) && navTreeStore.getFolders(unref(rootKey))) || [])
+const roots = computed(() => {
+  return unref(folders).map((resource) => ({ space: unref(personalSpace), resource }))
+})
 const isLoading = computed(() => !!unref(rootKey) && navTreeStore.isLoading(unref(rootKey)))
 // a failed load leaves them unknown, there is nothing to tell then besides the error message
 const areFoldersKnown = computed(() => {

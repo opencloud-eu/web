@@ -1,3 +1,4 @@
+import { OcTreeItem } from '@opencloud-eu/design-system/components'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
   eventBus,
@@ -11,7 +12,6 @@ import { mock } from 'vitest-mock-extended'
 import { defineComponent, h, onUnmounted, reactive } from 'vue'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
 import PersonalNavTree from '../../../../src/components/SidebarNavTree/PersonalNavTree.vue'
-import NavTreeNode from '../../../../src/components/SidebarNavTree/NavTreeNode.vue'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { useNavTreeSync } from '../../../../src/composables/sidebarNavTree'
 
@@ -38,8 +38,8 @@ describe('PersonalNavTree', () => {
     const { wrapper } = getWrapper({ folders: { '/': [folder('/b'), folder('/a')] } })
     await flushPromises()
 
-    const nodes = wrapper.findAllComponents(NavTreeNode)
-    expect(nodes.map((node) => node.props('resource').name)).toEqual(['a', 'b'])
+    const nodes = wrapper.findAllComponents(OcTreeItem)
+    expect(nodes.map((node) => node.find('[role="treeitem"]').text())).toEqual(['a', 'b'])
     expect(nodes.every((node) => node.props('level') === 0)).toBe(true)
     expect(wrapper.find('[role="tree"]').attributes('aria-label')).toBe('Personal folders')
   })
@@ -95,9 +95,12 @@ describe('PersonalNavTree', () => {
     await wrapper.vm.$nextTick()
 
     const children = wrapper
-      .findAllComponents(NavTreeNode)
+      .findAllComponents(OcTreeItem)
       .filter((node) => node.props('level') === 1)
-    expect(children.map((node) => node.props('resource').name)).toEqual(['created', 'existing'])
+    expect(children.map((node) => node.find('[role="treeitem"]').text())).toEqual([
+      'created',
+      'existing'
+    ])
   })
   it('keeps the subfolders of a folder expanded while open in the main view after leaving it', async () => {
     const { wrapper, route, resourcesStore } = getWrapper({
