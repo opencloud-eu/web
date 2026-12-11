@@ -12,7 +12,7 @@
     <template v-if="data">
       <oc-tree-node
         v-for="(node, index) in data"
-        :key="getId(node)"
+        :key="getNodeId(node)"
         :node="node"
         :level="0"
         :posinset="index + 1"
@@ -58,6 +58,10 @@ export interface Props {
    * @default 'id'
    */
   idKey?: string
+  /**
+   * @docs Returns what identifies a node, e.g. when that is put together from several of its properties. Takes precedence over the `idKey` prop.
+   */
+  getId?: (node: TreeNode) => TreeNodeId
   /**
    * @docs The name of the property with the text of a node. The `item` slot replaces it.
    * @default 'label'
@@ -108,6 +112,7 @@ defineOptions({ inheritAttrs: false })
 const {
   data = undefined,
   idKey = 'id',
+  getId = undefined,
   labelKey = 'label',
   childrenKey = 'children',
   getChildren = undefined,
@@ -127,10 +132,8 @@ onBeforeUpdate(() => {
 
 const expandedIds = computed(() => new Set(unref(expanded)))
 provideTreeNodes({
-  getId,
-  getChildren(node) {
-    return (getChildren ? getChildren(node) : node[childrenKey]) ?? []
-  },
+  getId: getNodeId,
+  getChildren: getNodeChildren,
   getItemProps(node) {
     return itemProps?.(node)
   },
@@ -147,24 +150,28 @@ provideTreeNodes({
   }
 })
 
-function getId(node: TreeNode) {
-  return node[idKey]
+function getNodeId(node: TreeNode): TreeNodeId {
+  return getId ? getId(node) : node[idKey]
+}
+
+function getNodeChildren(node: TreeNode): TreeNode[] {
+  return (getChildren ? getChildren(node) : node[childrenKey]) ?? []
 }
 
 function onExpand(node: TreeNode) {
-  if (!unref(expanded).includes(getId(node))) {
-    expanded.value = [...unref(expanded), getId(node)]
+  if (!unref(expanded).includes(getNodeId(node))) {
+    expanded.value = [...unref(expanded), getNodeId(node)]
   }
   emit('expand', node)
 }
 
 function onCollapse(node: TreeNode) {
-  expanded.value = unref(expanded).filter((id) => id !== getId(node))
+  expanded.value = unref(expanded).filter((id) => id !== getNodeId(node))
   emit('collapse', node)
 }
 
 function onSelect(node: TreeNode) {
-  selected.value = getId(node)
+  selected.value = getNodeId(node)
   emit('select', node)
 }
 
