@@ -1,3 +1,4 @@
+import type { MaybeRef } from 'vue'
 import { RouteLocationRaw } from 'vue-router'
 import type { Icon } from './icons'
 import type { Props as TreeItemProps } from '../components/OcTree/OcTreeItem.vue'
@@ -112,4 +113,6 @@ export type TreeNodeId = string | number
 /** returns the properties and attributes for the `oc-tree-item` of a node */
 export type TreeItemPropsGetter<T = TreeNode> = (
   node: T
-) => (Partial<TreeItemProps> & Record<string, unknown>) | undefined
+) =>
+  | ({ [K in keyof TreeItemProps]?: MaybeRef<TreeItemProps[K]> } & Record<string, unknown>)
+  | undefined

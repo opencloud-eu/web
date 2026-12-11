@@ -62,10 +62,11 @@ With `data` the tree renders its items itself and keeps track of the expanded an
 
 #### Large trees
 
-The tree only renders the nodes again that a change concerns. Three things keep that working:
+The tree only renders the nodes again that a change concerns. A few things keep that cheap:
 
 - Ids (`id-key`) that are unique and stay the same. Replacing `data` then keeps the items, the expanded nodes and the focus.
-- `item-props` and `get-children` return the same objects and functions for a node as long as nothing changed, and new ones when something did. The tree compares them with `===`.
-- What they read is reactive. The tree calls them again when that changes, not with every rendering.
+- `item-props` is called once per node and can return computed properties, e.g. `isCurrent: computed(() => ...)`. When what they read changes, only they are calculated again. Reactive state that `item-props` reads itself makes the tree call it again for every node.
+- A node that says whether it `isExpandable` isn't asked for the nodes below it (`get-children`) until it gets expanded.
+- Objects and functions that `item-props` and `get-children` return are compared with `===`: the same ones as before are no change.
 
 ::: component-api
