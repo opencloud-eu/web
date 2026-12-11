@@ -46,6 +46,20 @@ describe('useSidebarNavTreeStore', () => {
       store.setFolders(rootKey, [folder('.hidden'), folder('visible')])
       expect(store.getFolders(rootKey).map(({ name }) => name)).toEqual(['.hidden', 'visible'])
     })
+    it.each([
+      { areHiddenFilesShown: false, folders: [], expected: false },
+      { areHiddenFilesShown: false, folders: [folder('.hidden')], expected: false },
+      { areHiddenFilesShown: true, folders: [folder('.hidden')], expected: true },
+      { areHiddenFilesShown: false, folders: [folder('visible')], expected: true }
+    ])(
+      'tell whether there are visible ones: $expected for $folders.length with hidden files shown $areHiddenFilesShown',
+      ({ areHiddenFilesShown, folders, expected }) => {
+        const { store } = getWrapper({ areHiddenFilesShown })
+        expect(store.hasFolders(rootKey)).toBe(false)
+        store.setFolders(rootKey, folders)
+        expect(store.hasFolders(rootKey)).toBe(expected)
+      }
+    )
   })
 
   describe('current folder', () => {
