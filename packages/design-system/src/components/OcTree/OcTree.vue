@@ -20,19 +20,11 @@
         :id-key="idKey"
         :children-key="childrenKey"
         :get-children="getChildren"
-        :expanded="expanded"
-        :selected="selected"
         :item-props="itemProps"
         @expand="onExpand"
         @collapse="onCollapse"
         @select="onSelect"
-      >
-        <template #item="slotProps">
-          <slot name="item" v-bind="slotProps">
-            <span class="truncate" v-text="slotProps.node[labelKey]" />
-          </slot>
-        </template>
-      </oc-tree-node>
+      />
     </template>
     <slot v-else />
   </oc-list>
@@ -40,13 +32,25 @@
 </template>
 
 <script setup lang="ts">
-import { type ComponentPublicInstance, unref, useTemplateRef } from 'vue'
+import {
+  type ComponentPublicInstance,
+  type Slots as SlotsType,
+  computed,
+  h,
+  onBeforeUpdate,
+  shallowRef,
+  toDisplayString,
+  renderSlot,
+  unref,
+  useTemplateRef
+} from 'vue'
 import OcHiddenAnnouncer from '../OcHiddenAnnouncer/OcHiddenAnnouncer.vue'
 import OcList from '../OcList/OcList.vue'
 import OcTreeNode from './OcTreeNode.vue'
 import type { TreeItemPropsGetter, TreeNode, TreeNodeId } from '../../helpers'
 import { provideTreeAnnouncer } from './useTreeAnnouncer'
 import { useTreeKeyboard } from './useTreeKeyboard'
+import { provideTreeNodes } from './useTreeNodes'
 
 export interface Props {
   /**
@@ -114,10 +118,31 @@ const {
   itemProps = undefined
 } = defineProps<Props>()
 const emit = defineEmits<Emits>()
-defineSlots<Slots>()
+const slots = defineSlots<Slots>()
 
 const expanded = defineModel<TreeNodeId[]>('expanded', { default: () => [] })
 const selected = defineModel<TreeNodeId>('selected')
+
+// a slot that depends on its parent is another one after the parent rendered again
+const itemSlot = shallowRef(slots.item)
+onBeforeUpdate(() => {
+  itemSlot.value = slots.item
+})
+
+const expandedIds = computed(() => new Set(unref(expanded)))
+provideTreeNodes({
+  isExpanded(id) {
+    return unref(expandedIds).has(id)
+  },
+  isSelected(id) {
+    return unref(selected) === id
+  },
+  renderItem(props) {
+    return renderSlot({ item: unref(itemSlot) } as SlotsType, 'item', props, () => [
+      h('span', { class: 'truncate' }, toDisplayString(props.node[labelKey]))
+    ])
+  }
+})
 
 function getId(node: TreeNode) {
   return node[idKey]
