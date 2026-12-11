@@ -1,6 +1,6 @@
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { flushPromises } from '@vue/test-utils'
-import { defineComponent, ref } from 'vue'
+import { type ComponentPublicInstance, defineComponent, ref, unref } from 'vue'
 import OcTree from './OcTree.vue'
 import OcTreeItem from './OcTreeItem.vue'
 
@@ -48,7 +48,18 @@ describe('OcTree', () => {
       })
     }
 
-    function item(wrapper: ReturnType<typeof getDataWrapper>, text: string) {
+    // collects the ids of the nodes that get rendered again
+    function trackUpdatedNodes(updated: string[]) {
+      return {
+        updated(this: ComponentPublicInstance) {
+          if (this.$options.__name === 'OcTreeNode') {
+            updated.push((this.$props as { node: { id: string } }).node.id)
+          }
+        }
+      }
+    }
+
+    function item(wrapper: Pick<ReturnType<typeof getDataWrapper>, 'findAll'>, text: string) {
       return wrapper.findAll<HTMLElement>('[role="treeitem"]').find((i) => i.text() === text)
     }
 
@@ -120,7 +131,7 @@ describe('OcTree', () => {
       expect(item(wrapper, 'X').attributes('aria-expanded')).toBe('true')
       expect(item(wrapper, 'Y').attributes('aria-level')).toBe('2')
     })
-    it('renders only the node again whose children or properties changed', async () => {
+    it('calls item-props only for the nodes that a change concerns', async () => {
       const below = ref<Record<string, { id: string; label: string }[]>>({ x: [], z: [] })
       const loading = ref<Record<string, boolean>>({ x: false, y: false, z: false })
       const rendered: string[] = []
@@ -141,12 +152,146 @@ describe('OcTree', () => {
       below.value.x = [{ id: 'y', label: 'Y' }]
       await flushPromises()
       expect(item(wrapper, 'Y')).toBeDefined()
-      expect(rendered).toEqual(['x', 'y'])
+      expect(rendered).toEqual(['y'])
 
       rendered.length = 0
       loading.value.z = true
       await flushPromises()
       expect(rendered).toEqual(['z'])
+    })
+    it('renders only the nodes again that a change concerns', async () => {
+      const current = ref('a')
+      const updated: string[] = []
+      const wrapper = mount(OcTree, {
+        props: {
+          data,
+          expanded: ['a'],
+          itemProps: (node: { id: string }) => ({ isCurrent: unref(current) === node.id })
+        },
+        global: {
+          plugins: defaultPlugins(),
+          mixins: [trackUpdatedNodes(updated)]
+        }
+      })
+
+      // every node reads it, two of them get other properties from it
+      current.value = 'b'
+      await flushPromises()
+      expect(updated.sort()).toEqual(['a', 'b'])
+
+      updated.length = 0
+      await wrapper.setProps({ expanded: ['a', 'b'] })
+      expect(updated).toEqual(['b'])
+
+      updated.length = 0
+      await wrapper.setProps({ selected: 'a1' })
+      expect(updated).toEqual(['a1'])
+    })
+    it('does not render a node again for the same nodes below it in a new list', async () => {
+      const below: Record<string, { id: string; label: string }[]> = {
+        x: [{ id: 'x1', label: 'X1' }]
+      }
+      const shared = ref(0)
+      const updated: string[] = []
+      const wrapper = mount(OcTree, {
+        props: {
+          data: [
+            { id: 'x', label: 'X' },
+            { id: 'z', label: 'Z' }
+          ],
+          expanded: ['x'],
+          // reads something every node depends on and returns a new list every time
+          getChildren: (node: { id: string }) => {
+            unref(shared)
+            return [...(below[node.id] ?? [])]
+          }
+        },
+        global: {
+          plugins: defaultPlugins(),
+          mixins: [trackUpdatedNodes(updated)]
+        }
+      })
+
+      shared.value++
+      await flushPromises()
+      expect(updated).toEqual([])
+
+      // another node in a list of the same length is a change
+      below.x = [{ id: 'x2', label: 'X2' }]
+      shared.value++
+      await flushPromises()
+      expect(updated).toContain('x')
+      expect(wrapper.findAll('[role="treeitem"]').map((i) => i.text())).toContain('X2')
+    })
+    it('follows the content of the item slot when it changes with its parent', async () => {
+      const wrapper = mount(
+        defineComponent({
+          components: { OcTree },
+          props: { suffixes: { type: Array, default: () => ['one'] } },
+          setup: () => ({ data }),
+          template: `<div><oc-tree v-for="suffix in suffixes" :key="0" :data="data">
+            <template #item="{ node }">{{ node.id }} {{ suffix }}</template>
+          </oc-tree></div>`
+        }),
+        { global: { plugins: defaultPlugins() } }
+      )
+      expect(item(wrapper, 'b one')).toBeDefined()
+
+      await wrapper.setProps({ suffixes: ['two'] })
+      expect(item(wrapper, 'b two')).toBeDefined()
+    })
+    it('notices properties that replace others of the same number', async () => {
+      const current = ref(false)
+      const wrapper = getDataWrapper({
+        data: [{ id: 'x', label: 'X' }],
+        itemProps: (): { isCurrent?: boolean; isLoading?: boolean } => {
+          return unref(current) ? { isCurrent: true } : { isLoading: undefined }
+        }
+      })
+
+      current.value = true
+      await flushPromises()
+      expect(wrapper.findComponent(OcTreeItem).props('isCurrent')).toBe(true)
+    })
+    it('shows a label that is no text like a template does', () => {
+      const wrapper = getDataWrapper({ data: [{ id: 'x', label: { de: 'Ordner' } }] })
+
+      expect(wrapper.find('[role="treeitem"]').text()).toContain('"de": "Ordner"')
+    })
+    it('shows the label of a node when the item slot renders nothing for it', () => {
+      const wrapper = mount(
+        defineComponent({
+          components: { OcTree },
+          setup: () => ({ data }),
+          template: `<oc-tree :data="data">
+            <template #item="{ node }"><b v-if="node.id === 'a'">custom</b></template>
+          </oc-tree>`
+        }),
+        { global: { plugins: defaultPlugins() } }
+      )
+
+      expect(item(wrapper, 'custom')).toBeDefined()
+      expect(item(wrapper, 'B')).toBeDefined()
+    })
+    it('follows an item slot that gets added and removed', async () => {
+      const wrapper = mount(
+        defineComponent({
+          components: { OcTree },
+          props: { custom: { type: Boolean, default: false } },
+          setup: () => ({ data }),
+          template: `<oc-tree :data="data">
+            <template v-if="custom" #item="{ node }">custom {{ node.id }}</template>
+          </oc-tree>`
+        }),
+        { global: { plugins: defaultPlugins() } }
+      )
+      expect(item(wrapper, 'B')).toBeDefined()
+
+      await wrapper.setProps({ custom: true })
+      expect(item(wrapper, 'custom b')).toBeDefined()
+
+      await wrapper.setProps({ custom: false })
+      expect(item(wrapper, 'B')).toBeDefined()
     })
     it('keeps its items, the expanded nodes and the focus when the data gets replaced', async () => {
       const wrapper = mount(OcTree, {

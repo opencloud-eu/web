@@ -50,10 +50,22 @@ The fruits can be dragged into another basket. The full basket refuses them and 
 
 ### Rendering from data
 
-With `data` the tree renders its items itself. It keeps track of the expanded and the selected nodes (`v-model:expanded`, `v-model:selected`) and emits `expand` to load the nodes below a node. The nodes below a node are read from it (`children-key`), or `get-children` returns them, so they can stay in a store and only the first level is passed as `data`. Every node asks for its own, a change only renders the node it concerns again. The tree tells nodes apart by their id (`id-key`): with ids that are unique and stay the same, replacing `data` keeps the items, the expanded nodes and the focus. `item-props` gives the item of a node anything an `oc-tree-item` takes. The nodes can be of any type, `TreeItemPropsGetter` and `TreeNodeId` from the helpers type what gets passed to the tree.
+With `data` the tree renders its items itself and keeps track of the expanded and the selected nodes (`v-model:expanded`, `v-model:selected`).
 
 ::: livecode {path=/components/OcTree/data.vue}
 <<< @/components/OcTree/data.vue
 :::
+
+- `get-children` returns the nodes below a node, so they can stay in a store and only the first level is passed as `data`. Without it they are read from the node (`children-key`).
+- `item-props` gives the item of a node anything an `oc-tree-item` takes.
+- The `expand` event is the place to load the nodes below a node.
+
+#### Large trees
+
+The tree only renders the nodes again that a change concerns. Three things keep that working:
+
+- Ids (`id-key`) that are unique and stay the same. Replacing `data` then keeps the items, the expanded nodes and the focus.
+- `item-props` and `get-children` return the same objects and functions for a node as long as nothing changed, and new ones when something did. The tree compares them with `===`.
+- What they read is reactive. The tree calls them again when that changes, not with every rendering.
 
 ::: component-api
