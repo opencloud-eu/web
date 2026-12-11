@@ -1,9 +1,7 @@
 import type { Body, DefinePluginOpts, Meta, Uppy } from '@uppy/core'
 import { BasePlugin } from '@uppy/core'
-import { getDroppedFiles } from './getDroppedFiles'
 import { toArray } from '@uppy/utils'
 import { DropTargetOptions } from './types'
-import { convertToMinimalUppyFile } from '../utils'
 
 const defaultOpts = {
   target: null,
@@ -42,28 +40,7 @@ export default class DropTarget<M extends Meta, B extends Body> extends BasePlug
       }
     })
 
-    let executedDropErrorOnce = false
-    const logDropError = (error: Error): void => {
-      this.uppy.log(error, 'error')
-
-      if (!executedDropErrorOnce) {
-        this.uppy.info(error.message, 'error')
-        executedDropErrorOnce = true
-      }
-    }
-
-    const files = await getDroppedFiles(event.dataTransfer, logDropError)
-
-    if (files.length > 0) {
-      this.uppy.log('[DropTarget] Files were dropped')
-
-      try {
-        const uppyFiles = convertToMinimalUppyFile('DropTarget', files)
-        this.uppyService.addFiles(uppyFiles)
-      } catch (err) {
-        this.uppy.log(err)
-      }
-    }
+    await this.uppyService.uploadDroppedItems(event.dataTransfer)
 
     this.opts.onDrop?.(event)
     this.uppyService?.publish('drop', event)

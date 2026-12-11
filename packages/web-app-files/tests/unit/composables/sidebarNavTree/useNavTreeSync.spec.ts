@@ -355,25 +355,38 @@ describe('useNavTreeSync', () => {
   })
 
   describe('uploads', () => {
-    function uploaded(relativeFolder: string, spaceId = space.id) {
-      return { meta: { spaceId, currentFolder: '/Docs', relativeFolder } } as OcUppyFile
+    // like HandleUpload reports the folders it created, relative to the upload target /Docs
+    function createdFolder(relativeFolder: string, { spaceId = space.id, isFolder = true } = {}) {
+      return {
+        meta: { spaceId, currentFolder: '/Docs', relativeFolder, isFolder }
+      } as OcUppyFile
     }
 
-    it('reloads the folders that got new subfolders, from the upload target on', () => {
-      const { syncUpload, refreshFolder } = getWrapper()
+    it.each([
+      { relativeFolder: '', parent: '/Docs' },
+      { relativeFolder: '/Pics', parent: '/Docs/Pics' },
+      { relativeFolder: '/Pics/2024', parent: '/Docs/Pics/2024' }
+    ])(
+      'reloads the parent $parent of a folder created by an upload',
+      ({ relativeFolder, parent }) => {
+        const { subscribe, refreshFolder, uppyService } = getWrapper()
+        unsubscribes.push(subscribe())
+        const [, onUploadSuccess] = vi
+          .mocked(uppyService.subscribe)
+          .mock.calls.find(([topic]) => topic === 'uploadSuccess')
 
-      syncUpload({
-        successful: [uploaded('/Pics/2024'), uploaded('/Pics/2024'), uploaded('/Pics')],
-        failed: [uploaded('/Pics/2025')]
-      })
+        onUploadSuccess(createdFolder(relativeFolder))
 
-      const refreshed = refreshFolder.mock.calls.map(([, path]) => path).sort()
-      expect(refreshed).toEqual(['/Docs', '/Docs/Pics'])
-    })
-    it('ignores files uploaded straight into a folder and uploads into unknown spaces', () => {
-      const { syncUpload, refreshFolder } = getWrapper()
+        expect(refreshFolder).toHaveBeenCalledExactlyOnceWith(space, parent)
+      }
+    )
+    it.each([
+      { name: 'uploaded files', file: createdFolder('/Pics', { isFolder: false }) },
+      { name: 'folders of unknown spaces', file: createdFolder('/Pics', { spaceId: 'unknown' }) }
+    ])('ignores $name', ({ file }) => {
+      const { syncCreatedFolder, refreshFolder } = getWrapper()
 
-      syncUpload({ successful: [uploaded(''), uploaded('/Pics', 'unknown')], failed: [] })
+      syncCreatedFolder(file)
 
       expect(refreshFolder).not.toHaveBeenCalled()
     })
@@ -408,5 +421,5 @@ function getWrapper() {
       }
     }
   )
-  return { ...sync, navTreeStore, loadFolders, refreshFolder }
+  return { ...sync, navTreeStore, loadFolders, refreshFolder, uppyService: mocks.$uppyService }
 }

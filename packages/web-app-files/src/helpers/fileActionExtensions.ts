@@ -1,4 +1,9 @@
-import { ActionExtension, ExtensionRegistry, FileAction } from '@opencloud-eu/web-pkg'
+import {
+  ActionExtension,
+  ExtensionRegistry,
+  FileAction,
+  FileActionOptions
+} from '@opencloud-eu/web-pkg'
 import { contextActionsExtensionPoint } from '../extensionPoints'
 
 /**
@@ -12,4 +17,9 @@ export function getRegisteredFileAction(
   return extensionRegistry
     .requestExtensions<ActionExtension>(contextActionsExtensionPoint)
     .find((extension) => extension.id === id)?.action as FileAction
+}
+
+/** whether the action is offered and enabled for the options, false without an action */
+export function canRunFileAction(action: FileAction | undefined, options: FileActionOptions) {
+  return !!action && action.isVisible(options) && !action.isDisabled?.(options)
 }

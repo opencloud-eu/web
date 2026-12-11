@@ -1,7 +1,7 @@
 import { computed, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { isProjectSpaceResource, Resource } from '@opencloud-eu/web-client'
-import { AppNavigationItemDrop, useSpacesStore } from '@opencloud-eu/web-pkg'
+import { AppNavigationItemDrop, isOsFileDrag, useSpacesStore } from '@opencloud-eu/web-pkg'
 import { getNavTreeDropRefusalMessage } from '../../helpers/sidebarNavTreeDrop'
 import { useNavTreeDrop } from './useNavTreeDrop'
 
@@ -30,7 +30,8 @@ export function usePersonalNavItemDrop(): AppNavigationItemDrop {
 
 /**
  * The Spaces nav item is no drop target, but explains that items not all of one project space
- * can't go into it. It expands while a drag that could go into their space rests on it.
+ * can't go into it. It expands while a drag that could go into their space rests on it, or files
+ * of the operating system, which could go into any space.
  */
 export function useSpacesNavItemDrop(): AppNavigationItemDrop {
   const { $gettext } = useGettext()
@@ -48,6 +49,9 @@ export function useSpacesNavItemDrop(): AppNavigationItemDrop {
   }
 
   function expandsOnDragOver(event: DragEvent) {
+    if (isOsFileDrag(event)) {
+      return true
+    }
     const source = getDraggedResources(event)
     const space = source && getSourceProjectSpace(source)
     if (!space) {
