@@ -33,11 +33,7 @@ import {
   useResourceDragSource
 } from '@opencloud-eu/web-pkg'
 import { useSidebarNavTreeStore } from '../../composables/piniaStores'
-import {
-  NavTreeDropTarget,
-  useNavTreeDrop,
-  useNavTreeExpand
-} from '../../composables/sidebarNavTree'
+import { useNavTreeDrop, useNavTreeExpand } from '../../composables/sidebarNavTree'
 import { getNavTreeNodeKey } from '../../helpers/sidebarNavTree'
 import { navTreeDragDataType } from '../../helpers/sidebarNavTreeDrop'
 
@@ -54,8 +50,8 @@ interface NavTreeNode {
 defineOptions({ inheritAttrs: false })
 
 const { roots } = defineProps<{
-  /** the folders of the first level, or the roots of spaces */
-  roots: NavTreeDropTarget[]
+  /** the folders of the first level, or the roots of spaces with the space as resource */
+  roots: { space: SpaceResource; resource: Resource }[]
 }>()
 
 const navTreeStore = useSidebarNavTreeStore()
@@ -117,13 +113,13 @@ function onDragStart(event: DragEvent, resource: Resource) {
   startDrag(event, { item: resource, resources: [resource], dataType: navTreeDragDataType })
 }
 
-const getItemProps: TreeItemPropsGetter<NavTreeNode> = (node) => {
+function getItemProps(node: NavTreeNode): ReturnType<TreeItemPropsGetter<NavTreeNode>> {
   const { key, space, resource } = node
   const areFoldersKnown = navTreeStore.areFoldersKnown(key)
   return {
     to: node.to,
     // the chevron stays for folders without subfolders, they just aren't parents in the tree
-    isExpandable: !areFoldersKnown || navTreeStore.getFolders(key).length > 0,
+    isExpandable: !areFoldersKnown || navTreeStore.hasFolders(key),
     hasToggle: true,
     // the first load shows a loading state, later ones refresh the known folders silently
     isLoading: navTreeStore.isLoading(key) && !areFoldersKnown,

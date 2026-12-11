@@ -15,7 +15,7 @@ import { OcTreeItem } from '@opencloud-eu/design-system/components'
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { mock } from 'vitest-mock-extended'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref, unref } from 'vue'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
 import NavTree from '../../../../src/components/SidebarNavTree/NavTree.vue'
 import { moveFileActionExtensionId } from '../../../../src/composables/extensions/useFileActions'
@@ -205,6 +205,32 @@ describe('NavTree', () => {
     expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe('false')
     expect(useMessages().showErrorMessage).toHaveBeenCalledOnce()
   })
+  it('keeps the link and drop target of a folder while it stays the same', async () => {
+    const { wrapper, mocks } = getWrapper({ resource: folder('/a') })
+    const child = folder('/a/x')
+    mockListing(mocks, [child])
+    await toggle(wrapper)
+    const { to, drop } = wrapper.findAllComponents(OcTreeItem)[1].props()
+
+    useSidebarNavTreeStore().setFolders(key('/a'), [child])
+    await flushPromises()
+
+    const item = wrapper.findAllComponents(OcTreeItem)[1]
+    expect(item.props('to')).toBe(to)
+    expect(item.props('drop')).toBe(drop)
+  })
+  it('follows a space that got loaded again', async () => {
+    const { wrapper, roots } = getWrapper({ resource: folder('/a') })
+    const reloaded = { ...space, driveAlias: 'personal/renamed' } as SpaceResource
+    reloaded.getDriveAliasAndItem = ({ path }: Resource) => `personal/renamed${path}`
+
+    roots.value = [{ space: reloaded, resource: roots.value[0].resource }]
+    await flushPromises()
+
+    expect(wrapper.findComponent(RouterLinkStub).props('to')).toMatchObject({
+      params: { driveAliasAndItem: 'personal/renamed/a' }
+    })
+  })
   it('passes its level and position, starting collapsed without loading anything', () => {
     const { wrapper, mocks } = getWrapper({
       resource: folder('/a'),
@@ -279,6 +305,16 @@ describe('NavTree', () => {
 
       expect(event.defaultPrevented).toBe(false)
       expect(wrapper.find(selectors.announcer).text()).toBe('')
+      wrapper.unmount()
+    })
+    it('keeps the other folders of the tree drop targets for a drag of one of them', async () => {
+      const { wrapper } = getWrapper({ resource: folder('/a'), siblings: [folder('/b')] })
+      startDrag(wrapper.findAll(selectors.row)[0].element)
+      await flushPromises()
+
+      const [a, b] = wrapper.findAllComponents(OcTreeItem)
+      expect(a.props('drop')).toBeUndefined()
+      expect(b.props('drop')).toBeDefined()
       wrapper.unmount()
     })
   })
@@ -487,26 +523,30 @@ function getWrapper({
     } as unknown as RouteLocationNormalizedLoaded
   })
 
-  const roots = [resource, ...siblings].map((root) => ({ space, resource: root }))
+  const roots = ref([resource, ...siblings].map((root) => ({ space, resource: root })))
 
   return {
     mocks,
-    wrapper: mount(defineComponent({ render: () => [h(TransferSync), h(NavTree, { roots })] }), {
-      attachTo,
-      global: {
-        plugins: [
-          ...defaultPlugins({
-            piniaOptions: {
-              stubActions: false,
-              spacesState: { currentSpace: space },
-              resourcesStore: { resources: [] }
-            }
-          })
-        ],
-        mocks,
-        provide: mocks,
-        stubs: { RouterLink: RouterLinkStub }
+    roots,
+    wrapper: mount(
+      defineComponent({ render: () => [h(TransferSync), h(NavTree, { roots: unref(roots) })] }),
+      {
+        attachTo,
+        global: {
+          plugins: [
+            ...defaultPlugins({
+              piniaOptions: {
+                stubActions: false,
+                spacesState: { currentSpace: space },
+                resourcesStore: { resources: [] }
+              }
+            })
+          ],
+          mocks,
+          provide: mocks,
+          stubs: { RouterLink: RouterLinkStub }
+        }
       }
-    })
+    )
   }
 }
