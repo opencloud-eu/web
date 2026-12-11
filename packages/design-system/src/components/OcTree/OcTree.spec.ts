@@ -1,6 +1,6 @@
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { flushPromises } from '@vue/test-utils'
-import { type ComponentPublicInstance, computed, defineComponent, ref, unref } from 'vue'
+import { type ComponentPublicInstance, computed, defineComponent, inject, ref, unref } from 'vue'
 import OcTree from './OcTree.vue'
 import OcTreeItem from './OcTreeItem.vue'
 
@@ -298,6 +298,56 @@ describe('OcTree', () => {
       expect(updated.sort()).toEqual(['a', 'b'])
       expect(wrapper.findAllComponents(OcTreeItem)[1].props('isCurrent')).toBe(true)
     })
+    it('lets item-props inject, also when it is called again', async () => {
+      const suffix = ref('1')
+      const wrapper = mount(OcTree, {
+        props: {
+          data,
+          itemProps: () => ({ title: `${inject('title')} ${unref(suffix)}` })
+        },
+        global: { plugins: defaultPlugins(), provide: { title: 'Injected' } }
+      })
+      expect(wrapper.findAllComponents(OcTreeItem)[1].vm.$attrs.title).toBe('Injected 1')
+
+      suffix.value = '2'
+      await flushPromises()
+      expect(wrapper.findAllComponents(OcTreeItem)[1].vm.$attrs.title).toBe('Injected 2')
+    })
+    it('lets a computed property use what item-props injected', async () => {
+      const suffix = ref('1')
+      const wrapper = mount(OcTree, {
+        props: {
+          data,
+          itemProps: () => {
+            const title = inject('title')
+            return { title: computed(() => `${title} ${unref(suffix)}`) }
+          }
+        },
+        global: { plugins: defaultPlugins(), provide: { title: 'Injected' } }
+      })
+
+      suffix.value = '2'
+      await flushPromises()
+      expect(wrapper.findAllComponents(OcTreeItem)[1].vm.$attrs.title).toBe('Injected 2')
+    })
+    it('passes a ref for the item on as it is', () => {
+      const treeItem = ref<ComponentPublicInstance>()
+      getDataWrapper({ data: [data[1]], itemProps: () => ({ ref: treeItem }) })
+      expect(unref(treeItem)).toBeTruthy()
+    })
+    it.each([
+      { itemProps: { isExpandable: undefined }, label: 'B', isExpandable: true },
+      { itemProps: { 'is-expandable': false }, label: 'A', isExpandable: false },
+      { itemProps: { isExpandable: false }, label: 'A', isExpandable: false },
+      { itemProps: {}, label: 'B', isExpandable: false }
+    ])(
+      'lets item-props $itemProps decide whether a node is expandable',
+      ({ itemProps, label, isExpandable }) => {
+        const wrapper = getDataWrapper({ itemProps: () => itemProps })
+        const treeItem = wrapper.findAllComponents(OcTreeItem).find((i) => i.text() === label)
+        expect(treeItem.props('isExpandable')).toBe(isExpandable)
+      }
+    )
     it('calls item-props again for a node that gets replaced', async () => {
       const wrapper = getDataWrapper({
         data: [{ id: 'x', label: 'X', isLoading: false }],
