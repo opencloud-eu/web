@@ -494,6 +494,11 @@ onMounted(() => {
   @apply z-0 px-1;
 }
 
+/* vue-select fades a typed search term while the dropdown is closed, which breaks text contrast */
+.oc-select.vs--single.vs--searching:not(.vs--open):not(.vs--loading) .vs__search {
+  @apply opacity-100;
+}
+
 .oc-select .vs__actions {
   @apply gap-1 cursor-pointer;
 }
