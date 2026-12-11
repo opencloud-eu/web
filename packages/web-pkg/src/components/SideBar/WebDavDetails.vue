@@ -55,7 +55,7 @@ const webDavPath = computed(() => {
   return encodePath(unref(resource).webDavPath)
 })
 const webDavUrl = computed(() => {
-  return space?.getWebDavUrl({ path: unref(resource).path })
+  return space?.getWebDavUrl({ path: encodePath(unref(resource).path) })
 })
 
 function announceCopied() {
