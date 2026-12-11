@@ -205,6 +205,26 @@ describe('NavTree', () => {
     expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe('false')
     expect(useMessages().showErrorMessage).toHaveBeenCalledOnce()
   })
+  it('keeps the link and drop target of the folders when the list of them gets replaced', async () => {
+    const { wrapper, roots } = getWrapper({ resource: folder('/a'), siblings: [folder('/b')] })
+    const before = wrapper
+      .findAllComponents(OcTreeItem)
+      .map((item) => ({ to: item.props('to'), drop: item.props('drop') }))
+
+    roots.value = unref(roots).map((root) => ({ ...root }))
+    useResourcesStore().currentFolder = folder('/b')
+    await flushPromises()
+
+    const items = wrapper.findAllComponents(OcTreeItem)
+    items.forEach((item, index) => {
+      expect(item.props('to')).toBe(before[index].to)
+      expect(item.props('drop')).toBe(before[index].drop)
+    })
+  })
+  it('is a drop target without an id as long as nothing else is dragged', () => {
+    const { wrapper } = getWrapper({ resource: { ...folder('/a'), id: undefined } as Resource })
+    expect(wrapper.findComponent(OcTreeItem).props('drop')).toBeDefined()
+  })
   it('keeps the link and drop target of a folder while it stays the same', async () => {
     const { wrapper, mocks } = getWrapper({ resource: folder('/a') })
     const child = folder('/a/x')
@@ -224,7 +244,7 @@ describe('NavTree', () => {
     const reloaded = { ...space, driveAlias: 'personal/renamed' } as SpaceResource
     reloaded.getDriveAliasAndItem = ({ path }: Resource) => `personal/renamed${path}`
 
-    roots.value = [{ space: reloaded, resource: roots.value[0].resource }]
+    roots.value = [{ space: reloaded, resource: unref(roots)[0].resource }]
     await flushPromises()
 
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toMatchObject({
