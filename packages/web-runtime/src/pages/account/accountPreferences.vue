@@ -219,16 +219,8 @@ const languageOptions = Object.keys(supportedLanguages).map((langCode) => ({
   value: langCode
 }))
 
-const isLoading = computed(() => {
-  return (
-    loadValuesListTask.isRunning ||
-    !loadValuesListTask.last ||
-    loadAccountBundleTask.isRunning ||
-    !loadAccountBundleTask.last ||
-    loadGraphUserTask.isRunning ||
-    !loadGraphUserTask.last
-  )
-})
+// only the initial load replaces the page, reloads must not unmount the focused control
+const isLoading = ref(true)
 const showNotifications = computed(() => authStore.userContextReady)
 const showChangePassword = computed(() => {
   return authStore.userContextReady && !capabilityStore.graphUsersChangeSelfPasswordDisabled
@@ -566,6 +558,7 @@ onMounted(async () => {
   await loadAccountBundleTask.perform()
   await loadValuesListTask.perform()
   await loadGraphUserTask.perform()
+  isLoading.value = false
 
   selectedLanguageValue.value = unref(languageOptions)?.find(
     (languageOption) =>

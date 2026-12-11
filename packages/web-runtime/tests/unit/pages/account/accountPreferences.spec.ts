@@ -253,6 +253,22 @@ describe('account preferences page', () => {
         { signal: expect.any(AbortSignal) }
       )
     })
+
+    it('keeps the language select rendered while refetching settings bundles', async () => {
+      const { wrapper, mocks } = getWrapper({})
+      await blockLoadingState(wrapper)
+
+      mocks.$clientService.graphAuthenticated.users.editMe.mockResolvedValueOnce(undefined)
+      mocks.$clientService.httpAuthenticated.post.mockReturnValueOnce(new Promise(() => {}))
+      await (wrapper.vm as any).updateSelectedLanguage({ value: 'en' } as LanguageOption)
+
+      expect(mocks.$clientService.httpAuthenticated.post).toHaveBeenLastCalledWith(
+        '/api/v0/settings/bundles-list',
+        {},
+        { signal: expect.any(AbortSignal) }
+      )
+      expect(wrapper.find('[data-testid="language"]').exists()).toBe(true)
+    })
   })
 
   describe('Method "updateViewOptionsWebDavDetails', () => {
