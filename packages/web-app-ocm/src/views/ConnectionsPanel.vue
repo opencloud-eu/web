@@ -42,6 +42,14 @@
           </template>
         </no-content-message>
         <oc-table v-else :fields="fields" :data="connections" :highlighted="highlightedConnections">
+          <template #display_nameHeader>
+            <span v-text="$gettext('User')" />
+            <oc-contextual-helper class="ps-1" v-bind="userHelperContent" />
+          </template>
+          <template #idpHeader>
+            <span v-text="$gettext('Institution')" />
+            <oc-contextual-helper class="ps-1" v-bind="institutionHelperContent" />
+          </template>
           <template #actions="{ item }">
             <oc-button appearance="raw" class="p-2" @click="deleteConnection(item)">
               <oc-icon name="delete-bin-5" fill-type="line" size-class="size-5" />
@@ -93,7 +101,8 @@ const fields = computed<FieldType[]>(() => {
     {
       name: 'display_name',
       title: $gettext('User'),
-      alignH: 'left'
+      alignH: 'left',
+      headerType: 'slot'
     },
     {
       name: 'mail',
@@ -103,7 +112,8 @@ const fields = computed<FieldType[]>(() => {
     {
       name: 'idp',
       title: $gettext('Institution'),
-      alignH: 'right'
+      alignH: 'right',
+      headerType: 'slot'
     },
     {
       name: 'actions',
@@ -124,6 +134,18 @@ const helperContent = computed(() => {
     title: $gettext('Federated connections')
   }
 })
+
+const userHelperContent = computed(() => ({
+  text: $gettext(
+    'The person at the partner instance you are connected with. You can share with each other.'
+  ),
+  title: $gettext('User')
+}))
+
+const institutionHelperContent = computed(() => ({
+  text: $gettext('The address of the partner instance the user belongs to.'),
+  title: $gettext('Institution')
+}))
 
 const toSharedWithMe = () => {
   router.push({ name: 'files-shares-with-me', query: { q_shareType: ShareTypes.remote.key } })

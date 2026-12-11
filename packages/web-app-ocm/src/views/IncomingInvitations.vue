@@ -30,6 +30,11 @@
             <span v-else-if="provider" v-text="provider" />
             <span v-else v-text="$gettext('invalid invite token')" />
           </div>
+          <p
+            v-if="isOwnToken"
+            class="text-role-error mt-1"
+            v-text="$gettext('You cannot accept your own invitation.')"
+          />
         </div>
         <oc-button
           size="small"
@@ -50,6 +55,7 @@ import { computed, ref, unref } from 'vue'
 import { useRoute, useRouter } from '@opencloud-eu/web-pkg'
 import { useGettext } from 'vue3-gettext'
 import { useInvitationAcceptance } from '../composables/useInvitationAcceptance'
+import { useInviteTokensStore } from '../composables/piniaStores/inviteTokens'
 
 const emit = defineEmits<{
   (e: 'highlightNewConnections'): void
@@ -60,6 +66,7 @@ const route = useRoute()
 const { $gettext } = useGettext()
 
 const { acceptInvitation } = useInvitationAcceptance()
+const inviteTokensStore = useInviteTokensStore()
 
 const token = ref<string>(undefined)
 const decodedToken = ref<string>(undefined)
@@ -77,8 +84,10 @@ const helperContent = computed(() => {
 
 const isAccepting = ref(false)
 
+const isOwnToken = computed(() => inviteTokensStore.isOwnToken(unref(decodedToken)))
+
 const acceptInvitationButtonDisabled = computed(() => {
-  return !unref(decodedToken) || !unref(provider) || unref(isAccepting)
+  return !unref(decodedToken) || !unref(provider) || unref(isOwnToken) || unref(isAccepting)
 })
 
 const acceptInvite = async () => {

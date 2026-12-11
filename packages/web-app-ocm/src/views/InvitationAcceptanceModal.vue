@@ -37,6 +37,11 @@
               <span class="ms-2 font-mono" v-text="token" />
             </div>
           </div>
+          <p
+            v-if="isOwnToken"
+            class="text-role-error mt-2"
+            v-text="$gettext('You cannot accept your own invitation.')"
+          />
         </div>
       </div>
     </template>
@@ -44,9 +49,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, unref } from 'vue'
 import { AppLoadingSpinner } from '@opencloud-eu/web-pkg'
 import { useInvitationAcceptance } from '../composables/useInvitationAcceptance'
+import { useInviteTokensStore } from '../composables/piniaStores/inviteTokens'
 
 const { showModal, token, provider } = defineProps<{
   showModal: boolean
@@ -65,8 +71,12 @@ const {
   validateParameters
 } = useInvitationAcceptance()
 
+const inviteTokensStore = useInviteTokensStore()
+
+const isOwnToken = computed(() => inviteTokensStore.isOwnToken(token))
+
 const acceptButtonDisabled = computed(() => {
-  return loading.value || !token || !provider
+  return loading.value || !token || !provider || unref(isOwnToken)
 })
 
 const acceptInvitation = async () => {
