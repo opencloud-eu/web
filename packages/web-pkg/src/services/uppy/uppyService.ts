@@ -6,7 +6,7 @@ import { Language } from 'vue3-gettext'
 import { omit } from 'lodash-es'
 import { eventBus } from '../eventBus'
 import DropTarget from './DropTarget/plugin'
-import { Resource, urlJoin } from '@opencloud-eu/web-client'
+import { Resource, SpaceResource, urlJoin } from '@opencloud-eu/web-client'
 import { generateFileID, Body, MinimalRequiredUppyFile } from '@uppy/utils'
 
 export type UppyServiceTopics =
@@ -70,6 +70,11 @@ export type OcUppyMeta = {
 }
 export type OcUppyBody = Body
 
+export type UploadTarget = {
+  space: SpaceResource
+  folder: Resource
+}
+
 // Meta fields safe to put in the tus `Upload-Metadata` header. This should
 // only include fields that are part of the TUS spec.
 export const TUS_ALLOWED_META_FIELDS: (keyof OcUppyMeta)[] = ['name', 'mtime']
@@ -95,6 +100,7 @@ export class UppyService {
   uppy: Uppy<OcUppyMeta, OcUppyBody>
   uploadInputs: HTMLInputElement[] = []
   uploadFolderMap: Record<string, Resource> = {}
+  private uploadSpaceMap: Record<string, SpaceResource> = {}
   private heldBackFiles = new Map<string, OcUppyFile>()
   private runningUploadIds?: {
     currentUploads: State<OcUppyMeta, OcUppyBody>['currentUploads']
@@ -445,19 +451,36 @@ export class UppyService {
   }
 
   /**
-   * Set a specific upload folder for an upload. The HandleUpload plugin
-   * checks, if a specific folder has been specified as upload destination.
-   * If not, it falls back to the current folder.
+   * Sets the space and folder an upload goes into. The HandleUpload plugin
+   * falls back to the current space and folder for uploads without a target.
    * The uploadId needs to be set within the meta object of the upload files
-   * for the plugin to connect an upload to its destination folder.
+   * for the plugin to connect an upload to its target.
+   **/
+  setUploadTarget(uploadId: string, { space, folder }: UploadTarget) {
+    this.uploadFolderMap[uploadId] = folder
+    this.uploadSpaceMap[uploadId] = space
+  }
+
+  getUploadTarget(uploadId: string): Partial<UploadTarget> | undefined {
+    if (!this.uploadFolderMap[uploadId]) {
+      return undefined
+    }
+    return { space: this.uploadSpaceMap[uploadId], folder: this.uploadFolderMap[uploadId] }
+  }
+
+  /**
+   * Sets the folder in the current space an upload goes into, see setUploadTarget.
    **/
   setUploadFolder(uploadId: string, folder: Resource) {
     this.uploadFolderMap[uploadId] = folder
   }
 
+  removeUploadTarget(uploadId: string) {
+    delete this.uploadFolderMap[uploadId]
+    delete this.uploadSpaceMap[uploadId]
+  }
+
   removeUploadFolder(uploadId: string) {
-    if (this.uploadFolderMap[uploadId]) {
-      delete this.uploadFolderMap[uploadId]
-    }
+    this.removeUploadTarget(uploadId)
   }
 }

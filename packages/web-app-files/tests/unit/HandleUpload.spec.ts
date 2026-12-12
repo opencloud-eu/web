@@ -14,15 +14,21 @@ import {
   useExtensionRegistry,
   useResourcesStore,
   resolveVaultEngine,
+  getVaultClaim,
   getVaultNameMaxBytes,
+  VaultClaim,
   VaultEngine,
   OcUppyFile,
   OcUppyMeta,
-  OcUppyBody
+  OcUppyBody,
+  UploadTarget,
+  useAuthStore
 } from '@opencloud-eu/web-pkg'
 import { Language } from 'vue3-gettext'
 import { omit } from 'lodash-es'
 import { createTestingPinia } from '@opencloud-eu/web-test-helpers'
+import { ListFilesResult } from '@opencloud-eu/web-client/webdav'
+import { UploadResourceConflict } from '../../src/helpers/resource/actions'
 
 let getConflictsMock = vi.fn()
 let displayOverwriteDialogMock = vi.fn()
@@ -40,7 +46,8 @@ vi.mock('../../src/helpers/resource/actions', async (importOriginal) => {
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   resolveVaultEngine: vi.fn(),
-  getVaultNameMaxBytes: vi.fn()
+  getVaultNameMaxBytes: vi.fn(),
+  getVaultClaim: vi.fn()
 }))
 
 type UppyPlugin = UnknownPlugin<OcUppyMeta, OcUppyBody, Record<string, unknown>>
@@ -62,7 +69,10 @@ describe('HandleUpload', () => {
       mocks.uppy.getPlugin.mockReturnValue(mock<UppyPlugin>())
       const fileToUpload = mock<OcUppyFile>({ name: 'name' })
       const uploadFolder = mock<Resource>({ id: '1', path: '/' })
-      const processedFiles = instance.prepareFiles([fileToUpload], uploadFolder)
+      const processedFiles = instance.prepareFiles(
+        [fileToUpload],
+        uploadTarget(mocks, uploadFolder)
+      )
 
       const route = unref(mocks.opts.route)
 
@@ -85,7 +95,10 @@ describe('HandleUpload', () => {
       mocks.uppy.getPlugin.mockReturnValue(mock<UppyPlugin>())
       const fileToUpload = mock<OcUppyFile>({ name: 'name', type: 'directory' })
       const uploadFolder = mock<Resource>({ id: '1', path: '/' })
-      const processedFiles = instance.prepareFiles([fileToUpload], uploadFolder)
+      const processedFiles = instance.prepareFiles(
+        [fileToUpload],
+        uploadTarget(mocks, uploadFolder)
+      )
 
       expect(processedFiles[0].meta.relativeFolder).toEqual(`/${fileToUpload.name}`)
     })
@@ -102,7 +115,10 @@ describe('HandleUpload', () => {
         data: { lastModified } as File
       })
       const uploadFolder = mock<Resource>({ id: '1', path: '/' })
-      const processedFiles = instance.prepareFiles([fileToUpload], uploadFolder)
+      const processedFiles = instance.prepareFiles(
+        [fileToUpload],
+        uploadTarget(mocks, uploadFolder)
+      )
 
       expect(processedFiles[0].meta.name).toEqual(fileToUpload.name)
       expect(processedFiles[0].meta.mtime).toEqual(lastModified / 1000)
@@ -113,7 +129,10 @@ describe('HandleUpload', () => {
       const lastModified = 1_700_000_000_000
       const fileToUpload = mock<OcUppyFile>({ name: 'name', data: { lastModified } as File })
 
-      const [processedFile] = instance.prepareFiles([fileToUpload], mock<Resource>({ path: '/' }))
+      const [processedFile] = instance.prepareFiles(
+        [fileToUpload],
+        uploadTarget(mocks, mock<Resource>({ path: '/' }))
+      )
 
       expect(processedFile.meta.mtime).toEqual(lastModified / 1000)
       expect(processedFile.tus).not.toHaveProperty('allowedMetaFields')
@@ -127,7 +146,10 @@ describe('HandleUpload', () => {
       mocks.uppy.getPlugin.mockReturnValue(mock<UppyPlugin>())
       const fileToUpload = mock<OcUppyFile>({ name: 'name', data })
 
-      const [processedFile] = instance.prepareFiles([fileToUpload], mock<Resource>({ path: '/' }))
+      const [processedFile] = instance.prepareFiles(
+        [fileToUpload],
+        uploadTarget(mocks, mock<Resource>({ path: '/' }))
+      )
 
       expect(processedFile.meta).not.toHaveProperty('mtime')
       expect(processedFile.tus.allowedMetaFields).toEqual(['name'])
@@ -139,11 +161,14 @@ describe('HandleUpload', () => {
       vaultEngine.encryptPath.mockResolvedValue('encrypted')
       vaultEngine.encryptContent.mockReturnValue(new Blob(['cipher']).stream())
       const fileToUpload = mock<OcUppyFile>({ name: 'name', type: 'text/plain', data: new Blob() })
-      const [preparedFile] = instance.prepareFiles([fileToUpload], mock<Resource>({ path: '/' }))
+      const [preparedFile] = instance.prepareFiles(
+        [fileToUpload],
+        uploadTarget(mocks, mock<Resource>({ path: '/' }))
+      )
 
       const [encryptedFile] = await (instance as any).applyVaultEncryption(
         [preparedFile],
-        mock<Resource>({ path: '/' }),
+        uploadTarget(mocks, mock<Resource>({ path: '/' })),
         vaultEngine
       )
 
@@ -161,7 +186,7 @@ describe('HandleUpload', () => {
         mock<OcUppyFile>({ id: name, name, type: 'text/plain', data: {} as File })
       )
       const uploadFolder = mock<Resource>({ id: '1', path: '/' })
-      const processedFiles = instance.prepareFiles(filesToUpload, uploadFolder)
+      const processedFiles = instance.prepareFiles(filesToUpload, uploadTarget(mocks, uploadFolder))
 
       expect(processedFiles.map(({ xhrUpload }) => xhrUpload.endpoint)).toEqual([
         'https://public/a.txt',
@@ -180,7 +205,10 @@ describe('HandleUpload', () => {
       mocks.opts.clientService.webdav.createFolder.mockResolvedValue(createdFolder)
 
       const uploadFolder = mock<Resource>({ id: '1', path: '/' })
-      const { filesToUpload } = await instance.createDirectoryTree([fileToUpload], uploadFolder)
+      const { filesToUpload } = await instance.createDirectoryTree(
+        [fileToUpload],
+        uploadTarget(mocks, uploadFolder)
+      )
 
       expect(mocks.opts.uppyService.publish).toHaveBeenCalledWith(
         'uploadSuccess',
@@ -222,7 +250,10 @@ describe('HandleUpload', () => {
       const fileToUpload = mock<OcUppyFile>({ name: 'name', meta: { relativeFolder } })
       mocks.opts.clientService.webdav.createFolder.mockRejectedValue({})
 
-      const { filesToUpload } = await instance.createDirectoryTree([fileToUpload], mock<Resource>())
+      const { filesToUpload } = await instance.createDirectoryTree(
+        [fileToUpload],
+        uploadTarget(mocks, mock<Resource>())
+      )
 
       expect(mocks.opts.uppyService.publish).toHaveBeenCalledWith('uploadError', expect.anything())
       expect(filesToUpload.length).toBe(0)
@@ -236,9 +267,11 @@ describe('HandleUpload', () => {
       mocks.opts.clientService.webdav.createFolder.mockRejectedValue({ statusCode: 405 })
 
       const uploadFolder = mock<Resource>({ id: '1', path: '/' })
-      const { filesToUpload } = await instance.createDirectoryTree([fileToUpload], uploadFolder, [
-        folderName
-      ])
+      const { filesToUpload } = await instance.createDirectoryTree(
+        [fileToUpload],
+        uploadTarget(mocks, uploadFolder),
+        [folderName]
+      )
 
       expect(mocks.opts.uppyService.publish).toHaveBeenCalledWith(
         'uploadSuccess',
@@ -263,7 +296,11 @@ describe('HandleUpload', () => {
 
       const uploadFolder = mock<Resource>({ id: '1', path: '/' })
       // mergedFolders is empty - user did not choose merge
-      const { filesToUpload } = await instance.createDirectoryTree([fileToUpload], uploadFolder, [])
+      const { filesToUpload } = await instance.createDirectoryTree(
+        [fileToUpload],
+        uploadTarget(mocks, uploadFolder),
+        []
+      )
 
       expect(mocks.opts.uppyService.publish).not.toHaveBeenCalledWith(
         'uploadSuccess',
@@ -286,7 +323,7 @@ describe('HandleUpload', () => {
       const uploadFolder = mock<Resource>({ id: '1', path: '/' })
       const { filesToUpload, folderFiles } = await instance.createDirectoryTree(
         [fileToUpload],
-        uploadFolder
+        uploadTarget(mocks, uploadFolder)
       )
 
       expect(mocks.opts.clientService.webdav.createFolder).toHaveBeenCalledTimes(1)
@@ -301,7 +338,10 @@ describe('HandleUpload', () => {
       )
       mocks.opts.clientService.webdav.createFolder.mockResolvedValue(mock<Resource>())
 
-      await instance.createDirectoryTree(files, mock<Resource>({ id: '1', path: '/' }))
+      await instance.createDirectoryTree(
+        files,
+        uploadTarget(mocks, mock<Resource>({ id: '1', path: '/' }))
+      )
 
       const paths = mocks.opts.clientService.webdav.createFolder.mock.calls.map(
         ([, { path }]) => path
@@ -324,7 +364,10 @@ describe('HandleUpload', () => {
         return mock<Resource>()
       })
 
-      await instance.createDirectoryTree(files, mock<Resource>({ id: '1', path: '/' }))
+      await instance.createDirectoryTree(
+        files,
+        uploadTarget(mocks, mock<Resource>({ id: '1', path: '/' }))
+      )
 
       expect(mocks.opts.clientService.webdav.createFolder).toHaveBeenCalledTimes(20)
       expect(maxRunning).toBe(5)
@@ -344,7 +387,10 @@ describe('HandleUpload', () => {
         return Promise.resolve(mock<Resource>())
       })
 
-      await instance.createDirectoryTree(files, mock<Resource>({ id: '1', path: '/' }))
+      await instance.createDirectoryTree(
+        files,
+        uploadTarget(mocks, mock<Resource>({ id: '1', path: '/' }))
+      )
 
       expect(announcedBeforeCreation).toEqual(files.map((_, i) => `folder${i}`))
       const announcedRootFolders = publish.mock.calls
@@ -367,7 +413,7 @@ describe('HandleUpload', () => {
 
       await instance.createDirectoryTree(
         files,
-        mock<Resource>({ id: '1', path: '/' }),
+        uploadTarget(mocks, mock<Resource>({ id: '1', path: '/' })),
         [],
         cancelController.signal
       )
@@ -388,7 +434,7 @@ describe('HandleUpload', () => {
 
       const { filesToUpload } = await instance.createDirectoryTree(
         files,
-        mock<Resource>({ id: '1', path: '/' })
+        uploadTarget(mocks, mock<Resource>({ id: '1', path: '/' }))
       )
 
       const paths = mocks.opts.clientService.webdav.createFolder.mock.calls.map(
@@ -914,24 +960,6 @@ describe('HandleUpload', () => {
           encryptSpy.mock.invocationCallOrder[0]
         )
       })
-      it('does not check for conflicts if uploads target a non-current folder', async () => {
-        // setUploadFolder was used to redirect uploads to a folder other than the
-        // user's current one. getConflicts can only check the current folder, so
-        // running it here would only produce false positives.
-        const { instance } = getWrapper({
-          uploadFolderForId: {
-            'upload-1': mock<Resource>({ path: '/elsewhere', storageId: 'space-1' })
-          }
-        })
-        // relativePath empty so prepareFiles' dirname() call short-circuits via
-        // the `!relativeFilePath` branch instead of crashing on a Mock value.
-        const file = mock<OcUppyFile>({
-          name: 'name',
-          meta: { uploadId: 'upload-1', relativePath: '' }
-        })
-        await instance.handleUpload([file])
-        expect(getConflictsMock).not.toHaveBeenCalled()
-      })
       it('does not start upload if all files were skipped in conflict handling', async () => {
         const file = mock<OcUppyFile>({ id: 'skipped', name: 'name' })
         const { instance, mocks } = getWrapper({ conflicts: [{}], conflictHandlerResult: [] })
@@ -1139,6 +1167,256 @@ describe('HandleUpload', () => {
         expect(mocks.opts.uppyService.uploadFiles).toHaveBeenCalled()
       })
     })
+    describe('upload target', () => {
+      function setup({
+        space = {},
+        children = [] as Resource[],
+        withTargetSpace = true,
+        folder = mock<Resource>({ id: 'target-folder', path: '/target folder' })
+      }: {
+        folder?: Resource
+        space?: Partial<SpaceResource>
+        children?: Resource[]
+        withTargetSpace?: boolean
+      } = {}) {
+        const targetSpace = mock<SpaceResource>({
+          id: 'target-space',
+          name: 'Target',
+          driveAlias: 'project/target',
+          driveType: 'project',
+          spaceQuota: { remaining: 100 },
+          isOwner: () => true,
+          getWebDavUrl: ({ path }: { path: string }) => `https://dav/target-space${path}`,
+          getDriveAliasAndItem: ({ path }: Resource) => `project/target${path}`,
+          ...space
+        })
+        const targetFolder = folder
+        const { instance, mocks } = getWrapper({
+          spaces: [targetSpace],
+          uploadTargets: {
+            'upload-1': { ...(withTargetSpace && { space: targetSpace }), folder: targetFolder }
+          }
+        })
+        mocks.uppy.getPlugin.mockReturnValue(mock<UppyPlugin>())
+        mocks.opts.clientService.webdav.listFiles.mockResolvedValue(
+          mock<ListFilesResult>({ children })
+        )
+        unref(mocks.opts.route).name = 'files-common-favorites'
+        const showErrorMessageSpy = vi.spyOn(mocks.opts.messageStore, 'showErrorMessage')
+        return { instance, mocks, targetSpace, targetFolder, showErrorMessageSpy }
+      }
+      function targetFile(name: string, { size = 1, relativePath = '' } = {}) {
+        return {
+          id: name,
+          name,
+          type: 'text/plain',
+          data: { size, lastModified: 0 } as File,
+          meta: { uploadId: 'upload-1', relativePath }
+        } as unknown as OcUppyFile
+      }
+      function uploadedFiles(mocks: ReturnType<typeof getWrapper>['mocks']) {
+        return mocks.opts.uppyService.publish.mock.calls
+          .filter(([topic]) => topic === 'addedForUpload')
+          .flatMap(([, files]) => files as OcUppyFile[])
+      }
+
+      it('uploads into the target space and folder', async () => {
+        const { instance, mocks } = setup()
+
+        await instance.handleUpload([targetFile('a.txt')])
+
+        const [file] = uploadedFiles(mocks)
+        expect(file.tus.endpoint).toBe('https://dav/target-space/target%20folder')
+        expect(file.meta).toMatchObject({
+          spaceId: 'target-space',
+          currentFolder: '/target folder',
+          currentFolderId: 'target-folder'
+        })
+        expect(mocks.opts.uppyService.uploadFiles).toHaveBeenCalled()
+        expect(mocks.opts.uppyService.removeUploadTarget).toHaveBeenCalledWith('upload-1')
+      })
+      it('falls back to the current space for a target without a space', async () => {
+        const { instance, mocks } = setup({ withTargetSpace: false })
+
+        await instance.handleUpload([targetFile('a.txt')])
+
+        const [file] = uploadedFiles(mocks)
+        expect(file.meta.spaceId).toBe(unref(mocks.opts.space).id)
+        expect(file.meta.currentFolder).toBe('/target folder')
+      })
+      it.each([
+        {
+          space: { driveType: 'project' },
+          guest: false,
+          route: { routeName: 'files-spaces-generic', routeShareId: '' }
+        },
+        {
+          space: { driveType: 'share', id: 'share-id' },
+          guest: false,
+          route: { routeName: 'files-spaces-generic', routeShareId: 'share-id' }
+        },
+        {
+          space: { driveType: 'share', id: 'share-id' },
+          guest: true,
+          route: { routeName: 'files-guest-link', routeShareId: 'share-id' }
+        },
+        {
+          space: { driveType: 'public' },
+          guest: false,
+          route: { routeName: 'files-public-link', routeShareId: '' }
+        }
+      ])(
+        'links the upload info to the target folder in a $space.driveType space (guest: $guest)',
+        ({ space, guest, route }) => {
+          const { instance, mocks } = setup({ space })
+          mocks.opts.authStore.guestContextReady = guest
+          mocks.opts.authStore.userContextReady = !guest
+
+          const [file] = instance.prepareFiles(
+            [targetFile('a.txt')],
+            instance.getUploadTarget('upload-1')
+          )
+
+          expect(file.meta).toMatchObject({
+            ...route,
+            routeDriveAliasAndItem: 'project/target/target folder'
+          })
+        }
+      )
+      it('creates the folders of a folder upload in the target folder', async () => {
+        const { instance, mocks, targetSpace } = setup()
+        mocks.opts.clientService.webdav.createFolder.mockResolvedValue(mock<Resource>())
+
+        await instance.handleUpload([targetFile('a.txt', { relativePath: '/dir/a.txt' })])
+
+        expect(mocks.opts.clientService.webdav.createFolder).toHaveBeenCalledWith(targetSpace, {
+          path: '/target folder/dir',
+          fetchFolder: true
+        })
+      })
+      it('checks for conflicts against the contents of the target folder', async () => {
+        const children = [mock<Resource>({ name: 'a.txt' })]
+        const { instance, mocks, targetSpace } = setup({ children })
+
+        await instance.handleUpload([targetFile('a.txt')])
+
+        expect(mocks.opts.clientService.webdav.listFiles).toHaveBeenCalledWith(targetSpace, {
+          path: '/target folder'
+        })
+        expect(UploadResourceConflict).toHaveBeenCalledWith(
+          { resources: children },
+          expect.anything()
+        )
+        expect(getConflictsMock).toHaveBeenCalled()
+      })
+      it('checks for conflicts against the loaded resources if the target is the current folder', async () => {
+        const { instance, mocks } = getWrapper({
+          uploadTargets: { 'upload-1': { folder: mock<Resource>({ path: '/' }) } }
+        })
+
+        await instance.handleUpload([targetFile('a.txt')])
+
+        expect(mocks.opts.clientService.webdav.listFiles).not.toHaveBeenCalled()
+        expect(UploadResourceConflict).toHaveBeenCalledWith(
+          mocks.opts.resourcesStore,
+          expect.anything()
+        )
+      })
+      it('loads the target folder if it has the current path in another space', async () => {
+        const { instance, mocks, targetSpace } = setup({
+          folder: mock<Resource>({ id: 'root', path: '/' })
+        })
+
+        await instance.handleUpload([targetFile('a.txt')])
+
+        expect(mocks.opts.clientService.webdav.listFiles).toHaveBeenCalledWith(targetSpace, {
+          path: '/'
+        })
+        const [file] = uploadedFiles(mocks)
+        expect(file.meta).toMatchObject({
+          routeName: 'files-spaces-generic',
+          routeDriveAliasAndItem: 'project/target/'
+        })
+      })
+      it('does not upload if the target folder cannot be loaded', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const { instance, mocks, showErrorMessageSpy } = setup()
+        mocks.opts.clientService.webdav.listFiles.mockRejectedValue(new Error('not found'))
+
+        await instance.handleUpload([targetFile('a.txt')])
+
+        expect(showErrorMessageSpy).toHaveBeenCalled()
+        expect(mocks.opts.uppyService.uploadFiles).not.toHaveBeenCalled()
+        expect(mocks.opts.uppyService.removeUploadTarget).toHaveBeenCalledWith('upload-1')
+      })
+      it('does not continue if all uploads were cancelled while loading the target folder', async () => {
+        const { instance, mocks } = setup()
+        mocks.opts.clientService.webdav.listFiles.mockImplementation(() => {
+          const [, onCancel] = mocks.uppy.on.mock.calls.find(([event]) => event === 'cancel-all')
+          ;(onCancel as () => void)()
+          return Promise.resolve(mock<ListFilesResult>({ children: [] }))
+        })
+
+        await instance.handleUpload([targetFile('a.txt')])
+
+        expect(getConflictsMock).not.toHaveBeenCalled()
+        expect(mocks.opts.uppyService.uploadFiles).not.toHaveBeenCalled()
+      })
+      it('checks the quota of the target space outside of a folder view', async () => {
+        const { instance, mocks, showErrorMessageSpy } = setup()
+
+        await instance.handleUpload([targetFile('big.txt', { size: 150 })])
+
+        expect(showErrorMessageSpy).toHaveBeenCalled()
+        expect(mocks.opts.uppyService.uploadFiles).not.toHaveBeenCalled()
+      })
+      it('subtracts the size of a replaced file in the target folder from the upload size', async () => {
+        const { instance, mocks, showErrorMessageSpy } = setup({
+          children: [mock<Resource>({ name: 'big.txt', size: 100 })]
+        })
+        getConflictsMock.mockReturnValue([{}])
+        displayOverwriteDialogMock.mockImplementation((files: OcUppyFile[]) =>
+          Promise.resolve({ files, mergedFolders: [] })
+        )
+
+        await instance.handleUpload([targetFile('big.txt', { size: 150 })])
+
+        expect(showErrorMessageSpy).not.toHaveBeenCalled()
+        expect(mocks.opts.uppyService.uploadFiles).toHaveBeenCalled()
+      })
+      it('resolves the vault engine for the target folder', async () => {
+        const { instance, mocks, targetSpace } = setup()
+
+        await instance.handleUpload([targetFile('a.txt')])
+
+        expect(resolveVaultEngine).toHaveBeenCalledWith(
+          mocks.opts.extensionRegistry,
+          targetSpace,
+          '/target folder'
+        )
+      })
+      it('only reports the locked vault if names are too long for it', async () => {
+        const { instance, mocks, showErrorMessageSpy } = setup()
+        vi.mocked(getVaultClaim).mockReturnValueOnce(mock<VaultClaim>())
+        vi.mocked(getVaultNameMaxBytes).mockReturnValueOnce(10)
+
+        await instance.handleUpload([targetFile('x'.repeat(11)), targetFile('ok.txt')])
+
+        expect(showErrorMessageSpy).toHaveBeenCalledOnce()
+        expect(mocks.opts.clientService.webdav.listFiles).not.toHaveBeenCalled()
+        expect(mocks.opts.uppyService.uploadFiles).not.toHaveBeenCalled()
+      })
+      it('does not upload into a locked vault', async () => {
+        const { instance, mocks, showErrorMessageSpy } = setup()
+        vi.mocked(getVaultClaim).mockReturnValueOnce(mock<VaultClaim>())
+
+        await instance.handleUpload([targetFile('a.txt')])
+
+        expect(showErrorMessageSpy).toHaveBeenCalled()
+        expect(mocks.opts.clientService.webdav.listFiles).not.toHaveBeenCalled()
+        expect(mocks.opts.uppyService.uploadFiles).not.toHaveBeenCalled()
+      })
+    })
     describe('create directory tree', () => {
       it('creates the directly tree if enabled', async () => {
         const { instance } = getWrapper()
@@ -1195,7 +1473,7 @@ const getWrapper = ({
   mergedFolders = [] as string[],
   spaces = [],
   resources = [mock<Resource>()],
-  uploadFolderForId = {} as Record<string, Resource>
+  uploadTargets = {} as Record<string, Partial<UploadTarget>>
 } = {}) => {
   getConflictsMock = vi.fn(() => conflicts)
   displayOverwriteDialogMock = vi
@@ -1216,7 +1494,8 @@ const getWrapper = ({
     }
   })
 
-  const uppyService = mock<UppyService>({ uploadFolderMap: uploadFolderForId })
+  const uppyService = mock<UppyService>()
+  uppyService.getUploadTarget.mockImplementation((uploadId) => uploadTargets[uploadId])
 
   const clientService = mockDeep<ClientService>()
   // the fresh quota equals the cached one by default
@@ -1228,6 +1507,7 @@ const getWrapper = ({
     clientService,
     language: mock<Language>({ current: 'en' }),
     route: computed(() => route),
+    authStore: useAuthStore(),
     userStore: useUserStore(),
     messageStore: useMessages(),
     spacesStore: useSpacesStore(),
@@ -1243,4 +1523,8 @@ const getWrapper = ({
   const mocks = { uppy, opts }
   const instance = new HandleUpload(uppy, opts)
   return { instance, mocks }
+}
+
+function uploadTarget(mocks: ReturnType<typeof getWrapper>['mocks'], folder: Resource) {
+  return { space: unref(mocks.opts.space), folder }
 }

@@ -1,14 +1,9 @@
 import { mock } from 'vitest-mock-extended'
 import { ref } from 'vue'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
-import { OcUppyFile, UploadResult, useResourcesStore, useSpacesStore } from '@opencloud-eu/web-pkg'
+import { OcUppyFile, UploadResult, useResourcesStore } from '@opencloud-eu/web-pkg'
 import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { useFileUpload } from '../../../src/composables'
-
-vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
-  useUpload: vi.fn()
-}))
 
 const space = mock<SpaceResource>({ id: 'space-1', driveType: 'personal' })
 
@@ -128,7 +123,7 @@ describe('useFileUpload', () => {
       expect(resourcesStore.upsertResources).toHaveBeenCalledWith(children)
     })
 
-    it('lists the folder if the upload went into another folder', async () => {
+    it('lists the folder if the upload went into a sub folder', async () => {
       const children = [{ id: 'sub', path: '/folder/sub', etag: 'new' } as Resource]
       const { mocks, resourcesStore, completeUpload } = setup({ space, existing: [], children })
 
@@ -139,6 +134,43 @@ describe('useFileUpload', () => {
         path: '/folder'
       })
       expect(resourcesStore.upsertResources).toHaveBeenCalledWith(children)
+    })
+
+    it('lists the folder after a folder upload into a parent folder', async () => {
+      const { mocks, completeUpload } = setup({ space, existing: [] })
+
+      await completeUpload(uploadResult([uploadedFile('a.txt', '/folder', '/')]))
+
+      expect(mocks.$clientService.webdav.listFiles).toHaveBeenCalledExactlyOnceWith(space, {
+        path: '/folder'
+      })
+    })
+
+    it.each(['/', '/other', '/folder2'])(
+      'does not refresh the folder after an upload into %s',
+      async (uploadFolder) => {
+        const { mocks, resourcesStore, completeUpload } = setup({ space, existing: [] })
+
+        await completeUpload(uploadResult([uploadedFile('file.txt', '', uploadFolder)]))
+
+        expect(mocks.$clientService.webdav.getFileInfo).not.toHaveBeenCalled()
+        expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
+        expect(resourcesStore.upsertResources).not.toHaveBeenCalled()
+      }
+    )
+
+    it('loads only the items uploaded into the folder if other uploads went elsewhere', async () => {
+      const { mocks, completeUpload } = setup({ space, existing: [] })
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(mock<Resource>())
+
+      await completeUpload(
+        uploadResult([uploadedFile('a.txt'), uploadedFile('b.txt', '', '/other')])
+      )
+
+      expect(mocks.$clientService.webdav.getFileInfo).toHaveBeenCalledExactlyOnceWith(space, {
+        path: '/folder/a.txt'
+      })
+      expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
     })
 
     it('lists the folder inside a vault', async () => {
@@ -182,7 +214,7 @@ describe('useFileUpload', () => {
       mocks.$clientService.webdav.listFiles.mockRejectedValue(error)
 
       await expect(
-        completeUpload(uploadResult([], [uploadedFile('file.txt', '', '/deleted')]))
+        completeUpload(uploadResult([], [uploadedFile('file.txt', '', '/folder/deleted')]))
       ).resolves.toBeUndefined()
 
       expect(resourcesStore.upsertResources).not.toHaveBeenCalled()
@@ -227,47 +259,11 @@ describe('useFileUpload', () => {
       expect(resourcesStore.upsertResources).toHaveBeenCalledWith([uploaded])
     })
 
-    it('updates the upload space quota after navigating to another space', async () => {
-      const uploadSpace = mock<SpaceResource>({ id: 'space-1', driveType: 'project' })
-      const updatedSpace = mock<SpaceResource>({
-        id: uploadSpace.id,
-        spaceQuota: { used: 10, total: 100, remaining: 90 }
-      })
-      const {
-        space: currentSpace,
-        mocks,
-        resourcesStore,
-        spacesStore,
-        cancelUpload
-      } = setup({ space: uploadSpace, existing: [] })
-      mocks.$clientService.graphAuthenticated.drives.getDrive.mockResolvedValue(updatedSpace)
-      currentSpace.value = mock<SpaceResource>({ id: 'space-2', driveType: 'project' })
-
-      await cancelUpload(uploadResult([uploadedFile('file.txt', '', '/folder', uploadSpace)]))
-
-      expect(
-        mocks.$clientService.graphAuthenticated.drives.getDrive
-      ).toHaveBeenCalledExactlyOnceWith(uploadSpace.id)
-      expect(spacesStore.updateSpaceField).toHaveBeenCalledWith({
-        id: uploadSpace.id,
-        field: 'spaceQuota',
-        value: updatedSpace.spaceQuota
-      })
-      expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
-      expect(resourcesStore.upsertResources).not.toHaveBeenCalled()
-    })
-
-    it('does not refresh resources or quota without uploaded files', async () => {
-      const projectSpace = mock<SpaceResource>({ id: 'space-1', driveType: 'project' })
-      const { mocks, resourcesStore, spacesStore, cancelUpload } = setup({
-        space: projectSpace,
-        existing: []
-      })
+    it('does not refresh resources without uploaded files', async () => {
+      const { mocks, resourcesStore, cancelUpload } = setup({ space, existing: [] })
 
       await cancelUpload(uploadResult([]))
 
-      expect(mocks.$clientService.graphAuthenticated.drives.getDrive).not.toHaveBeenCalled()
-      expect(spacesStore.updateSpaceField).not.toHaveBeenCalled()
       expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
       expect(resourcesStore.upsertResources).not.toHaveBeenCalled()
     })
@@ -325,11 +321,9 @@ function setup({
   })
 
   let resourcesStore: ReturnType<typeof useResourcesStore>
-  let spacesStore: ReturnType<typeof useSpacesStore>
   getComposableWrapper(
     () => {
       resourcesStore = useResourcesStore()
-      spacesStore = useSpacesStore()
       useFileUpload(currentSpace)
     },
     {
@@ -342,10 +336,8 @@ function setup({
   )
 
   return {
-    space: currentSpace,
     mocks,
     resourcesStore,
-    spacesStore,
     completeUpload: (result: UploadResult) => subscriptions.uploadCompleted(result),
     cancelUpload: (result: UploadResult) => subscriptions.uploadCancelled(result),
     succeedUpload: (file: OcUppyFile) => subscriptions.uploadSuccess(file)
