@@ -19,6 +19,8 @@
       cancel-button-appearance="raw-inverse"
       cancel-button-color-role="chrome"
       :cancel-handler="cancelSearch"
+      :popup-id="showDrop ? resultsListId : undefined"
+      :active-descendant-id="activeCellId"
       small
       class="mx-auto sm:mx-0 bg-role-chrome sm:bg-transparent w-[95vw] sm:w-2xs md:w-lg h-12 absolute inset-0 sm:relative invisible sm:visible z-90 sm:z-auto"
       @advanced-search="onKeyUpEnter"
@@ -59,9 +61,9 @@
       v-if="showDrop"
       ref="optionsDropRef"
       drop-id="files-global-search-options"
-      toggle="#files-global-search-bar"
+      toggle="#files-global-search-bar .oc-search-input"
       mode="manual"
-      target="#files-global-search-bar"
+      popup-type="grid"
       class="w-[93vw] sm:w-2xs md:w-lg overflow-y-auto !max-w-none z-100"
       padding-size="remove"
       close-on-click
@@ -70,44 +72,80 @@
       @show-drop="isPreviewOpen = true"
       @hide-drop="isPreviewOpen = false"
     >
-      <oc-list class="oc-list-divider p-2">
-        <li
-          v-if="loading || isSearchPending"
-          class="flex justify-center items-center text-role-on-surface-variant py-1 px-2 text-sm"
-        >
-          <oc-spinner size="small" :aria-hidden="true" aria-label="" />
-          <span class="ms-2">{{ $gettext('Searching ...') }}</span>
-        </li>
-        <li v-else-if="showNoResults" id="no-results" class="flex justify-center py-1 px-2 text-sm">
-          {{ $gettext('No results') }}
-        </li>
+      <div
+        :id="resultsListId"
+        role="grid"
+        :aria-label="$gettext('Search results')"
+        class="p-2"
+        @click.capture="onResultsClick"
+      >
+        <div v-if="loading || isSearchPending" role="row">
+          <div
+            role="gridcell"
+            class="flex justify-center items-center text-role-on-surface-variant py-1 px-2 text-sm"
+          >
+            <oc-spinner size="small" :aria-hidden="true" aria-label="" />
+            <span class="ms-2">{{ $gettext('Searching ...') }}</span>
+          </div>
+        </div>
+        <div v-else-if="showNoResults" role="row">
+          <div id="no-results" role="gridcell" class="flex justify-center py-1 px-2 text-sm">
+            {{ $gettext('No results') }}
+          </div>
+        </div>
         <template v-else>
-          <li v-for="provider in displayProviders" :key="provider.id" class="provider">
-            <oc-list>
-              <li
-                class="truncate flex justify-between text-role-on-surface-variant provider-details py-1 px-2 text-xs"
+          <div
+            v-for="provider in displayProviders"
+            :key="provider.id"
+            role="rowgroup"
+            :aria-labelledby="getProviderLabelId(provider)"
+            class="provider mb-1 last:mb-0 [&+&]:mt-2 [&+&]:pt-2 [&+&]:border-t"
+          >
+            <div
+              role="row"
+              class="truncate flex justify-between text-role-on-surface-variant provider-details py-1 px-2 text-xs mb-1 last:mb-0"
+            >
+              <span
+                :id="getProviderLabelId(provider)"
+                role="gridcell"
+                class="display-name"
+                v-text="$gettext(provider.displayName)"
+              />
+              <span
+                v-if="!!provider.listSearch"
+                :id="getMoreResultsId(provider)"
+                role="gridcell"
+                class="more-results-cell"
+                :aria-selected="activeCellId === getMoreResultsId(provider)"
               >
-                <span class="display-name" v-text="$gettext(provider.displayName)" />
-                <span v-if="!!provider.listSearch">
-                  <router-link
-                    class="more-results p-0"
-                    :to="getSearchResultLocation(provider.id)"
-                    :class="{
-                      'outline-2 outline-role-outline rounded': activePreviewIndex === 0
-                    }"
-                  >
-                    <span>{{ getMoreResultsDetailsTextForProvider(provider) }}</span>
-                  </router-link>
-                </span>
-              </li>
-              <li
-                v-for="providerSearchResultValue in getSearchResultForProvider(provider).values"
-                :key="providerSearchResultValue.id"
+                <router-link
+                  class="more-results p-0"
+                  :to="getSearchResultLocation(provider.id)"
+                  :class="{
+                    'outline-2 outline-role-outline rounded':
+                      activeCellId === getMoreResultsId(provider)
+                  }"
+                >
+                  <span>{{ getMoreResultsDetailsTextForProvider(provider) }}</span>
+                </router-link>
+              </span>
+            </div>
+            <div
+              v-for="providerSearchResultValue in getSearchResultForProvider(provider).values"
+              :key="providerSearchResultValue.id"
+              role="row"
+              class="mb-1 last:mb-0"
+            >
+              <div
+                :id="getResultCellId(provider, providerSearchResultValue)"
+                role="gridcell"
+                :aria-selected="
+                  activeCellId === getResultCellId(provider, providerSearchResultValue)
+                "
                 :data-search-id="providerSearchResultValue.id"
                 :class="{
-                  'active bg-role-secondary-container': isPreviewElementActive(
-                    providerSearchResultValue.id
-                  )
+                  'active bg-role-secondary-container':
+                    activeCellId === getResultCellId(provider, providerSearchResultValue)
                 }"
                 class="preview flex items-center py-1 px-2 text-sm min-h-10 [&.disabled]:opacity-70 [&.disabled]:grayscale-60 [&.disabled]:pointer-events-none hover:bg-role-surface-container"
               >
@@ -118,11 +156,11 @@
                   :search-result="providerSearchResultValue"
                   :term="term"
                 />
-              </li>
-            </oc-list>
-          </li>
+              </div>
+            </div>
+          </div>
         </template>
-      </oc-list>
+      </div>
     </oc-drop>
   </div>
   <div v-else><!-- no search provider available --></div>
@@ -134,6 +172,7 @@ import {
   Modifier,
   SearchProvider,
   SearchResult,
+  SearchResultValue,
   createLocationCommon,
   isLocationCommonActive,
   isLocationSpacesActive,
@@ -379,17 +418,8 @@ function onKeyUpEnter() {
     router.push(location)
   }
   if (unref(activePreviewIndex) !== null) {
-    const previewEls = getFocusableElements()
-    const activeEL = previewEls?.[unref(activePreviewIndex)] as HTMLElement
-    if (activeEL instanceof HTMLAnchorElement || activeEL instanceof HTMLButtonElement) {
-      activeEL.click()
-      return
-    }
-
-    const clickableEl = activeEL?.querySelector<HTMLAnchorElement>('button, a')
-    if (clickableEl) {
-      clickableEl.click()
-    }
+    const activeCell = getFocusableElements()[unref(activePreviewIndex)]
+    activeCell?.querySelector<HTMLElement>('button, a')?.click()
   }
 }
 
@@ -420,7 +450,7 @@ async function showPreview() {
   if (!unref(term)) {
     return
   }
-  unref(optionsDrop)?.show({ noFocus: true })
+  showOptionsDrop()
   await search()
 }
 
@@ -430,7 +460,22 @@ function updateTerm(input: string) {
   if (!unref(term)) {
     return unref(optionsDrop)?.hide()
   }
-  return unref(optionsDrop)?.show({ noFocus: true })
+  return showOptionsDrop()
+}
+
+// the closing drop would hand focus inside it back to the input. Some browsers focus the drop, not the clicked result
+function onResultsClick(event: MouseEvent) {
+  const activeElement = document.activeElement
+  const drop = (event.currentTarget as HTMLElement).closest('#files-global-search-options')
+  if (activeElement instanceof HTMLElement && drop?.contains(activeElement)) {
+    activeElement.blur()
+  }
+}
+
+// anchored to the whole bar so clicks on the location filter don't count as outside the drop
+function showOptionsDrop() {
+  const anchorElement = document.getElementById('files-global-search-bar') ?? undefined
+  return unref(optionsDrop)?.show({ noFocus: true, anchorElement })
 }
 
 const debouncedSearch = debounce(search, 500)
@@ -483,8 +528,8 @@ onBeforeUnmount(() => {
 })
 
 function getFocusableElements() {
-  const elements = [document.querySelector('.more-results')]
-  elements.push(...Array.from(document.querySelectorAll('li.preview')))
+  const elements = [document.querySelector(`#${resultsListId} .more-results-cell`)]
+  elements.push(...Array.from(document.querySelectorAll(`#${resultsListId} .preview`)))
   return elements.filter(Boolean) as HTMLElement[]
 }
 
@@ -585,11 +630,27 @@ function getMoreResultsDetailsTextForProvider(provider: SearchProvider) {
   )
 }
 
-function isPreviewElementActive(searchId: string) {
-  const previewElements = getFocusableElements()
-  const activeEl = previewElements?.[activePreviewIndex.value] as HTMLElement
-  return activeEl?.dataset?.searchId === searchId
+const resultsListId = 'files-global-search-results'
+
+function getProviderLabelId(provider: SearchProvider) {
+  return `files-global-search-provider-${provider.id}`
 }
+
+function getMoreResultsId(provider: SearchProvider) {
+  return `files-global-search-more-${provider.id}`
+}
+
+function getResultCellId(provider: SearchProvider, { id }: SearchResultValue) {
+  return `files-global-search-result-${provider.id}-${id}`
+}
+
+// the focus stays in the input while navigating, so the active cell is announced via aria-activedescendant
+const activeCellId = computed(() => {
+  if (unref(activePreviewIndex) === null || !unref(isPreviewOpen)) {
+    return undefined
+  }
+  return getFocusableElements()[unref(activePreviewIndex)]?.id
+})
 
 function showSearchBar() {
   document.getElementById('files-global-search-bar').style.visibility = 'visible'

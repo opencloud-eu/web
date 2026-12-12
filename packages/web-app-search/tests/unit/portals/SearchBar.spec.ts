@@ -72,6 +72,7 @@ const OcHiddenAnnouncerStub = defineComponent({
 // emits the show and hide events like the real drop, so the component knows whether the preview is open
 const OcDropEmittingStub = defineComponent({
   name: 'OcDropStub',
+  props: { dropId: { type: String, default: undefined } },
   emits: ['showDrop', 'hideDrop'],
   methods: {
     show(...args: unknown[]) {
@@ -83,7 +84,7 @@ const OcDropEmittingStub = defineComponent({
       this.$emit('hideDrop')
     }
   },
-  template: '<div><slot /></div>'
+  template: '<div :id="dropId" tabindex="-1"><slot /></div>'
 })
 
 const selectors = {
@@ -93,7 +94,7 @@ const selectors = {
   providerListItem: '.provider',
   providerDisplayName: '.provider .display-name',
   providerMoreResultsLink: '.provider .more-results',
-  activePreview: 'li.preview.active',
+  activePreview: '.preview.active',
   searchFilters: '#files-global-search-filter'
 }
 
@@ -428,6 +429,110 @@ describe('Search Bar portal component', () => {
         await wrapper.find(selectors.searchInput).trigger('keyup.down')
         expect(await getActiveSearchIds(wrapper)).toEqual(['c1'])
       })
+    })
+  })
+  describe('combobox semantics', () => {
+    async function getSearchWithResults() {
+      const { wrapper } = getMountedWrapper({ attachTo: document.body })
+      wrapper.find(selectors.searchInput).setValue('albert')
+      await flushPromises()
+      return wrapper
+    }
+
+    test('the input controls the results grid', async () => {
+      const wrapper = await getSearchWithResults()
+      const input = wrapper.find(selectors.searchInput)
+      expect(input.attributes('role')).toBe('combobox')
+      const grid = wrapper.find(`#${input.attributes('aria-controls')}`)
+      expect(grid.attributes('role')).toBe('grid')
+    })
+    test('takes the focus off a clicked result, so the closing preview cannot return it to the input', async () => {
+      const wrapper = await getSearchWithResults()
+      const link = wrapper.find(selectors.providerMoreResultsLink)
+      ;(link.element as HTMLElement).focus()
+      expect(document.activeElement).toBe(link.element)
+      await link.trigger('click')
+      expect(document.activeElement).not.toBe(link.element)
+      expect(document.activeElement).not.toBe(wrapper.find(selectors.searchInput).element)
+    })
+    test('takes the focus off the preview when a click focuses the drop instead of the result', async () => {
+      const wrapper = await getSearchWithResults()
+      const drop = wrapper.find('#files-global-search-options').element as HTMLElement
+      drop.focus()
+      expect(document.activeElement).toBe(drop)
+      await wrapper.find(selectors.providerMoreResultsLink).trigger('click')
+      expect(document.activeElement).not.toBe(drop)
+      expect(document.activeElement).not.toBe(wrapper.find(selectors.searchInput).element)
+    })
+    test('anchors the preview to the whole search bar, including the location filter', async () => {
+      const wrapper = await getSearchWithResults()
+      const searchBar = wrapper.find('#files-global-search-bar').element
+      expect(searchBar.contains(wrapper.find(selectors.searchFilters).element)).toBe(true)
+      expect(ocDropStub.methods.show).toHaveBeenLastCalledWith({
+        noFocus: true,
+        anchorElement: searchBar
+      })
+    })
+    test('groups the rows by provider', async () => {
+      const wrapper = await getSearchWithResults()
+      const groups = wrapper.findAll(selectors.providerListItem)
+      expect(groups.map((g) => g.attributes('role'))).toEqual(['rowgroup', 'rowgroup'])
+      const labelId = groups[0].attributes('aria-labelledby')
+      expect(wrapper.find(`#${labelId}`).text()).toBe('Files')
+    })
+    test('renders each result in a cell of its own row', async () => {
+      const wrapper = await getSearchWithResults()
+      const cells = wrapper.findAll('[role="row"] > [role="gridcell"].preview')
+      expect(cells.map((c) => c.attributes('data-search-id'))).toEqual(['f1', 'f2', 'c1', 'c2'])
+    })
+    test('references the more results cell first', async () => {
+      const wrapper = await getSearchWithResults()
+      const input = wrapper.find(selectors.searchInput)
+      expect(input.attributes('aria-activedescendant')).toBeUndefined()
+
+      await input.trigger('keyup.down')
+      const active = wrapper.find(`[id="${input.attributes('aria-activedescendant')}"]`)
+      expect(active.find('.more-results').exists()).toBe(true)
+      expect(active.attributes('aria-selected')).toBe('true')
+    })
+    test('references the active result cell while navigating with arrow keys', async () => {
+      const wrapper = await getSearchWithResults()
+      const input = wrapper.find(selectors.searchInput)
+      await input.trigger('keyup.down')
+      await input.trigger('keyup.down')
+      const active = wrapper.find(`[id="${input.attributes('aria-activedescendant')}"]`)
+      expect(active.attributes('data-search-id')).toBe('f1')
+      expect(active.attributes('aria-selected')).toBe('true')
+      expect(wrapper.findAll('[aria-selected="true"]')).toHaveLength(1)
+    })
+    test('drops the active cell reference when the preview closes', async () => {
+      const wrapper = await getSearchWithResults()
+      const input = wrapper.find(selectors.searchInput)
+      await input.trigger('keyup.down')
+      expect(input.attributes('aria-activedescendant')).toBeDefined()
+      ;(wrapper.vm as any).optionsDrop.hide()
+      await nextTick()
+      expect(input.attributes('aria-activedescendant')).toBeUndefined()
+    })
+    test('keeps the controlled grid while the preview is loading or has no results', async () => {
+      const { wrapper } = getMountedWrapper({ attachTo: document.body })
+      const input = wrapper.find(selectors.searchInput)
+      providerFiles.previewSearch.search.mockImplementationOnce(() => new Promise(() => undefined))
+      input.setValue('albert')
+      await flushPromises()
+      expect(input.attributes('role')).toBe('combobox')
+      expect(wrapper.find(`#${input.attributes('aria-controls')}`).attributes('role')).toBe('grid')
+      expect(wrapper.findAll('[role="grid"] [role="row"]')).toHaveLength(1)
+      expect(wrapper.find('[role="grid"] [role="gridcell"]').text()).toBe('Searching ...')
+
+      providerFiles.previewSearch.search.mockReturnValueOnce({ values: [] })
+      providerContacts.previewSearch.search.mockReturnValueOnce({ values: [] })
+      input.setValue('nothing found')
+      await flushPromises()
+      expect(input.attributes('role')).toBe('combobox')
+      expect(wrapper.find(`#${input.attributes('aria-controls')}`).attributes('role')).toBe('grid')
+      expect(wrapper.find(selectors.noResults).attributes('role')).toBe('gridcell')
+      expect(wrapper.find('[role="rowgroup"]').exists()).toBe(false)
     })
   })
   describe('while the search is debounced', () => {

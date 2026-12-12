@@ -21,6 +21,28 @@ describe('OcSearchBar', () => {
       expect(wrapper.attributes('role')).toBe('search')
     })
   })
+  describe('combobox', () => {
+    it('should be a plain search input without a popup id', () => {
+      const input = getWrapper().find('input')
+      expect(input.attributes('role')).toBeUndefined()
+      expect(input.attributes('aria-controls')).toBeUndefined()
+      expect(input.attributes('aria-activedescendant')).toBeUndefined()
+    })
+    it('should control the popup if a popup id is given', () => {
+      const input = getWrapper({ popupId: 'results' }).find('input')
+      expect(input.attributes('role')).toBe('combobox')
+      expect(input.attributes('aria-autocomplete')).toBe('list')
+      expect(input.attributes('aria-controls')).toBe('results')
+    })
+    it('should ignore the active descendant without a popup id', () => {
+      const input = getWrapper({ activeDescendantId: 'option-1' }).find('input')
+      expect(input.attributes('aria-activedescendant')).toBeUndefined()
+    })
+    it('should reference the active option', () => {
+      const input = getWrapper({ popupId: 'results', activeDescendantId: 'option-1' }).find('input')
+      expect(input.attributes('aria-activedescendant')).toBe('option-1')
+    })
+  })
   describe('small prop', () => {
     describe('when small is true', () => {
       const wrapper = getWrapper({ small: true })
