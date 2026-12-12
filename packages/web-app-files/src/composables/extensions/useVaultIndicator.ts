@@ -5,7 +5,9 @@ import {
   ResourceIndicatorExtension,
   useExtensionRegistry,
   useVaultStore,
-  useGetMatchingSpace
+  useGetMatchingSpace,
+  VAULT_LOCKED_INDICATOR_TYPE,
+  VAULT_UNLOCKED_INDICATOR_TYPE
 } from '@opencloud-eu/web-pkg'
 import { isSpaceResource, Resource } from '@opencloud-eu/web-client'
 
@@ -58,7 +60,7 @@ export const useVaultIndicator = (): ResourceIndicatorExtension => {
             icon: unlocked ? 'lock-unlock' : 'lock-2',
             fillType: 'line',
             category: 'system',
-            type: unlocked ? 'vault-unlocked' : 'vault-locked'
+            type: unlocked ? VAULT_UNLOCKED_INDICATOR_TYPE : VAULT_LOCKED_INDICATOR_TYPE
           }
         ]
       }
@@ -78,7 +80,7 @@ export const useVaultIndicator = (): ResourceIndicatorExtension => {
           icon: 'lock-unlock',
           fillType: 'line',
           category: 'system',
-          type: 'vault-unlocked'
+          type: VAULT_UNLOCKED_INDICATOR_TYPE
         }
       ]
     }

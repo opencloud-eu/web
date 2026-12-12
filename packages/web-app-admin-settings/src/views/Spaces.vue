@@ -15,7 +15,13 @@
       <space-info v-if="selectedSpaces.length === 1" :space-resource="selectedSpaces[0]" />
     </template>
     <template #actions>
-      <div class="flex justify-end w-full my-2 items-center">
+      <div class="flex justify-end w-full my-2 items-center gap-2">
+        <item-filter-toggle
+          v-if="isEncryptionAvailable"
+          :filter-label="$gettext('Encrypted')"
+          filter-name="encrypted"
+          class="admin-settings-spaces-filter-encrypted"
+        />
         <oc-search-bar
           v-model="filterTerm"
           is-filter
@@ -46,6 +52,7 @@
         <template v-else>
           <spaces-list
             :filter-term="filterTerm"
+            :encrypted-only="isEncryptionAvailable && encryptedOnly"
             :class="{ 'settings-spaces-table-squashed': isSideBarOpen }"
           >
             <template #contextMenu>
@@ -77,7 +84,13 @@ import {
   useMessages,
   useSideBar,
   useSpacesStore,
-  AppLoadingSpinner
+  AppLoadingSpinner,
+  getSpaceVaultClaim,
+  hasVaultExtension,
+  ItemFilterToggle,
+  queryItemAsString,
+  useExtensionRegistry,
+  useRouteQuery
 } from '@opencloud-eu/web-pkg'
 import { call, isProjectSpaceResource, SpaceResource } from '@opencloud-eu/web-client'
 import { computed, onBeforeUnmount, onMounted, provide, ref, unref, watch } from 'vue'
@@ -101,6 +114,12 @@ const { allProjectSpaces } = storeToRefs(spacesStore)
 const spaces = computed(() => unref(allProjectSpaces) || [])
 
 const filterTerm = ref('')
+
+// spaces are only end-to-end encrypted by an app that brings vaults
+const extensionRegistry = useExtensionRegistry()
+const isEncryptionAvailable = computed(() => hasVaultExtension(extensionRegistry))
+const encryptedQuery = useRouteQuery('q_encrypted')
+const encryptedOnly = computed(() => queryItemAsString(unref(encryptedQuery)) === 'true')
 
 // the members of a space (incl. its managers) are only part of the response with this expansion
 const spacePermissionsExpand = 'root($expand=permissions)'
@@ -256,6 +275,22 @@ watch(
       console.error(error)
     }
   }
+)
+
+// batch actions act on the selection, so it must not keep spaces the filter hides,
+// also when a selected space stops being end-to-end encrypted while the filter is on
+const isEncrypted = (space: SpaceResource) => !!getSpaceVaultClaim(extensionRegistry, space)
+watch(
+  () =>
+    unref(isEncryptionAvailable) &&
+    unref(encryptedOnly) &&
+    unref(selectedSpaces).some((space) => !isEncrypted(space)),
+  (hidesSelectedSpaces) => {
+    if (hidesSelectedSpaces) {
+      spaceSettingsStore.setSelectedSpaces(unref(selectedSpaces).filter(isEncrypted))
+    }
+  },
+  { immediate: true }
 )
 
 watch(
