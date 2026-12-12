@@ -25,6 +25,7 @@ import {
 } from './shared'
 import { enterVault, vaultSetupPassphraseInput } from './vault'
 import { editTextDocument, fillContentOfDocument, getLockLocator } from './viewer'
+import { isFolderListingResponse } from '../../../utils/folderListing'
 
 const deleteButtonBatchAction = '.oc-files-actions-delete-trigger'
 const createNewNoteFileButton = '.new-file-btn-ocnote'
@@ -233,10 +234,7 @@ const createDocumentFile = async (
         "Editor should be either 'Collabora' or 'Euro-Office' but found " + editorToOpen
       )
   }
-  await Promise.all([
-    page.waitForResponse((res) => res.status() === 207 && res.request().method() === 'PROPFIND'),
-    editor.close(page)
-  ])
+  await Promise.all([page.waitForResponse(isFolderListingResponse), editor.close(page)])
 
   await page.locator(util.format(resourceNameSelector, name)).waitFor()
   // public link pages get no SSE, so the lock shown after closing the editor never updates there

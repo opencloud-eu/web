@@ -1,6 +1,7 @@
 import { Locator, Page, expect } from '@playwright/test'
 import util from 'util'
 import { unlockVault, vaultPassphraseInput } from './vault'
+import { isFolderListingResponse } from '../../../utils/folderListing'
 
 export const fileRow =
   '//ancestor::*[(contains(@class, "oc-tile-card") or contains(@class, "oc-tbody-tr"))]'
@@ -32,14 +33,12 @@ export const clickResource = async ({
     const folder = name.replace(/'/g, "\\'").replace(/"/g, '\\"')
 
     const resource = page.locator(util.format(resourceNameSelector, folder))
-    const propfindPromise = page.waitForResponse(
-      (resp) => resp.status() === 207 && resp.request().method() === 'PROPFIND'
-    )
+    const listingPromise = page.waitForResponse(isFolderListingResponse)
     await resource.click()
     if (password && folder.includes('.vault')) {
       await unlockVault({ page, passphrase: password })
     }
-    await propfindPromise
+    await listingPromise
     // wait for the loading spinner to disappear and page is loaded
     await expect(page.locator('#app-loading-spinner')).toBeHidden()
   }
@@ -197,9 +196,7 @@ export const clickResourceInEmbedMode = async ({
     }
 
     await resource.waitFor()
-    const waitResponse = page.waitForResponse(
-      (resp) => resp.status() === 207 && resp.request().method() === 'PROPFIND'
-    )
+    const waitResponse = page.waitForResponse(isFolderListingResponse)
     await resource.click()
     await waitResponse
 
