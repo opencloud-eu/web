@@ -1,5 +1,5 @@
 <template>
-  <oc-loader v-if="isLoading" />
+  <oc-loader v-if="isLoading" :aria-label="$gettext('Loading activities')" />
   <template v-else>
     <side-bar-no-selection
       v-if="!activities.length"

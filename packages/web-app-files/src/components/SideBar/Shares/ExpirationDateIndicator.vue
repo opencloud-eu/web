@@ -1,11 +1,6 @@
 <template>
   <div class="flex justify-center" data-testid="public-link-info-expiration-date">
-    <oc-icon
-      v-oc-tooltip="expirationDateTooltip"
-      :aria-label="expirationDateTooltip"
-      name="calendar-event"
-      fill-type="line"
-    />
+    <oc-icon v-oc-tooltip="expirationDateTooltip" name="calendar-event" fill-type="line" />
     <span class="sr-only" v-text="screenreaderShareExpiration" />
   </div>
 </template>
