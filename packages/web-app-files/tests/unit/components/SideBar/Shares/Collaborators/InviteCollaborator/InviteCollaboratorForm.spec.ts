@@ -338,7 +338,7 @@ describe('InviteCollaboratorForm', () => {
     it('does not open the dropdown when the term is only long enough with spaces', () => {
       const { wrapper } = getWrapper()
       useCapabilityStore().capabilities.files_sharing.search_min_length = 2
-      const dropdownShouldOpen = wrapper.findComponent(OcSelect).vm.$attrs[
+      const dropdownShouldOpen = wrapper.findGenericComponent(OcSelect).vm.$attrs[
         'dropdown-should-open'
       ] as (options: { open: boolean; search: string }) => boolean
 
@@ -725,7 +725,7 @@ describe('InviteCollaboratorForm', () => {
     })
     it('announces a person being added on selection only', async () => {
       const { wrapper } = getWrapper()
-      const select = wrapper.findComponent(OcSelect)
+      const select = wrapper.findGenericComponent(OcSelect)
       const person = mock<CollaboratorAutoCompleteItem>({ id: '2' })
 
       select.vm.$emit('update:model-value', [person])
@@ -1044,7 +1044,7 @@ function isSelectable(
   wrapper: ReturnType<typeof getWrapper>['wrapper'],
   option: CollaboratorAutoCompleteItem
 ) {
-  const selectable = wrapper.findComponent(OcSelect).vm.$attrs.selectable as (
+  const selectable = wrapper.findGenericComponent(OcSelect).vm.$attrs.selectable as (
     option: CollaboratorAutoCompleteItem
   ) => boolean
   return selectable(option)

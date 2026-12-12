@@ -22,14 +22,20 @@ const { showMessage } = useMessages()
 const { $gettext } = useGettext()
 const autoTheme = computed(() => ({ label: $gettext('Auto (same as system)') }))
 const { availableThemes, currentTheme } = storeToRefs(themeStore)
-const currentThemeSelection = ref<WebThemeType>()
+type AutoTheme = { label: string }
+type ThemeOption = WebThemeType | AutoTheme
+const currentThemeSelection = ref<ThemeOption>()
 
 const { setAndApplyTheme, setAutoSystemTheme, isCurrentThemeAutoSystem } = themeStore
 
-const updateTheme = (newTheme: WebThemeType) => {
+function isAutoTheme(theme: ThemeOption): theme is AutoTheme {
+  return theme === unref(autoTheme)
+}
+
+const updateTheme = (newTheme: ThemeOption) => {
   currentThemeSelection.value = newTheme
   showMessage({ title: $gettext('Preference saved.') })
-  if (newTheme === unref(autoTheme)) {
+  if (isAutoTheme(newTheme)) {
     return setAutoSystemTheme()
   }
   setAndApplyTheme(newTheme)

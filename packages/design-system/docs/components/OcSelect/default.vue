@@ -6,8 +6,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-const option = ref<{ value: string; label: string }>()
-const options = [
+interface Option {
+  value: string
+  label: string
+}
+
+const option = ref<Option>()
+const options: Option[] = [
   { value: '1', label: 'Option 1' },
   { value: '2', label: 'Option 2' },
   { value: '3', label: 'Option 3' }

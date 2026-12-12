@@ -26,6 +26,8 @@
       :searchable="searchable"
       :clearable="clearable"
       :multiple="multiple"
+      :options="options"
+      :model-value="modelValue"
       class="oc-select"
       :class="{
         'oc-select-position-fixed': positionFixed,
@@ -130,17 +132,27 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="T, M extends boolean = false">
 import Fuse from 'fuse.js'
 import { ref, unref, nextTick, watch, computed, onMounted, useTemplateRef } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { useEventListener } from '@vueuse/core'
 import 'vue-select/dist/vue-select.css'
-import { ContextualHelper, uniqueId } from '../../helpers'
+import { ContextualHelper, SelectValue, uniqueId } from '../../helpers'
 // @ts-ignore
 import VueSelect from 'vue-select'
 
-export interface Props {
+export type KeydownMap = Record<number, (e: KeyboardEvent) => void>
+
+export interface Props<T, M extends boolean> {
+  /**
+   * @docs The options of the select.
+   */
+  options?: T[]
+  /**
+   * @docs The selected option, or the selected options of a select with `multiple`.
+   */
+  modelValue?: SelectValue<T, M> | null
   /**
    * @docs The element ID of the select.
    */
@@ -148,7 +160,7 @@ export interface Props {
   /**
    * @docs The filter function for the select. Defaults to searching by label.
    */
-  filter?: (items: any[], search: string, { label }: { label?: string }) => unknown[]
+  filter?: (items: T[], search: string, { label }: { label?: string }) => T[]
   /**
    * @docs Determines if the select is disabled.
    * @default false
@@ -181,7 +193,7 @@ export interface Props {
    * @docs The getOptionLabel function of the options object. Takes precedence over the `optionLabel` prop.
    * @default function
    */
-  getOptionLabel?: (option: unknown) => string
+  getOptionLabel?: (option: T) => string
   /**
    * @docs Determines if the options of the select are searchable.
    * @default true
@@ -214,7 +226,7 @@ export interface Props {
    * @docs Determines if the select allows multiple selections.
    * @default false
    */
-  multiple?: boolean
+  multiple?: M
   /**
    * @docs Determines if the select is read-only.
    * @default false
@@ -241,9 +253,7 @@ export interface Props {
   mapKeydown?: (map: KeydownMap) => KeydownMap
 }
 
-type KeydownMap = Record<number, (e: KeyboardEvent) => void>
-
-export interface Emits {
+export interface Emits<T, M extends boolean> {
   /**
    * @docs Emitted when the user has typed.
    */
@@ -252,14 +262,15 @@ export interface Emits {
   /**
    * @docs Emitted when the user has selected an option.
    */
-  (e: 'update:modelValue', value: any): void
+  (e: 'update:modelValue', value: SelectValue<T, M> | null): void
 }
 
-export interface Slots {
+export interface Slots<T> {
   /**
    * @docs Slot for when an option is selected.
    */
-  'selected-option'?: (option: any) => any
+  'selected-option'?: (option: T) => any
+  option?: (option: T) => any
 
   /**
    * @docs This component inherits all slots from `vue-select`. See https://vue-select.org/api/slots for more information.
@@ -269,7 +280,9 @@ export interface Slots {
 
 const {
   id = uniqueId('oc-select-'),
-  filter = (items: unknown[], search: string, { label }: { label?: string }) => {
+  options = undefined,
+  modelValue = undefined,
+  filter = (items: T[], search: string, { label }: { label?: string }) => {
     if (!search.length) {
       return items
     }
@@ -294,26 +307,28 @@ const {
   errorMessage,
   fixMessageLine = false,
   descriptionMessage,
-  multiple = false,
+  multiple = false as M,
   readOnly = false,
   positionFixed = false,
   requiredMark = false,
   hasBorder = true,
   mapKeydown: mapKeydownProp = null
-} = defineProps<Props>()
+} = defineProps<Props<T, M>>()
 
-const emit = defineEmits<Emits>()
-defineSlots<Slots>()
+const emit = defineEmits<Emits<T, M>>()
+defineSlots<Slots<T>>()
 
 const { $gettext } = useGettext()
 const isDisabled = computed(() => disabled || readOnly)
 const selectRef = useTemplateRef<typeof VueSelect>('selectRef')
 
-function resolveOptionLabel(option: string | Record<string, unknown>): string {
+function resolveOptionLabel(option: T): string {
   if (getOptionLabelProp) {
     return getOptionLabelProp(option)
   }
-  return typeof option === 'object' ? ((option[optionLabel] as string) ?? '') : option
+  return typeof option === 'object'
+    ? (((option as Record<string, unknown>)[optionLabel] as string) ?? '')
+    : String(option)
 }
 
 // the input of a single select doesn't contain the value, so screen readers get it from the selected option

@@ -24,6 +24,10 @@ The most basic use case requires the `label` property and usually has a `v-model
 <<< @/components/OcSelect/default.vue
 :::
 
+The select takes the type of its options from `options`. The value of `v-model`, `get-option-label`, `filter` and the slots `option` and `selected-option` are typed with it. With `multiple` the value is a list of options.
+
+`reduce` of Vue Select is passed on, but the type of the value doesn't know about it and stays the type of an option.
+
 ### Multiple
 
 Multiple options can be selected by setting `multiple` to `true`.
