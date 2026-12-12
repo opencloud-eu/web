@@ -6,8 +6,10 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig({
   build: {
     lib: {
-      entry: resolve(__dirname, 'src/index.ts'),
-      fileName: 'web-test-helpers',
+      entry: {
+        'web-test-helpers': resolve(__dirname, 'src/index.ts'),
+        'web-test-helpers/setup': resolve(__dirname, 'src/setup.ts')
+      },
       formats: ['es']
     },
     rolldownOptions: {

@@ -1,4 +1,7 @@
 import { config } from '@vue/test-utils'
+import { installGenericComponentFinders } from '@opencloud-eu/web-test-helpers/setup'
+
+installGenericComponentFinders()
 
 class IntersectionObserverMock {
   disconnect() {}

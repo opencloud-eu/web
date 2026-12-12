@@ -52,7 +52,8 @@ export default {
       applyCustomProp('role-on-chrome', themeOptions?.roles?.onSurface)
     }
 
-    Object.values(components).forEach((c) => app.component(c.__name, c))
+    // by the name of the export, a generic component has no typed name of its own
+    Object.entries(components).forEach(([name, c]) => app.component(name, c))
     Object.values(directives).forEach((d) => app.directive(d.name, d))
   }
 }
