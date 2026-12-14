@@ -4,10 +4,11 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@AlexAndBear, @JammingBen, @dschmidt, @kulmann, @treee111, @v-scharf
+@AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @treee111, @v-scharf
 
 ### 🐛 Bug Fixes
 
+- fix: make the "User Light" role name translatable [[#4825](https://github.com/opencloud-eu/web/pull/4825)]
 - fix: count spaces in the footer of favorites and search results [[#4822](https://github.com/opencloud-eu/web/pull/4822)]
 - fix: screen reader announcements and focus fixes [[#4798](https://github.com/opencloud-eu/web/pull/4798)]
 - fix: files staying in processing after upload or copy [[#4726](https://github.com/opencloud-eu/web/pull/4726)]
@@ -43,6 +44,9 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update traefik docker tag to v3.8.2 [[#4821](https://github.com/opencloud-eu/web/pull/4821)]
+- chore(deps): update shumc/imagor docker tag to v1.10.8 [[#4826](https://github.com/opencloud-eu/web/pull/4826)]
+- chore(deps): update axllent/mailpit docker tag to v1.35.1 [[#4827](https://github.com/opencloud-eu/web/pull/4827)]
 - chore(deps): update apache/tika docker tag to v4.4.0 [[#4811](https://github.com/opencloud-eu/web/pull/4811)]
 - fix(deps): update dependency qs to v6.17.2 [[#4807](https://github.com/opencloud-eu/web/pull/4807)]
 - chore(deps): update node.js to v26.15.0 [[#4797](https://github.com/opencloud-eu/web/pull/4797)]
