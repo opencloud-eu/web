@@ -241,6 +241,24 @@ describe('buildSpace', () => {
     )
   })
 
+  describe('WebDAV urls', () => {
+    it.each([
+      { id: 'a$b', encodedId: 'a%24b' },
+      { id: 'a$b!c', encodedId: 'a%24b!c' }
+    ])('percent-encodes the space id $id', ({ id, encodedId }) => {
+      const space = buildSpace({ id, serverUrl: 'https://example.com' } as Drive & {
+        serverUrl: string
+      })
+
+      expect(space.getWebDavUrl({ path: 'file.txt' })).toBe(
+        `https://example.com/dav/spaces/${encodedId}/file.txt`
+      )
+      expect(space.getWebDavTrashUrl({ path: 'file.txt' })).toBe(
+        `https://example.com/dav/spaces/trash-bin/${encodedId}/file.txt`
+      )
+    })
+  })
+
   describe('contentType', () => {
     it('carries the drive\'s "@libre.graph.contentType" verbatim', () => {
       expect(
