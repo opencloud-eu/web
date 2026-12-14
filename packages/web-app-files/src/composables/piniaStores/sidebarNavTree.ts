@@ -180,6 +180,31 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     return getNode(key)?.loadId !== undefined
   }
 
+  // folders that got loaded ahead of being shown, e.g. the ones above the current location. a tree
+  // asks for the folders of a node when it shows it expanded, these are up to date then. that only
+  // holds until the folder or one above it collapses, also after a failed load: what it shows next
+  // time might be old.
+  const keysLoadedAhead = new Set<string>()
+
+  function forgetLoadedAheadBelow(key: string) {
+    const below = key.endsWith('/') ? key : `${key}/`
+    for (const loadedKey of [...keysLoadedAhead]) {
+      if (loadedKey === key || loadedKey.startsWith(below)) {
+        keysLoadedAhead.delete(loadedKey)
+      }
+    }
+  }
+
+  function setLoadedAhead(keys: string[]) {
+    keysLoadedAhead.clear()
+    keys.forEach((key) => keysLoadedAhead.add(key))
+  }
+
+  /** whether the folders of a node got loaded ahead of showing it, which holds for showing it once */
+  function takeLoadedAhead(key: string) {
+    return keysLoadedAhead.delete(key)
+  }
+
   /** whether the subfolders are known, either loaded or from the resources store */
   function areFoldersKnown(key: string) {
     return key === unref(currentFolderKey) || !!getNode(key)?.folders
@@ -221,6 +246,7 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
   function setExpanded(key: string, expanded: boolean) {
     if (!expanded) {
       expandedKeys.value.delete(key)
+      forgetLoadedAheadBelow(key)
       return
     }
     expandedKeys.value.add(key)
@@ -306,6 +332,8 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     for (const key of movedExpandedKeys.map(moveKey)) {
       if (getNode(key)) {
         expandedKeys.value.add(key)
+        // the trees show it as another node, what's known below it moved along and is up to date
+        keysLoadedAhead.add(key)
       }
     }
   }
@@ -341,6 +369,8 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     hasFolders,
     syncFromResources,
     isLoading,
+    setLoadedAhead,
+    takeLoadedAhead,
     areFoldersKnown,
     setLoading,
     isLatestLoad,

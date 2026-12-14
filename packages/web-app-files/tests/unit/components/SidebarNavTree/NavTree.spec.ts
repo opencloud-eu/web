@@ -170,6 +170,38 @@ describe('NavTree', () => {
     expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe('false')
     expect(useMessages().showErrorMessage).toHaveBeenCalledOnce()
   })
+  it('does not tell about failing to refresh a folder the user did not expand', async () => {
+    const { wrapper, mocks } = getWrapper({ resource: folder('/Documents') })
+    const navTreeStore = useSidebarNavTreeStore()
+    navTreeStore.setFolders(key('/Documents/a'), [])
+    navTreeStore.setExpanded(key('/Documents/a'), true)
+    mocks.$clientService.webdav.listFiles.mockImplementation((_, { path }) => {
+      return path === '/Documents/a'
+        ? Promise.reject(new Error('forbidden'))
+        : Promise.resolve({ resource: mock<Resource>(), children: [folder('/Documents/a')] })
+    })
+
+    await toggle(wrapper)
+
+    const paths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
+    expect(paths).toEqual(['/Documents', '/Documents/a'])
+    expect(navTreeStore.isExpanded(key('/Documents/a'))).toBe(false)
+    expect(useMessages().showErrorMessage).not.toHaveBeenCalled()
+  })
+  it('does not load an expanded folder again that got renamed', async () => {
+    const { wrapper, mocks, roots } = getWrapper({ resource: folder('/Documents') })
+    mockListing(mocks, [folder('/Documents/a')])
+    await toggle(wrapper)
+    mocks.$clientService.webdav.listFiles.mockClear()
+
+    const renamed = folder('/Papers')
+    useSidebarNavTreeStore().renameFolder(space, '/Documents', renamed)
+    roots.value = [{ space, resource: renamed }]
+    await flushPromises()
+
+    expect(wrapper.findAll(selectors.item).map((item) => item.text())).toEqual(['Papers', 'a'])
+    expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
+  })
   it('keeps the link and drop target of the folders when the list of them gets replaced', async () => {
     const { wrapper, roots } = getWrapper({ resource: folder('/a'), siblings: [folder('/b')] })
     const before = wrapper
@@ -367,8 +399,9 @@ describe('NavTree', () => {
         mockListing(mocks, [])
         mockMove([moved])
         prepareDrag([moved])
-        // the tree shows the state before the drag starts
+        // the tree shows the state before the drag starts, and loaded what it shows expanded
         await flushPromises()
+        mocks.$clientService.webdav.listFiles.mockClear()
 
         await drop(wrapper)
 

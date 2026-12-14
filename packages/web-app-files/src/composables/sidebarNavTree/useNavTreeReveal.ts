@@ -26,7 +26,9 @@ export function useNavTreeReveal({ spaces }: { spaces: MaybeRefOrGetter<SpaceRes
   function reveal() {
     const { spaceId, path: locationPath } = navTreeStore.currentLocation
     const space = toValue(spaces).find(({ id }) => id === spaceId)
-    for (const path of getNavTreeAncestorPaths(locationPath)) {
+    const paths = getNavTreeAncestorPaths(locationPath)
+    navTreeStore.setLoadedAhead(paths.map((path) => getNavTreeNodeKey(space.id, path)))
+    for (const path of paths) {
       navTreeStore.setExpanded(getNavTreeNodeKey(space.id, path), true)
       loadFolders(space, path, { reload: false })
     }
