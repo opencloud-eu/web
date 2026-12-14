@@ -485,6 +485,16 @@ path. If a PUT comes back 409/412, `AppWrapper` only tries reconciliation when a
 Without a connected session - plain editor, local mode, or unreachable Yjs server - the conflict dialog is immediate,
 exactly as in non-collaborative editing.
 
+Only one writer per room autosaves. A peer's edit marks every writer dirty, so with N writers each autosave would land
+N times. Instead, every writer asks for the room's `autosave` grant once it is synced, and `mayAutosave` stays false for
+all but the one granted; manual saves are not affected. The grant is held for as long as the holder stays. When it
+leaves or releases it, e.g. by turning read-only, the server passes it on to the writer that asked first, and only to
+one that asked. A writer that reconnects asks again, since the grant of its old socket was passed on, and does not
+autosave in the meantime - unless the room was out of reach for 30 s, e.g. while the Yjs server is down, then it
+autosaves on its own until it is back. A session without a room - local mode, or one that left the room for good - always
+autosaves, nobody else saves its edits. A Yjs server from before the autosave grant never answers, so after 5 s every
+writer autosaves as before.
+
 ### Local mode
 
 When `options.yjsServerUrl` is unset the session still creates a `Y.Doc` and a standalone `Awareness`, skips the
@@ -527,10 +537,7 @@ These are open items, not bugs to be surprised by.
 between autosaves, edits made since the last save are lost with the room. A server-side flush would require `serialize`
 to run in Node, which the Tiptap-based adapter cannot do today.
 
-**Every peer autosaves.** A remote edit marks _your_ `AppWrapper` dirty, so with N clients open the same document gets
-saved N times per autosave interval. There is election for hydration but none for saving.
-
-**Peer edits arm your unsaved-changes guard.** Same root cause: remote CRDT updates flow into `currentContent`, so
+**Peer edits arm your unsaved-changes guard.** Remote CRDT updates flow into `currentContent`, so
 `beforeunload` and the unsaved-changes modal fire for edits you did not make. Writers only - `isDirty` is hard-wired to
 `false` for a read-only client, which has nothing to save.
 
