@@ -68,10 +68,10 @@
           "
           @file-name-clicked.stop="(event) => fileNameClicked({ resource, event })"
           @dragstart="dragStart(resource, $event)"
-          @dragenter.prevent="setDropStyling(resource, false, $event)"
+          @dragenter="tileDragEnter(resource, $event)"
           @dragleave.prevent="setDropStyling(resource, true, $event)"
           @drop="fileDropped(resource, $event)"
-          @dragover="$event.preventDefault()"
+          @dragover="acceptDrag"
           @item-visible="$emit('itemVisible', resource)"
           @item-hidden="$emit('itemHidden', resource)"
           @tile-clicked="fileContainerClicked({ resource, event: $event[1] })"
@@ -168,7 +168,7 @@ import {
   useResourceEtagChange,
   useResourceViewHelpers
 } from '../../composables'
-import { SortDir } from '@opencloud-eu/design-system/helpers'
+import { acceptAppDrag, SortDir } from '@opencloud-eu/design-system/helpers'
 import ResourceStatusIndicators from './ResourceStatusIndicators.vue'
 import { storeToRefs } from 'pinia'
 import { OcDrop } from '@opencloud-eu/design-system/components'
@@ -282,6 +282,18 @@ function selectionZoneClicked(resource: Resource, event: MouseEvent | KeyboardEv
     event.preventDefault()
   }
   fileCheckboxClicked({ resource, event })
+}
+
+function acceptDrag(event: DragEvent) {
+  if (!dragDrop) {
+    return
+  }
+  acceptAppDrag(event)
+}
+
+function tileDragEnter(resource: Resource, event: DragEvent) {
+  acceptDrag(event)
+  setDropStyling(resource, false, event)
 }
 
 // Disable lazy loading during E2E tests to avoid having to scroll in tests

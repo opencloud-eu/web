@@ -69,6 +69,13 @@ export default class DropTarget<M extends Meta, B extends Body> extends BasePlug
     this.uppyService?.publish('drop', event)
   }
 
+  // accepts the drag right away, elements inside the target that refuse it would let it reach the
+  // document otherwise, which refuses files of the operating system
+  handleDragEnter = (event: DragEvent): void => {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
   handleDragOver = (event: DragEvent): void => {
     event.preventDefault()
     event.stopPropagation()
@@ -102,6 +109,7 @@ export default class DropTarget<M extends Meta, B extends Body> extends BasePlug
     }
 
     this.nodes.forEach((node) => {
+      node.addEventListener('dragenter', this.handleDragEnter, false)
       node.addEventListener('dragover', this.handleDragOver, false)
       node.addEventListener('dragleave', this.handleDragLeave, false)
       node.addEventListener('drop', this.handleDrop, false)
@@ -111,6 +119,7 @@ export default class DropTarget<M extends Meta, B extends Body> extends BasePlug
   removeListeners = (): void => {
     if (this.nodes) {
       this.nodes.forEach((node) => {
+        node.removeEventListener('dragenter', this.handleDragEnter, false)
         node.removeEventListener('dragover', this.handleDragOver, false)
         node.removeEventListener('dragleave', this.handleDragLeave, false)
         node.removeEventListener('drop', this.handleDrop, false)
