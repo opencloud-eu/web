@@ -42,6 +42,7 @@ import OcTr from '../OcTableTr/OcTableTr.vue'
 import OcTd from '../OcTableTd/OcTableTd.vue'
 import {
   acceptAppDrag,
+  isAppDrag,
   Item as BaseItem,
   FieldType,
   SizeType,
@@ -115,7 +116,7 @@ const {
   lazy = false,
   dragDrop = false,
   isDraggable = false,
-  isDropAccepted = () => true,
+  isDropAccepted = isAppDrag,
   paddingX = 'small'
 } = defineProps<Props>()
 

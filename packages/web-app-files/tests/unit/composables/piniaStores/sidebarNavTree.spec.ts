@@ -1,4 +1,4 @@
-import { Resource, SpaceResource } from '@opencloud-eu/web-client'
+import { Resource, SpaceResource, urlJoin } from '@opencloud-eu/web-client'
 import { getVaultClaim, useResourcesStore, useSpacesStore, VaultClaim } from '@opencloud-eu/web-pkg'
 import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { mock } from 'vitest-mock-extended'
@@ -6,16 +6,12 @@ import { nextTick } from 'vue'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
+import { folder } from '../../__fixtures__/sidebarNavTree'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@opencloud-eu/web-pkg')>()),
   getVaultClaim: vi.fn(() => null)
 }))
-
-function folder(name: string, parentPath = '/') {
-  const path = `${parentPath === '/' ? '' : parentPath}/${name}`
-  return { id: `space-1!${name}`, name, path, isFolder: true } as Resource
-}
 
 const rootKey = getNavTreeNodeKey('space-1', '/')
 
@@ -32,25 +28,25 @@ describe('useSidebarNavTreeStore', () => {
     })
     it('get sorted by name', () => {
       const { store } = getWrapper()
-      store.setFolders(rootKey, [folder('b'), folder('a')])
+      store.setFolders(rootKey, [folder('/b'), folder('/a')])
       expect(store.getFolders(rootKey).map(({ name }) => name)).toEqual(['a', 'b'])
       expect(store.areFoldersKnown(rootKey)).toBe(true)
     })
     it('hide dot-folders if hidden files are not shown', () => {
       const { store } = getWrapper({ areHiddenFilesShown: false })
-      store.setFolders(rootKey, [folder('.hidden'), folder('visible')])
+      store.setFolders(rootKey, [folder('/.hidden'), folder('/visible')])
       expect(store.getFolders(rootKey).map(({ name }) => name)).toEqual(['visible'])
     })
     it('show dot-folders if hidden files are shown', () => {
       const { store } = getWrapper({ areHiddenFilesShown: true })
-      store.setFolders(rootKey, [folder('.hidden'), folder('visible')])
+      store.setFolders(rootKey, [folder('/.hidden'), folder('/visible')])
       expect(store.getFolders(rootKey).map(({ name }) => name)).toEqual(['.hidden', 'visible'])
     })
     it.each([
       { areHiddenFilesShown: false, folders: [], expected: false },
-      { areHiddenFilesShown: false, folders: [folder('.hidden')], expected: false },
-      { areHiddenFilesShown: true, folders: [folder('.hidden')], expected: true },
-      { areHiddenFilesShown: false, folders: [folder('visible')], expected: true }
+      { areHiddenFilesShown: false, folders: [folder('/.hidden')], expected: false },
+      { areHiddenFilesShown: true, folders: [folder('/.hidden')], expected: true },
+      { areHiddenFilesShown: false, folders: [folder('/visible')], expected: true }
     ])(
       'tell whether there are visible ones: $expected for $folders.length with hidden files shown $areHiddenFilesShown',
       ({ areHiddenFilesShown, folders, expected }) => {
@@ -69,19 +65,19 @@ describe('useSidebarNavTreeStore', () => {
     it('takes the subfolders from the resources store, so they follow changes there', () => {
       const { store, resourcesStore } = getWrapper({
         currentFolder,
-        resources: [folder('child', '/a'), { name: 'file.txt', isFolder: false } as Resource]
+        resources: [folder('/a/child'), { name: 'file.txt', isFolder: false } as Resource]
       })
-      store.setFolders(currentKey, [folder('stale', '/a')])
+      store.setFolders(currentKey, [folder('/a/stale')])
       expect(store.getFolders(currentKey).map(({ name }) => name)).toEqual(['child'])
       expect(store.areFoldersKnown(currentKey)).toBe(true)
 
-      resourcesStore.resources.push(folder('created', '/a'))
+      resourcesStore.resources.push(folder('/a/created'))
       expect(store.getFolders(currentKey).map(({ name }) => name)).toEqual(['child', 'created'])
     })
     it('ignores the resources store outside of a space, e.g. in the trash bin', () => {
       const { store } = getWrapper({
         currentFolder,
-        resources: [folder('deleted', '/a')],
+        resources: [folder('/a/deleted')],
         routeName: 'files-trash-generic'
       })
       expect(store.getFolders(currentKey)).toBeUndefined()
@@ -89,9 +85,9 @@ describe('useSidebarNavTreeStore', () => {
     it('leaves the node its own loaded folders, so they are shown again after leaving it', () => {
       const { store, resourcesStore } = getWrapper({
         currentFolder,
-        resources: [folder('child', '/a')]
+        resources: [folder('/a/child')]
       })
-      store.setFolders(currentKey, [folder('loaded', '/a')])
+      store.setFolders(currentKey, [folder('/a/loaded')])
 
       resourcesStore.currentFolder = {
         id: 'space-1!root',
@@ -164,14 +160,14 @@ describe('useSidebarNavTreeStore', () => {
     }
 
     it('fills a node from the resources if it is the folder open in the main view', () => {
-      const { store } = getWrapper({ currentFolder, resources: [folder('created', '/x')] })
+      const { store } = getWrapper({ currentFolder, resources: [folder('/x/created')] })
 
       expect(store.syncFromResources(currentKey)).toBe(true)
       expect(folderNames(store, currentKey)).toEqual(['created'])
       expect(store.isLoading(currentKey)).toBe(false)
     })
     it('does not fill other nodes from the resources', () => {
-      const { store } = getWrapper({ currentFolder, resources: [folder('created', '/x')] })
+      const { store } = getWrapper({ currentFolder, resources: [folder('/x/created')] })
       expect(store.syncFromResources(rootKey)).toBe(false)
       expect(store.getNode(rootKey)).toBeUndefined()
     })
@@ -183,7 +179,7 @@ describe('useSidebarNavTreeStore', () => {
     })
     it('does not create nodes for folders the tree never loaded', async () => {
       const { store, resourcesStore } = getWrapper({ currentFolder, resources: [] })
-      resourcesStore.resources.push(folder('sub', '/x'))
+      resourcesStore.resources.push(folder('/x/sub'))
       await nextTick()
       expect(store.getNode(currentKey)).toBeUndefined()
     })
@@ -204,9 +200,9 @@ describe('useSidebarNavTreeStore', () => {
     ])('never writes an empty list into the previous node when $name', async ({ navigate }) => {
       const { store, resourcesStore } = getWrapper({
         currentFolder,
-        resources: [folder('sub', '/x')]
+        resources: [folder('/x/sub')]
       })
-      store.setFolders(currentKey, [folder('sub', '/x')])
+      store.setFolders(currentKey, [folder('/x/sub')])
 
       navigate(resourcesStore)
       await nextTick()
@@ -236,7 +232,7 @@ describe('useSidebarNavTreeStore', () => {
       claimVault('/a/secret.vault')
       const { store } = getWrapper({
         currentFolder,
-        resources: [folder('docs', '/a'), folder('secret.vault', '/a')]
+        resources: [folder('/a/docs'), folder('/a/secret.vault')]
       })
 
       expect(store.getFolders(currentKey).map(({ name }) => name)).toEqual(['docs'])
@@ -245,7 +241,7 @@ describe('useSidebarNavTreeStore', () => {
     })
     it('knows nothing about a folder in a vault that is open in the main view', () => {
       claimVault('/a')
-      const { store } = getWrapper({ currentFolder, resources: [folder('clear', '/a')] })
+      const { store } = getWrapper({ currentFolder, resources: [folder('/a/clear')] })
 
       expect(store.getFolders(currentKey)).toBeUndefined()
       expect(store.syncFromResources(currentKey)).toBe(false)
@@ -277,11 +273,11 @@ describe('useSidebarNavTreeStore', () => {
         const key = getNavTreeNodeKey('space-1', currentFolder.path)
         const { store, resourcesStore } = getWrapper({
           currentFolder,
-          resources: [folder('shared', currentFolder.path)]
+          resources: [folder(urlJoin(currentFolder.path, 'shared'))]
         })
-        store.setFolders(key, [folder('real', currentFolder.path)])
+        store.setFolders(key, [folder(urlJoin(currentFolder.path, 'real'))])
 
-        resourcesStore.resources.push(folder('shared-created', currentFolder.path))
+        resourcesStore.resources.push(folder(urlJoin(currentFolder.path, 'shared-created')))
         await nextTick()
         expect(store.getFolders(key).map(({ name }) => name)).toEqual(['real'])
         expect(store.syncFromResources(key)).toBe(false)
@@ -296,7 +292,7 @@ describe('useSidebarNavTreeStore', () => {
   describe('loading state', () => {
     it('keeps the known folders while reloading', () => {
       const { store } = getWrapper()
-      store.setFolders(rootKey, [folder('a')])
+      store.setFolders(rootKey, [folder('/a')])
       store.setLoading(rootKey)
       expect(store.isLoading(rootKey)).toBe(true)
       expect(store.getFolders(rootKey).map(({ name }) => name)).toEqual(['a'])
@@ -332,7 +328,7 @@ describe('useSidebarNavTreeStore', () => {
     it('removes the folder from the list of its loaded parent', () => {
       const { store } = getWrapper()
       const parentKey = getNavTreeNodeKey('space-1', '/parent')
-      store.setFolders(parentKey, [folder('a', '/parent'), folder('b', '/parent')])
+      store.setFolders(parentKey, [folder('/parent/a'), folder('/parent/b')])
 
       store.removeFolder('space-1', '/parent/a')
 
@@ -357,7 +353,7 @@ describe('useSidebarNavTreeStore', () => {
     })
     it('keeps the folder in the list of its parent', () => {
       const { store } = getWrapper()
-      store.setFolders(rootKey, [folder('a')])
+      store.setFolders(rootKey, [folder('/a')])
       store.setFolders(getNavTreeNodeKey('space-1', '/a'), [])
 
       store.forgetFolder('space-1', '/a')
@@ -375,14 +371,14 @@ describe('useSidebarNavTreeStore', () => {
       const keep = ['/', '/a-b', '/b'].map((path) => getNavTreeNodeKey('space-1', path))
       const otherSpace = getNavTreeNodeKey('space-2', '/a')
       ;[...keep, otherSpace].forEach((key) => store.setFolders(key, []))
-      store.setFolders(getNavTreeNodeKey('space-1', '/a'), [folder('sub', '/a')])
-      store.setFolders(getNavTreeNodeKey('space-1', '/a/sub'), [folder('deeper', '/a/sub')])
+      store.setFolders(getNavTreeNodeKey('space-1', '/a'), [folder('/a/sub')])
+      store.setFolders(getNavTreeNodeKey('space-1', '/a/sub'), [folder('/a/sub/deeper')])
       store.setFolders(getNavTreeNodeKey('space-1', '/c/stale'), [])
       ;['/a', '/a/sub', '/c/stale'].forEach((path) => {
         store.setExpanded(getNavTreeNodeKey('space-1', path), true)
       })
 
-      store.renameFolder(space, '/a', folder('c'))
+      store.renameFolder(space, '/a', folder('/c'))
 
       const moved = ['/c', '/c/sub'].map((path) => getNavTreeNodeKey('space-1', path))
       expect(Object.keys(store.nodes).sort()).toEqual([...keep, otherSpace, ...moved].sort())
@@ -398,14 +394,14 @@ describe('useSidebarNavTreeStore', () => {
     it('forgets and collapses moved nodes whose first load was in flight', () => {
       const { store } = getWrapper()
       store.setLoading(getNavTreeNodeKey('space-1', '/x'))
-      store.setFolders(getNavTreeNodeKey('space-1', '/a'), [folder('sub', '/a')])
+      store.setFolders(getNavTreeNodeKey('space-1', '/a'), [folder('/a/sub')])
       store.setLoading(getNavTreeNodeKey('space-1', '/a/sub'))
       ;['/x', '/a', '/a/sub'].forEach((path) => {
         store.setExpanded(getNavTreeNodeKey('space-1', path), true)
       })
 
-      store.renameFolder(space, '/x', folder('y'))
-      store.renameFolder(space, '/a', folder('c'))
+      store.renameFolder(space, '/x', folder('/y'))
+      store.renameFolder(space, '/a', folder('/c'))
 
       const c = getNavTreeNodeKey('space-1', '/c')
       expect(Object.keys(store.nodes)).toEqual([c])
@@ -414,11 +410,11 @@ describe('useSidebarNavTreeStore', () => {
     })
     it('changes nothing below the old or new path when nothing is known there', () => {
       const { store } = getWrapper()
-      store.setFolders(getNavTreeNodeKey('space-1', '/parent'), [folder('a', '/parent')])
+      store.setFolders(getNavTreeNodeKey('space-1', '/parent'), [folder('/parent/a')])
       store.setExpanded(getNavTreeNodeKey('space-1', '/parent'), true)
       const { nodes, expandedKeys } = store
 
-      store.renameFolder(space, '/parent/a', folder('c', '/parent'))
+      store.renameFolder(space, '/parent/a', folder('/parent/c'))
 
       expect(store.nodes).toBe(nodes)
       expect(store.expandedKeys).toBe(expandedKeys)
@@ -426,9 +422,9 @@ describe('useSidebarNavTreeStore', () => {
     it('shows the new name in the list of the loaded parent', () => {
       const { store } = getWrapper()
       const parentKey = getNavTreeNodeKey('space-1', '/parent')
-      store.setFolders(parentKey, [folder('a', '/parent'), folder('b', '/parent')])
+      store.setFolders(parentKey, [folder('/parent/a'), folder('/parent/b')])
 
-      store.renameFolder(space, '/parent/a', folder('c', '/parent'))
+      store.renameFolder(space, '/parent/a', folder('/parent/c'))
 
       expect(store.getNode(parentKey).folders.map(({ name }) => name)).toEqual(['b', 'c'])
     })
@@ -438,10 +434,10 @@ describe('useSidebarNavTreeStore', () => {
         storageId: 'space-1',
         path: '/parent'
       } as Resource
-      const a = folder('a', '/parent')
+      const a = folder('/parent/a')
       const { store, resourcesStore } = getWrapper({
         currentFolder,
-        resources: [a, folder('b', '/parent')]
+        resources: [a, folder('/parent/b')]
       })
       const parentKey = getNavTreeNodeKey('space-1', '/parent')
       store.syncFromResources(parentKey)
@@ -461,9 +457,9 @@ describe('useSidebarNavTreeStore', () => {
 
     function fillBoth(store: ReturnType<typeof getWrapper>['store']) {
       const otherKey = getNavTreeNodeKey('space-2', '/')
-      store.setFolders(rootKey, [folder('a')])
+      store.setFolders(rootKey, [folder('/a')])
       store.setExpanded(getNavTreeNodeKey('space-1', '/a'), true)
-      store.setFolders(otherKey, [folder('b')])
+      store.setFolders(otherKey, [folder('/b')])
       store.setExpanded(otherKey, true)
       return otherKey
     }

@@ -22,6 +22,7 @@ vi.mock('@opencloud-eu/design-system/composables', async (importOriginal) => {
 describe('OcSidebarNav', () => {
   afterEach(() => {
     window.localStorage.clear()
+    mockIsTablet.value = false
   })
 
   it('renders navItems into a list', () => {
@@ -44,7 +45,6 @@ describe('OcSidebarNav', () => {
     const { wrapper } = getWrapper()
     useSidebarNavStore().setWidth(395)
     await wrapper.vm.$nextTick()
-    mockIsTablet.value = false
 
     expect(wrapper.find('#web-nav-sidebar').attributes('style') || '').not.toContain('395px')
   })
@@ -79,10 +79,6 @@ describe('OcSidebarNav', () => {
   describe('expandable content', () => {
     const ExpandableContent = defineComponent({ render: () => h('div') })
     const navItems = [{ ...sidebarNavItemFixtures[0], expandableContent: ExpandableContent }]
-
-    afterEach(() => {
-      mockIsTablet.value = false
-    })
 
     it('passes the expandable content of an item on desktop', () => {
       const { wrapper } = getWrapper({ navItems })
@@ -145,7 +141,6 @@ describe('OcSidebarNav', () => {
       mockIsTablet.value = true
       const { wrapper } = getWrapper({ floatingActionButton })
       expect(wrapper.find('.oc-app-floating-action-button').exists()).toBe(false)
-      mockIsTablet.value = false
     })
   })
 

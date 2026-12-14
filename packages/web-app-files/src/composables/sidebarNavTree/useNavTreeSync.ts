@@ -136,5 +136,5 @@ export function useNavTreeSync() {
     }
   }
 
-  return { syncChange, syncTransfer, syncCreatedFolder, subscribe }
+  return { subscribe }
 }

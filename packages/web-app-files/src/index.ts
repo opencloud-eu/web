@@ -27,15 +27,15 @@ import { buildRoutes } from '@opencloud-eu/web-pkg'
 // dirty: importing view from other extension within project
 import SearchResults from '../../web-app-search/src/views/List.vue'
 import { isPersonalSpaceResource } from '@opencloud-eu/web-client'
-import { markRaw, unref } from 'vue'
+import { markRaw, Ref, unref } from 'vue'
 import { extensionPoints } from './extensionPoints'
 import { useGettext } from 'vue3-gettext'
 import { APPID } from './appid'
-import { createTrashNavItemDrop } from './helpers/trashNavItemDrop'
 import {
   useNavTreeSync,
   usePersonalNavItemDrop,
-  useSpacesNavItemDrop
+  useSpacesNavItemDrop,
+  useTrashNavItemDrop
 } from './composables/sidebarNavTree'
 import PersonalNavTree from './components/SidebarNavTree/PersonalNavTree.vue'
 import SpacesNavTree from './components/SidebarNavTree/SpacesNavTree.vue'
@@ -59,7 +59,8 @@ export const navItems = (
     spacesDrop
   }: {
     trashDrop?: AppNavigationItemDrop
-    personalDrop?: AppNavigationItemDrop
+    /** undefined until the personal space is known */
+    personalDrop?: Ref<AppNavigationItemDrop | undefined>
     spacesDrop?: AppNavigationItemDrop
   } = {}
 ): AppNavigationItem[] => {
@@ -100,7 +101,7 @@ export const navItems = (
         return hasNavTrees() ? personalNavTree : undefined
       },
       get drop() {
-        return hasNavTrees() ? personalDrop : undefined
+        return hasNavTrees() ? unref(personalDrop) : undefined
       },
       priority: 10
     },
@@ -184,7 +185,7 @@ export default defineWebApplication({
     appInfo.name = $gettext('Files')
     // the folder trees follow own changes, moves and copies, wherever they got started
     useNavTreeSync().subscribe()
-    const trashDrop = createTrashNavItemDrop({ $gettext })
+    const trashDrop = useTrashNavItemDrop()
     const personalDrop = usePersonalNavItemDrop()
     const spacesDrop = useSpacesNavItemDrop()
 

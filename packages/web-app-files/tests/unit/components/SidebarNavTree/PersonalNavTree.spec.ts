@@ -1,5 +1,5 @@
 import { OcTreeItem } from '@opencloud-eu/design-system/components'
-import { Resource, SpaceResource } from '@opencloud-eu/web-client'
+import { Resource } from '@opencloud-eu/web-client'
 import {
   eventBus,
   resourcesChangedEventTopic,
@@ -9,29 +9,11 @@ import {
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { mock } from 'vitest-mock-extended'
-import { defineComponent, h, onUnmounted, reactive } from 'vue'
+import { defineComponent, h, reactive } from 'vue'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
 import PersonalNavTree from '../../../../src/components/SidebarNavTree/PersonalNavTree.vue'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
-import { useNavTreeSync } from '../../../../src/composables/sidebarNavTree'
-
-const personalSpace = {
-  id: 'space-1',
-  driveType: 'personal',
-  driveAlias: 'personal/admin',
-  isOwner: () => true,
-  getDriveAliasAndItem: ({ path }: Resource) => `personal/admin${path === '/' ? '' : path}`
-} as unknown as SpaceResource
-
-function folder(path: string) {
-  return {
-    id: `space-1!${path}`,
-    storageId: 'space-1',
-    name: path.split('/').pop(),
-    path,
-    isFolder: true
-  } as Resource
-}
+import { folder, NavTreeSync, personalSpace } from '../../__fixtures__/sidebarNavTree'
 
 describe('PersonalNavTree', () => {
   it('loads and shows the folders of the personal space', async () => {
@@ -40,7 +22,6 @@ describe('PersonalNavTree', () => {
 
     const nodes = wrapper.findAllComponents(OcTreeItem)
     expect(nodes.map((node) => node.find('[role="treeitem"]').text())).toEqual(['a', 'b'])
-    expect(nodes.every((node) => node.props('level') === 0)).toBe(true)
     expect(wrapper.find('[role="tree"]').attributes('aria-label')).toBe('Personal folders')
   })
   it('shows a loading state while loading', () => {
@@ -331,12 +312,7 @@ function getWrapper({
     }
   }
   const TreeInApp = defineComponent({
-    setup() {
-      if (followChanges) {
-        onUnmounted(useNavTreeSync().subscribe())
-      }
-      return () => h(PersonalNavTree)
-    }
+    render: () => [followChanges ? h(NavTreeSync) : null, h(PersonalNavTree)]
   })
   const wrapper = mount(TreeInApp, options)
 

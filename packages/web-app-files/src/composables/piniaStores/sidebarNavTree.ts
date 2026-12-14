@@ -26,7 +26,7 @@ import {
   sortNavTreeResources
 } from '../../helpers/sidebarNavTree'
 
-export interface SidebarNavTreeNode {
+interface SidebarNavTreeNode {
   /** the loaded subfolders, undefined until they got loaded */
   folders?: Resource[]
   /** identifies the latest load while loading, older ones get dropped when they finish */

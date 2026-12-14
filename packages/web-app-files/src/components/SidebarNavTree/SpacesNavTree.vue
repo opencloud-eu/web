@@ -1,10 +1,5 @@
 <template>
-  <nav-tree
-    v-if="projectSpaces.length"
-    class="oc-spaces-nav-tree"
-    :aria-label="$gettext('Spaces')"
-    :roots="roots"
-  />
+  <nav-tree v-if="projectSpaces.length" :aria-label="$gettext('Spaces')" :roots="roots" />
   <nav-tree-status
     v-else
     :is-loading="spacesStore.spacesLoading"
@@ -25,6 +20,7 @@ import { useNavTreeExpand, useNavTreeReveal } from '../../composables/sidebarNav
 import {
   getNavTreeNodeKey,
   isNavTreeVaultPath,
+  NavTreeNode,
   sortNavTreeResources
 } from '../../helpers/sidebarNavTree'
 
@@ -44,7 +40,9 @@ const projectSpaces = computed(() => {
   )
 })
 
-const roots = computed(() => unref(projectSpaces).map((space) => ({ space, resource: space })))
+const roots = computed<NavTreeNode[]>(() => {
+  return unref(projectSpaces).map((space) => ({ space, resource: space }))
+})
 
 useNavTreeReveal({ spaces: projectSpaces })
 

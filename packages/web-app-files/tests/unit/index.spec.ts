@@ -1,7 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { navItems } from '../../src/index'
 import {
-  AppNavigationItem,
   AppNavigationItemDrop,
   GlobalProperties,
   NavItem,
@@ -14,14 +13,9 @@ import {
 import { Ability, SpaceResource } from '@opencloud-eu/web-client'
 import { Capabilities } from '@opencloud-eu/web-client/ocs'
 import { mock } from 'vitest-mock-extended'
-import { computed, ComputedRef, defineComponent, unref } from 'vue'
+import { computed, ComputedRef, defineComponent, shallowRef, unref } from 'vue'
 import { createRouter, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { RouteRecordRaw } from 'vue-router'
-
-const callableNavItems = navItems as (
-  args: GlobalProperties,
-  drops?: Parameters<typeof navItems>[1]
-) => AppNavigationItem[]
 
 const personalSpace = mock<SpaceResource>({
   id: '1',
@@ -58,7 +52,7 @@ describe('Web app files', () => {
         spacesStore.spaces = [
           mock<SpaceResource>({ id: '1', driveType: 'personal', isOwner: () => true })
         ]
-        const items = callableNavItems(mock<GlobalProperties>())
+        const items = navItems(mock<GlobalProperties>())
         expect(items[0].isVisible()).toBeTruthy()
       })
       it('should be disabled if user has no a personal space', () => {
@@ -66,7 +60,7 @@ describe('Web app files', () => {
         spacesStore.spaces = [
           mock<SpaceResource>({ id: '1', driveType: 'project', isOwner: () => false })
         ]
-        const items = callableNavItems(mock<GlobalProperties>())
+        const items = navItems(mock<GlobalProperties>())
         expect(items[0].isVisible()).toBeFalsy()
       })
     })
@@ -77,15 +71,16 @@ describe('Web app files', () => {
       }
 
       it('gives Personal and Spaces trees and drops, but not on public link pages', async () => {
-        const drops = {
-          personalDrop: mock<AppNavigationItemDrop>(),
-          spacesDrop: mock<AppNavigationItemDrop>()
-        }
-        const { getNavItems } = await getNavItemsWrapper({ path: '/files/shares', drops })
+        const personalDrop = mock<AppNavigationItemDrop>()
+        const spacesDrop = mock<AppNavigationItemDrop>()
+        const { getNavItems } = await getNavItemsWrapper({
+          path: '/files/shares',
+          drops: { personalDrop: computed(() => personalDrop), spacesDrop }
+        })
         const authStore = useAuthStore()
 
-        expect(getItem(getNavItems(), 'Personal')).toMatchObject({ drop: drops.personalDrop })
-        expect(getItem(getNavItems(), 'Spaces')).toMatchObject({ drop: drops.spacesDrop })
+        expect(getItem(getNavItems(), 'Personal')).toMatchObject({ drop: personalDrop })
+        expect(getItem(getNavItems(), 'Spaces')).toMatchObject({ drop: spacesDrop })
         expect(getItem(getNavItems(), 'Personal').expandableContent).toBeDefined()
         expect(getItem(getNavItems(), 'Spaces').expandableContent).toBeDefined()
 
@@ -97,13 +92,26 @@ describe('Web app files', () => {
 
         // leaving the public link clears its context
         authStore.publicLinkContextReady = false
-        expect(getItem(getNavItems(), 'Personal')).toMatchObject({ drop: drops.personalDrop })
+        expect(getItem(getNavItems(), 'Personal')).toMatchObject({ drop: personalDrop })
         expect(getItem(getNavItems(), 'Spaces').expandableContent).toBeDefined()
+      })
+      it('gives Personal its drop once the personal space is known', async () => {
+        const personalDrop = shallowRef<AppNavigationItemDrop>()
+        const { getNavItems } = await getNavItemsWrapper({
+          path: '/files/shares',
+          drops: { personalDrop }
+        })
+        expect(getItem(getNavItems(), 'Personal').drop).toBeUndefined()
+
+        const drop = mock<AppNavigationItemDrop>()
+        personalDrop.value = drop
+
+        expect(getItem(getNavItems(), 'Personal')).toMatchObject({ drop })
       })
       it('keeps the drop of Deleted files on public link pages', () => {
         const trashDrop = mock<AppNavigationItemDrop>()
         useAuthStore().publicLinkContextReady = true
-        const items = callableNavItems(mock<GlobalProperties>({ $gettext: (msg: string) => msg }), {
+        const items = navItems(mock<GlobalProperties>({ $gettext: (msg: string) => msg }), {
           trashDrop
         })
         expect(items.find(({ name }) => name === 'Deleted files').drop).toBe(trashDrop)
@@ -171,7 +179,7 @@ async function getNavItemsWrapper({
   spacesStore.spacesInitialized = true
   spacesStore.spaces = [personalSpace]
 
-  const items = callableNavItems(
+  const items = navItems(
     mock<GlobalProperties>({
       $ability: mock<Ability>({ can: () => true }),
       $gettext: (msg: string) => msg

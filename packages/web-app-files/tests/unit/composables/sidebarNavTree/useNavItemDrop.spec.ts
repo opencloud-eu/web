@@ -1,8 +1,8 @@
+import { unref } from 'vue'
 import { mock } from 'vitest-mock-extended'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
   ActionExtension,
-  FileAction,
   resourceDragDataType,
   useExtensionRegistry,
   useResourcesStore
@@ -14,14 +14,20 @@ import {
 } from '@opencloud-eu/web-test-helpers'
 import {
   usePersonalNavItemDrop,
-  useSpacesNavItemDrop
+  useSpacesNavItemDrop,
+  useTrashNavItemDrop
 } from '../../../../src/composables/sidebarNavTree'
 import { useNavTreeLoader } from '../../../../src/composables/sidebarNavTree/useNavTreeLoader'
 import { useResourcesMove } from '../../../../src/composables/resourcesMove'
-import { moveFileActionExtensionId } from '../../../../src/composables/extensions/useFileActions'
+import { deleteFileActionExtensionId } from '../../../../src/composables/extensions/useFileActions'
+import { useFileActionsDelete } from '../../../../src/composables/actions'
+import { useFileActionsDeleteResources } from '../../../../src/composables/actions/useFileActionsDeleteResources'
+import { navTreeDragDataType } from '../../../../src/helpers/sidebarNavTreeDrop'
+import { registerMoveAction } from '../../__fixtures__/sidebarNavTree'
 
 vi.mock('../../../../src/composables/resourcesMove')
 vi.mock('../../../../src/composables/sidebarNavTree/useNavTreeLoader')
+vi.mock('../../../../src/composables/actions/useFileActionsDeleteResources')
 
 const personalSpace = {
   id: 'personal-1',
@@ -43,8 +49,8 @@ function resource(path: string, storageId = 'personal-1') {
   return { id: path, storageId, path, name: path.split('/').pop(), isFolder: true } as Resource
 }
 
-function getDragEvent() {
-  return { dataTransfer: { types: [resourceDragDataType] } } as unknown as DragEvent
+function getDragEvent(types: string[] = [resourceDragDataType]) {
+  return { dataTransfer: { types } } as unknown as DragEvent
 }
 
 describe('usePersonalNavItemDrop', () => {
@@ -68,8 +74,7 @@ describe('usePersonalNavItemDrop', () => {
   })
   it('is no drop target before the spaces got loaded', () => {
     const { personalDrop } = getWrapper({ currentSpace: personalSpace, spaces: [] })
-    expect(personalDrop.isAllowed(getDragEvent())).toBe(false)
-    expect(personalDrop.expandsOnDragOver(getDragEvent())).toBe(false)
+    expect(personalDrop).toBeUndefined()
   })
 })
 
@@ -176,6 +181,140 @@ describe('files of the operating system', () => {
   })
 })
 
+function getResource(resource: Partial<Resource> = {}) {
+  return {
+    id: 'file',
+    type: 'file',
+    storageId: 'space1',
+    canBeDeleted: () => true,
+    isShareRoot: () => false,
+    ...resource
+  } as Resource
+}
+
+describe('useTrashNavItemDrop', () => {
+  it('allows dropping deletable resources', () => {
+    getTrashWrapper({
+      resources: [getResource(), getResource({ id: 'folder', type: 'folder' })],
+      setup: (drop) => {
+        expect(drop.isAllowed(getDragEvent())).toBe(true)
+      }
+    })
+  })
+  it('allows dropping a folder dragged out of a sidebar folder tree', () => {
+    getTrashWrapper({
+      resources: [getResource({ id: 'folder', type: 'folder' })],
+      setup: (drop) => {
+        expect(drop.isAllowed(getDragEvent([navTreeDragDataType]))).toBe(true)
+      }
+    })
+  })
+  it.each([
+    { name: 'a share root', resource: getResource({ isShareRoot: () => true }) },
+    {
+      name: 'a resource without delete permission',
+      resource: getResource({ canBeDeleted: () => false })
+    },
+    { name: 'a space', resource: getResource({ type: 'space' }) }
+  ])('does not allow dropping when the dragged resources contain $name', ({ resource }) => {
+    getTrashWrapper({
+      resources: [getResource(), resource],
+      setup: (drop) => {
+        expect(drop.isAllowed(getDragEvent())).toBe(false)
+      }
+    })
+  })
+  it('does not allow dropping a single locked file', () => {
+    getTrashWrapper({
+      resources: [getResource({ locked: true })],
+      setup: (drop) => {
+        expect(drop.isAllowed(getDragEvent())).toBe(false)
+      }
+    })
+  })
+  it('ignores external file drags', () => {
+    getTrashWrapper({
+      resources: [getResource()],
+      setup: (drop) => {
+        expect(drop.isAllowed(getDragEvent(['Files']))).toBe(false)
+      }
+    })
+  })
+  it('ignores drags without resources', () => {
+    getTrashWrapper({
+      resources: [],
+      setup: (drop) => {
+        expect(drop.isAllowed(getDragEvent())).toBe(false)
+      }
+    })
+  })
+  it('explains why resources cannot be dropped', () => {
+    getTrashWrapper({
+      resources: [getResource()],
+      setup: (drop) => {
+        expect(drop.notAllowedMessage(getDragEvent())).toBe("One or more items can't be deleted")
+      }
+    })
+  })
+  it('explains nothing for external file drags', () => {
+    getTrashWrapper({
+      resources: [getResource()],
+      setup: (drop) => {
+        expect(drop.notAllowedMessage(getDragEvent(['Files']))).toBe('')
+      }
+    })
+  })
+  it('deletes the dragged resources via the delete action, also of different spaces', () => {
+    const filesListDeleteMock = vi.fn()
+    // like a drag out of favorites or search results
+    const resources = [
+      getResource(),
+      getResource({ id: 'folder', type: 'folder', storageId: 'space2' })
+    ]
+    getTrashWrapper({
+      resources,
+      filesListDeleteMock,
+      setup: (drop) => {
+        expect(drop.isAllowed(getDragEvent())).toBe(true)
+        drop.handler(getDragEvent())
+        expect(filesListDeleteMock).toHaveBeenCalledWith(resources)
+      }
+    })
+  })
+})
+
+function getTrashWrapper({
+  resources,
+  filesListDeleteMock = vi.fn(),
+  setup
+}: {
+  resources: Resource[]
+  filesListDeleteMock?: (resources: Resource[]) => Promise<void>[]
+  setup: (drop: ReturnType<typeof useTrashNavItemDrop>) => void
+}) {
+  vi.mocked(useFileActionsDeleteResources).mockImplementation(() => ({
+    filesList_delete: filesListDeleteMock,
+    displayDialog: vi.fn()
+  }))
+  const mocks = defaultComponentMocks()
+
+  return getComposableWrapper(
+    () => {
+      const deleteAction = unref(useFileActionsDelete().actions).find(
+        ({ name }) => name === 'delete'
+      )
+      vi.mocked(useExtensionRegistry().requestExtensions).mockReturnValue([
+        mock<ActionExtension>({ id: 'other-action' }),
+        { id: deleteFileActionExtensionId, type: 'action', action: deleteAction } as ActionExtension
+      ])
+      useResourcesStore().draggedResources = resources
+
+      setup(useTrashNavItemDrop())
+    },
+    { mocks, provide: mocks }
+  )
+}
+
 function getWrapper({
   currentSpace,
   dragged = [resource('/folder/a')],
@@ -200,13 +339,7 @@ function getWrapper({
   let spacesDrop: ReturnType<typeof useSpacesNavItemDrop>
   getComposableWrapper(
     () => {
-      vi.mocked(useExtensionRegistry().requestExtensions).mockReturnValue([
-        {
-          id: moveFileActionExtensionId,
-          type: 'action',
-          action: mock<FileAction>({ isVisible: () => true, isDisabled: undefined })
-        } as ActionExtension
-      ])
+      registerMoveAction()
       useResourcesStore().draggedResources = dragged
       personalDrop = usePersonalNavItemDrop()
       spacesDrop = useSpacesNavItemDrop()
@@ -217,5 +350,10 @@ function getWrapper({
       pluginOptions: { piniaOptions: { spacesState: { spaces, currentSpace } } }
     }
   )
-  return { personalDrop, spacesDrop, moveResources, uppyService: mocks.$uppyService }
+  return {
+    personalDrop: unref(personalDrop),
+    spacesDrop,
+    moveResources,
+    uppyService: mocks.$uppyService
+  }
 }

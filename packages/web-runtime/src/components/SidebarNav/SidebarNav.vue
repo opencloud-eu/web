@@ -5,7 +5,7 @@
     class="bg-role-surface-container z-40 flex flex-col rounded-s-xl overflow-hidden max-w-[230px] min-w-[230px]"
     :style="draggedWidth"
   >
-    <div v-if="floatingActionButton && !isTablet" class="oc-sidebar-nav-fab shrink-0 px-3 pt-3">
+    <div v-if="floatingActionButton && !isTablet" class="shrink-0 px-3 pt-3">
       <oc-button
         :id="getButtonId(floatingActionButton.id)"
         v-oc-tooltip="floatingActionButton.tooltip?.()"

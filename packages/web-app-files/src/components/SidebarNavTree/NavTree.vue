@@ -32,16 +32,10 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { useSidebarNavTreeStore } from '../../composables/piniaStores'
 import { useNavTreeDrop, useNavTreeExpand } from '../../composables/sidebarNavTree'
-import { getNavTreeNodeKey } from '../../helpers/sidebarNavTree'
+import { getNavTreeNodeKey, NavTreeNode } from '../../helpers/sidebarNavTree'
 import { navTreeDragDataType } from '../../helpers/sidebarNavTreeDrop'
 
 defineOptions({ inheritAttrs: false })
-
-/** a folder and the space it is shown in, or the root of a space with the space as resource */
-interface NavTreeNode {
-  space: SpaceResource
-  resource: Resource
-}
 
 const { roots } = defineProps<{
   /** the folders of the first level, or the roots of spaces */

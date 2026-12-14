@@ -15,6 +15,7 @@ import { useNavTreeSync } from '../../../../src/composables/sidebarNavTree'
 import { useNavTreeLoader } from '../../../../src/composables/sidebarNavTree/useNavTreeLoader'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
+import { folder } from '../../__fixtures__/sidebarNavTree'
 
 vi.mock('../../../../src/composables/sidebarNavTree/useNavTreeLoader')
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
@@ -25,10 +26,6 @@ vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
 const space = { id: 'space-1', webDavPath: '/spaces/space-1' } as SpaceResource
 const otherSpace = { id: 'space-2' } as SpaceResource
 const key = (path: string) => getNavTreeNodeKey(space.id, path)
-
-function folder(path: string) {
-  return { id: `space-1!${path}`, name: path.split('/').pop(), path, isFolder: true } as Resource
-}
 
 function file(path: string) {
   return { ...folder(path), isFolder: false, type: 'file' } as Resource
@@ -73,13 +70,13 @@ describe('useNavTreeSync', () => {
   describe('own changes', () => {
     describe('renamed', () => {
       it('shows the new name in the parent and keeps what is known below it, without loading', () => {
-        const { syncChange, navTreeStore, loadFolders } = getWrapper()
+        const { reportChange, navTreeStore, loadFolders } = getWrapper()
         navTreeStore.setFolders(key('/A'), [folder('/A/F'), folder('/A/G')])
         navTreeStore.setFolders(key('/A/F'), [folder('/A/F/x')])
         navTreeStore.setFolders(key('/A/F/x'), [])
         navTreeStore.setExpanded(key('/A/F/x'), true)
 
-        syncChange({
+        reportChange({
           kind: 'renamed',
           space,
           resource: folder('/A/renamed'),
@@ -98,45 +95,55 @@ describe('useNavTreeSync', () => {
         expect(loadFolders).not.toHaveBeenCalled()
       })
       it('ignores files', () => {
-        const { syncChange, navTreeStore } = getWrapper()
+        const { reportChange, navTreeStore } = getWrapper()
         navTreeStore.setFolders(key('/A'), [folder('/A/F')])
-        syncChange({ kind: 'renamed', space, resource: file('/A/b.txt'), oldPath: '/A/a.txt' })
+        reportChange({ kind: 'renamed', space, resource: file('/A/b.txt'), oldPath: '/A/a.txt' })
         expect(navTreeStore.getFolders(key('/A')).map(({ path }) => path)).toEqual(['/A/F'])
       })
     })
 
     it('removes deleted folders, e.g. deleted out of search results', () => {
-      const { syncChange, navTreeStore } = getWrapper()
+      const { reportChange, navTreeStore } = getWrapper()
       navTreeStore.setFolders(key('/A'), [folder('/A/F'), folder('/A/G')])
 
-      syncChange({ kind: 'deleted', space, resources: [folder('/A/F'), file('/A/G.txt')] })
+      reportChange({ kind: 'deleted', space, resources: [folder('/A/F'), file('/A/G.txt')] })
 
       expect(navTreeStore.getFolders(key('/A')).map(({ path }) => path)).toEqual(['/A/G'])
     })
 
     describe('restored', () => {
       it('refreshes the parent of a folder restored from the trash', () => {
-        const { syncChange, refreshFolder } = getWrapper()
+        const { reportChange, refreshFolder } = getWrapper()
 
-        syncChange({ kind: 'restored', space, resources: [folder('/A/F')], createdFolderPaths: [] })
+        reportChange({
+          kind: 'restored',
+          space,
+          resources: [folder('/A/F')],
+          createdFolderPaths: []
+        })
 
         expect(refreshFolder).toHaveBeenCalledExactlyOnceWith(space, '/A')
       })
       it('forgets what was known at the path of a restored folder, e.g. one it replaced', () => {
-        const { syncChange, navTreeStore, refreshFolder } = getWrapper()
+        const { reportChange, navTreeStore, refreshFolder } = getWrapper()
         navTreeStore.setFolders(key('/A/F'), [folder('/A/F/stale')])
         navTreeStore.setExpanded(key('/A/F'), true)
 
-        syncChange({ kind: 'restored', space, resources: [folder('/A/F')], createdFolderPaths: [] })
+        reportChange({
+          kind: 'restored',
+          space,
+          resources: [folder('/A/F')],
+          createdFolderPaths: []
+        })
 
         expect(navTreeStore.getNode(key('/A/F'))).toBeUndefined()
         expect([...navTreeStore.expandedKeys]).toEqual([])
         expect(refreshFolder).toHaveBeenCalledExactlyOnceWith(space, '/A')
       })
       it('refreshes the parent of a missing folder that got created again', () => {
-        const { syncChange, refreshFolder } = getWrapper()
+        const { reportChange, refreshFolder } = getWrapper()
 
-        syncChange({
+        reportChange({
           kind: 'restored',
           space,
           resources: [file('/A/b.txt')],
@@ -147,20 +154,20 @@ describe('useNavTreeSync', () => {
         expect(refreshed).toEqual(['/', '/A'])
       })
       it('forgets a folder that a restored file replaced', () => {
-        const { syncChange, navTreeStore, refreshFolder } = getWrapper()
+        const { reportChange, navTreeStore, refreshFolder } = getWrapper()
         navTreeStore.setFolders(key('/A/F'), [folder('/A/F/stale')])
         navTreeStore.setExpanded(key('/A/F'), true)
 
-        syncChange({ kind: 'restored', space, resources: [file('/A/F')], createdFolderPaths: [] })
+        reportChange({ kind: 'restored', space, resources: [file('/A/F')], createdFolderPaths: [] })
 
         expect(navTreeStore.getNode(key('/A/F'))).toBeUndefined()
         expect([...navTreeStore.expandedKeys]).toEqual([])
         expect(refreshFolder).toHaveBeenCalledExactlyOnceWith(space, '/A')
       })
       it('refreshes every folder above a created one, the ones above it might have been created as well', () => {
-        const { syncChange, refreshFolder } = getWrapper()
+        const { reportChange, refreshFolder } = getWrapper()
 
-        syncChange({
+        reportChange({
           kind: 'restored',
           space,
           resources: [folder('/A/B/C/F')],
@@ -171,50 +178,36 @@ describe('useNavTreeSync', () => {
         expect(refreshed).toEqual(['/', '/A', '/A/B', '/A/B/C'])
       })
     })
-
-    it('follows the reported changes', () => {
-      const { subscribe, navTreeStore } = getWrapper()
-      navTreeStore.setFolders(key('/A'), [folder('/A/F')])
-      unsubscribes.push(subscribe())
-
-      eventBus.publish(resourcesChangedEventTopic, {
-        kind: 'deleted',
-        space,
-        resources: [folder('/A/F')]
-      } satisfies ResourcesChangedEvent)
-
-      expect(navTreeStore.getFolders(key('/A'))).toEqual([])
-    })
   })
 
   describe('transfers', () => {
     it('removes a moved folder from its old parent, which is no folder open in the main view', () => {
-      const { syncTransfer, navTreeStore } = getWrapper()
+      const { reportTransfer, navTreeStore } = getWrapper()
       const parentKey = getNavTreeNodeKey(space.id, '/A')
       navTreeStore.setFolders(parentKey, [folder('/A/F'), folder('/A/G')])
       const moved = folder('/A/F')
 
-      syncTransfer({ transferData: [transfer(moved)], successful: [{ ...moved, path: '/B/F' }] })
+      reportTransfer({ transferData: [transfer(moved)], successful: [{ ...moved, path: '/B/F' }] })
 
       expect(navTreeStore.getFolders(parentKey).map(({ path }) => path)).toEqual(['/A/G'])
     })
     it('forgets the nodes of a moved folder and everything below it', () => {
-      const { syncTransfer, navTreeStore } = getWrapper()
+      const { reportTransfer, navTreeStore } = getWrapper()
       const moved = folder('/A/F')
       navTreeStore.setFolders(getNavTreeNodeKey(space.id, '/A/F'), [folder('/A/F/x')])
       navTreeStore.setExpanded(getNavTreeNodeKey(space.id, '/A/F/x'), true)
 
-      syncTransfer({ transferData: [transfer(moved)], successful: [{ ...moved, path: '/B/F' }] })
+      reportTransfer({ transferData: [transfer(moved)], successful: [{ ...moved, path: '/B/F' }] })
 
       expect(navTreeStore.getNode(getNavTreeNodeKey(space.id, '/A/F'))).toBeUndefined()
       expect([...navTreeStore.expandedKeys]).toEqual([])
     })
     it('keeps folders that failed to move', () => {
-      const { syncTransfer, navTreeStore } = getWrapper()
+      const { reportTransfer, navTreeStore } = getWrapper()
       const parentKey = getNavTreeNodeKey(space.id, '/A')
       navTreeStore.setFolders(parentKey, [folder('/A/F'), folder('/A/G')])
 
-      syncTransfer({
+      reportTransfer({
         transferData: [transfer(folder('/A/F')), transfer(folder('/A/G'))],
         successful: [{ ...folder('/A/G'), path: '/B/G' }]
       })
@@ -222,11 +215,11 @@ describe('useNavTreeSync', () => {
       expect(navTreeStore.getFolders(parentKey).map(({ path }) => path)).toEqual(['/A/F'])
     })
     it('keeps copied folders, e.g. pasted after copying them', () => {
-      const { syncTransfer, navTreeStore } = getWrapper()
+      const { reportTransfer, navTreeStore } = getWrapper()
       const parentKey = getNavTreeNodeKey(space.id, '/A')
       navTreeStore.setFolders(parentKey, [folder('/A/F')])
 
-      syncTransfer({
+      reportTransfer({
         transferData: [transfer(folder('/A/F'), { transferType: TransferType.COPY })],
         // copies get new ids
         successful: [{ ...folder('/B/F'), id: 'copy' }]
@@ -235,9 +228,9 @@ describe('useNavTreeSync', () => {
       expect(navTreeStore.getFolders(parentKey).map(({ path }) => path)).toEqual(['/A/F'])
     })
     it('refreshes the targets, e.g. after copying into another space via the location picker', () => {
-      const { syncTransfer, refreshFolder } = getWrapper()
+      const { reportTransfer, refreshFolder } = getWrapper()
 
-      syncTransfer({
+      reportTransfer({
         transferData: [
           transfer(folder('/A/F'), { targetSpace: otherSpace, transferType: TransferType.COPY }),
           transfer(folder('/A/G'), { targetSpace: otherSpace, transferType: TransferType.COPY })
@@ -262,13 +255,13 @@ describe('useNavTreeSync', () => {
     ])(
       'forgets a folder replaced by $name and what is below it',
       ({ transferType, successful }) => {
-        const { syncTransfer, navTreeStore, refreshFolder } = getWrapper()
+        const { reportTransfer, navTreeStore, refreshFolder } = getWrapper()
         navTreeStore.setFolders(getNavTreeNodeKey(space.id, '/B'), [folder('/B/F')])
         navTreeStore.setFolders(getNavTreeNodeKey(space.id, '/B/F'), [folder('/B/F/old')])
         navTreeStore.setExpanded(getNavTreeNodeKey(space.id, '/B'), true)
         navTreeStore.setExpanded(getNavTreeNodeKey(space.id, '/B/F'), true)
 
-        syncTransfer({
+        reportTransfer({
           transferData: [transfer(folder('/A/F'), { transferType, overwrite: true })],
           successful
         })
@@ -286,11 +279,11 @@ describe('useNavTreeSync', () => {
     ])(
       'reloads the closest loaded folder above $title, e.g. created in the location picker',
       ({ targetPath }) => {
-        const { syncTransfer, navTreeStore, refreshFolder } = getWrapper()
+        const { reportTransfer, navTreeStore, refreshFolder } = getWrapper()
         navTreeStore.setFolders(key('/'), [folder('/Docs')])
         navTreeStore.setFolders(key('/Docs'), [folder('/Docs/sub')])
 
-        syncTransfer({
+        reportTransfer({
           transferData: [transfer(file('/A/a.txt'), { targetFolder: folder(targetPath) })],
           successful: [file('/A/a.txt')]
         })
@@ -300,11 +293,11 @@ describe('useNavTreeSync', () => {
       }
     )
     it('only reloads a target the tree lists already', () => {
-      const { syncTransfer, navTreeStore, refreshFolder } = getWrapper()
+      const { reportTransfer, navTreeStore, refreshFolder } = getWrapper()
       navTreeStore.setFolders(key('/'), [folder('/Docs')])
       navTreeStore.setFolders(key('/Docs'), [folder('/Docs/sub')])
 
-      syncTransfer({
+      reportTransfer({
         transferData: [transfer(file('/A/a.txt'), { targetFolder: folder('/Docs/sub') })],
         successful: [file('/A/a.txt')]
       })
@@ -312,11 +305,11 @@ describe('useNavTreeSync', () => {
       expect(refreshFolder).toHaveBeenCalledExactlyOnceWith(space, '/Docs/sub')
     })
     it('forgets a folder that a moved file replaced', () => {
-      const { syncTransfer, navTreeStore, refreshFolder } = getWrapper()
+      const { reportTransfer, navTreeStore, refreshFolder } = getWrapper()
       navTreeStore.setFolders(getNavTreeNodeKey(space.id, '/B/F'), [folder('/B/F/old')])
       navTreeStore.setExpanded(getNavTreeNodeKey(space.id, '/B/F'), true)
 
-      syncTransfer({
+      reportTransfer({
         transferData: [transfer(file('/A/F'), { overwrite: true })],
         successful: [file('/A/F')]
       })
@@ -326,31 +319,17 @@ describe('useNavTreeSync', () => {
       expect(refreshFolder).toHaveBeenCalledExactlyOnceWith(space, '/B')
     })
     it('keeps a folder whose replacement failed, e.g. because it is locked', () => {
-      const { syncTransfer, navTreeStore } = getWrapper()
+      const { reportTransfer, navTreeStore } = getWrapper()
       navTreeStore.setFolders(getNavTreeNodeKey(space.id, '/B/F'), [folder('/B/F/x')])
       navTreeStore.setExpanded(getNavTreeNodeKey(space.id, '/B/F'), true)
 
-      syncTransfer({
+      reportTransfer({
         transferData: [transfer(folder('/A/F'), { overwrite: true }), transfer(folder('/A/G'))],
         successful: [folder('/A/G')]
       })
 
       expect(navTreeStore.getNode(getNavTreeNodeKey(space.id, '/B/F'))).toBeDefined()
       expect([...navTreeStore.expandedKeys]).toEqual([getNavTreeNodeKey(space.id, '/B/F')])
-    })
-    it('follows every finished transfer, e.g. a clipboard paste of cut folders', () => {
-      const { subscribe, navTreeStore } = getWrapper()
-      const parentKey = getNavTreeNodeKey(space.id, '/A')
-      navTreeStore.setFolders(parentKey, [folder('/A/F'), folder('/A/G')])
-      unsubscribes.push(subscribe())
-      const moved = folder('/A/F')
-
-      eventBus.publish(transferFinishedEventTopic, {
-        transferData: [transfer(moved)],
-        successful: [{ ...moved, path: '/B/F' }]
-      } satisfies TransferFinishedEvent)
-
-      expect(navTreeStore.getFolders(parentKey).map(({ path }) => path)).toEqual(['/A/G'])
     })
   })
 
@@ -369,13 +348,9 @@ describe('useNavTreeSync', () => {
     ])(
       'reloads the parent $parent of a folder created by an upload',
       ({ relativeFolder, parent }) => {
-        const { subscribe, refreshFolder, uppyService } = getWrapper()
-        unsubscribes.push(subscribe())
-        const [, onUploadSuccess] = vi
-          .mocked(uppyService.subscribe)
-          .mock.calls.find(([topic]) => topic === 'uploadSuccess')
+        const { reportUpload, refreshFolder } = getWrapper()
 
-        onUploadSuccess(createdFolder(relativeFolder))
+        reportUpload(createdFolder(relativeFolder))
 
         expect(refreshFolder).toHaveBeenCalledExactlyOnceWith(space, parent)
       }
@@ -384,9 +359,9 @@ describe('useNavTreeSync', () => {
       { name: 'uploaded files', file: createdFolder('/Pics', { isFolder: false }) },
       { name: 'folders of unknown spaces', file: createdFolder('/Pics', { spaceId: 'unknown' }) }
     ])('ignores $name', ({ file }) => {
-      const { syncCreatedFolder, refreshFolder } = getWrapper()
+      const { reportUpload, refreshFolder } = getWrapper()
 
-      syncCreatedFolder(file)
+      reportUpload(file)
 
       expect(refreshFolder).not.toHaveBeenCalled()
     })
@@ -402,12 +377,11 @@ function getWrapper() {
     loadSpacePermissions: vi.fn()
   })
   const mocks = defaultComponentMocks()
-  let sync: ReturnType<typeof useNavTreeSync>
   let navTreeStore: ReturnType<typeof useSidebarNavTreeStore>
   getComposableWrapper(
     () => {
       navTreeStore = useSidebarNavTreeStore()
-      sync = useNavTreeSync()
+      unsubscribes.push(useNavTreeSync().subscribe())
     },
     {
       mocks,
@@ -421,5 +395,23 @@ function getWrapper() {
       }
     }
   )
-  return { ...sync, navTreeStore, loadFolders, refreshFolder, uppyService: mocks.$uppyService }
+  // like the actions do after changing resources
+  function reportChange(event: ResourcesChangedEvent) {
+    eventBus.publish(resourcesChangedEventTopic, event)
+  }
+
+  // like every transfer does once it finished, e.g. a clipboard paste of cut folders
+  function reportTransfer(event: TransferFinishedEvent) {
+    eventBus.publish(transferFinishedEventTopic, event)
+  }
+
+  // like the upload does for each uploaded file and created folder
+  function reportUpload(file: OcUppyFile) {
+    const [, onUploadSuccess] = vi
+      .mocked(mocks.$uppyService.subscribe)
+      .mock.calls.find(([topic]) => topic === 'uploadSuccess')
+    onUploadSuccess(file)
+  }
+
+  return { navTreeStore, loadFolders, refreshFolder, reportChange, reportTransfer, reportUpload }
 }

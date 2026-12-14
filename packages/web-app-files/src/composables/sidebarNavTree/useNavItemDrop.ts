@@ -1,31 +1,34 @@
-import { computed, unref } from 'vue'
+import { computed, ComputedRef } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { isProjectSpaceResource, Resource } from '@opencloud-eu/web-client'
-import { AppNavigationItemDrop, isOsFileDrag, useSpacesStore } from '@opencloud-eu/web-pkg'
-import { getNavTreeDropRefusalMessage } from '../../helpers/sidebarNavTreeDrop'
+import {
+  AppNavigationItemDrop,
+  FileActionOptions,
+  isOsFileDrag,
+  isResourceDrag,
+  useExtensionRegistry,
+  useResourcesStore,
+  useSpacesStore
+} from '@opencloud-eu/web-pkg'
+import { canRunFileAction, getRegisteredFileAction } from '../../helpers/fileActionExtensions'
+import { getNavTreeDropRefusalMessage, isNavTreeDrag } from '../../helpers/sidebarNavTreeDrop'
+import { deleteFileActionExtensionId } from '../extensions/useFileActions'
 import { useNavTreeDrop } from './useNavTreeDrop'
 
 /**
  * The Personal nav item is a drop target for the root of the personal space, the same as its
- * node would be, and expands while a drag that could go into it rests on it.
+ * node would be, and expands while a drag that could go into it rests on it. The personal space
+ * isn't known before the spaces got loaded, there is no drop target until then.
  */
-export function usePersonalNavItemDrop(): AppNavigationItemDrop {
+export function usePersonalNavItemDrop(): ComputedRef<AppNavigationItemDrop | undefined> {
   const spacesStore = useSpacesStore()
   const { getDropTarget } = useNavTreeDrop()
 
-  // the personal space isn't known before the spaces got loaded. one target, so the evaluation of a
-  // dragover gets reused
-  const dropTarget = computed(() => {
+  // one target, so the evaluation of a dragover gets reused
+  return computed(() => {
     const space = spacesStore.personalSpace
     return space ? getDropTarget({ space, resource: space }) : undefined
   })
-
-  return {
-    isAllowed: (event) => !!unref(dropTarget)?.isAllowed(event),
-    handler: (event, context) => unref(dropTarget)?.handler(event, context),
-    notAllowedMessage: (event) => unref(dropTarget)?.notAllowedMessage(event) || '',
-    expandsOnDragOver: (event) => !!unref(dropTarget)?.expandsOnDragOver(event)
-  }
 }
 
 /**
@@ -69,4 +72,48 @@ export function useSpacesNavItemDrop(): AppNavigationItemDrop {
   }
 
   return { isAllowed: () => false, handler: () => undefined, notAllowedMessage, expandsOnDragOver }
+}
+
+/**
+ * Lets resources dragged out of a resource view or a sidebar folder tree be dropped onto the trash
+ * navigation item.
+ * The drop deletes them via the delete file action, which also decides whether a drop is allowed.
+ */
+export function useTrashNavItemDrop(): AppNavigationItemDrop {
+  const { $gettext } = useGettext()
+  const resourcesStore = useResourcesStore()
+  const extensionRegistry = useExtensionRegistry()
+
+  // the registered action gets looked up at drop time, which respects actions disabled by the admin
+  function getDeleteAction() {
+    return getRegisteredFileAction(extensionRegistry, deleteFileActionExtensionId)
+  }
+
+  function getActionOptions(event: DragEvent): FileActionOptions {
+    // external drags (like files from the operating system) are no resource drags
+    const isAcceptedDrag = isResourceDrag(event) || isNavTreeDrag(event)
+    if (!isAcceptedDrag || !resourcesStore.draggedResources.length) {
+      return null
+    }
+    // the delete action resolves the space of each resource itself
+    return { space: null, resources: resourcesStore.draggedResources }
+  }
+
+  function isAllowed(event: DragEvent) {
+    const options = getActionOptions(event)
+    return !!options && canRunFileAction(getDeleteAction(), options)
+  }
+
+  function handler(event: DragEvent) {
+    getDeleteAction().handler(getActionOptions(event))
+  }
+
+  function notAllowedMessage(event: DragEvent) {
+    if (!getActionOptions(event)) {
+      return ''
+    }
+    return $gettext("One or more items can't be deleted")
+  }
+
+  return { isAllowed, handler, notAllowedMessage }
 }

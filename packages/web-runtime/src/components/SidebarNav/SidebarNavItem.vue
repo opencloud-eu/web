@@ -79,7 +79,11 @@
 </template>
 <script setup lang="ts">
 import { FillType, Icon, isImageIcon, toNamedIcon } from '@opencloud-eu/design-system/helpers'
-import { useDragDropTarget, useDragOverExpand } from '@opencloud-eu/design-system/composables'
+import {
+  expandsOnDragOver,
+  useDragDropTarget,
+  useDragOverExpand
+} from '@opencloud-eu/design-system/composables'
 import { AppNavigationItemDrop, useRouter } from '@opencloud-eu/web-pkg'
 import { useSidebarNavStore } from '../../composables/sidebarNav'
 import { type Component, computed, unref, useId, useTemplateRef } from 'vue'
@@ -154,7 +158,7 @@ const { dragOverExpandListeners } = useDragOverExpand({
     if (!unref(isExpandable) || !drop) {
       return false
     }
-    return drop.expandsOnDragOver ? drop.expandsOnDragOver(event) : drop.isAllowed(event)
+    return expandsOnDragOver(drop, event)
   },
   isExpanded: expanded,
   expand

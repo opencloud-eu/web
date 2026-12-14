@@ -1,7 +1,22 @@
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { SortDir } from '@opencloud-eu/design-system/helpers'
-import { ExtensionRegistry, getVaultClaim, nameSort, sortHelper } from '@opencloud-eu/web-pkg'
+import {
+  ExtensionRegistry,
+  getParentPaths,
+  getVaultClaim,
+  nameSort,
+  sortHelper
+} from '@opencloud-eu/web-pkg'
 import { normalizePath } from './path'
+
+/**
+ * A node of a sidebar nav tree: a folder and the space it is shown in, or the root of a space with
+ * the space as resource
+ */
+export interface NavTreeNode {
+  space: SpaceResource
+  resource: Resource
+}
 
 /** sorts by name like the file list does, e.g. "Folder 2" before "Folder 10" */
 export function sortNavTreeResources<T extends Resource>(resources: T[]): T[] {
@@ -48,6 +63,9 @@ export function isNavTreeKeyAtOrBelow(key: string, folderKey: string) {
 
 /** the paths of all folders above the given one, starting at the space root */
 export function getNavTreeAncestorPaths(path: string) {
-  const segments = normalizePath(path).split('/').filter(Boolean)
-  return segments.map((_, index) => normalizePath(segments.slice(0, index).join('/')))
+  if (normalizePath(path) === '/') {
+    return []
+  }
+  // they leave out the root and start at the closest folder
+  return ['/', ...getParentPaths(path).reverse()]
 }

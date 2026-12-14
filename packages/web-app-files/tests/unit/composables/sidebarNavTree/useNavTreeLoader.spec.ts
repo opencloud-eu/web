@@ -14,6 +14,7 @@ import { RouteLocationNormalizedLoaded } from 'vue-router'
 import { useNavTreeLoader } from '../../../../src/composables/sidebarNavTree'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
+import { folder } from '../../__fixtures__/sidebarNavTree'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@opencloud-eu/web-pkg')>()),
@@ -22,10 +23,6 @@ vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
 
 const space = { id: 'space-1' } as SpaceResource
 const key = getNavTreeNodeKey(space.id, '/a')
-
-function folder(path: string) {
-  return { name: path.split('/').pop(), path, isFolder: true } as Resource
-}
 
 describe('useNavTreeLoader', () => {
   beforeEach(() => {

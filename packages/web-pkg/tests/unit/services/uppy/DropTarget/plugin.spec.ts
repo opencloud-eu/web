@@ -1,4 +1,7 @@
 import Uppy from '@uppy/core'
+import { flushPromises } from '@vue/test-utils'
+import { mock } from 'vitest-mock-extended'
+import { UppyService } from '../../../../../src/services/uppy'
 import DropTarget from '../../../../../src/services/uppy/DropTarget/plugin'
 
 describe('DropTarget', () => {
@@ -10,6 +13,18 @@ describe('DropTarget', () => {
 
     expect(event.defaultPrevented).toBe(true)
     expect(outerListener).not.toHaveBeenCalled()
+  })
+  it('uploads what gets dropped onto the target and tells about the drop', async () => {
+    const { target, uppyService } = getWrapper()
+    const dataTransfer = { types: ['Files'], items: [] } as unknown as DataTransfer
+    const event = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+
+    target.dispatchEvent(event)
+    await flushPromises()
+
+    expect(uppyService.uploadDroppedItems).toHaveBeenCalledExactlyOnceWith(dataTransfer)
+    expect(uppyService.publish).toHaveBeenCalledWith('drop', event)
   })
   it('stops handling drags once removed', () => {
     const { uppy, target, outerListener } = getWrapper()
@@ -31,8 +46,9 @@ function getWrapper() {
   const outerListener = vi.fn()
   container.addEventListener('dragenter', outerListener)
 
+  const uppyService = mock<UppyService>()
   const uppy = new Uppy()
-  uppy.use(DropTarget, { target })
+  uppy.use(DropTarget, { target, uppyService })
 
-  return { uppy, target, outerListener }
+  return { uppy, uppyService, target, outerListener }
 }

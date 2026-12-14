@@ -35,6 +35,11 @@ export interface DragDropTarget {
   expandsOnDragOver?: (event: DragEvent) => boolean
 }
 
+/** whether a drag resting on the element of the drop target expands it, see `expandsOnDragOver` */
+export function expandsOnDragOver(drop: DragDropTarget, event: DragEvent) {
+  return drop.expandsOnDragOver ? drop.expandsOnDragOver(event) : drop.isAllowed(event)
+}
+
 /**
  * Makes an element a drop target via an optional drop target hook: highlights it for allowed
  * drags and explains via tooltip why other drags can't be dropped.

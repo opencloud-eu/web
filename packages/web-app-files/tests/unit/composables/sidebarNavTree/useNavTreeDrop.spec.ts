@@ -1,12 +1,6 @@
 import { mock } from 'vitest-mock-extended'
 import { HttpError, Resource, SpaceResource } from '@opencloud-eu/web-client'
-import {
-  ActionExtension,
-  FileAction,
-  resourceDragDataType,
-  useExtensionRegistry,
-  useResourcesStore
-} from '@opencloud-eu/web-pkg'
+import { resourceDragDataType, useResourcesStore } from '@opencloud-eu/web-pkg'
 import {
   defaultComponentMocks,
   getComposableWrapper,
@@ -16,8 +10,8 @@ import { useNavTreeDrop } from '../../../../src/composables/sidebarNavTree'
 import { useNavTreeLoader } from '../../../../src/composables/sidebarNavTree/useNavTreeLoader'
 import { useResourcesMove } from '../../../../src/composables/resourcesMove'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
-import { moveFileActionExtensionId } from '../../../../src/composables/extensions/useFileActions'
 import { navTreeDragDataType } from '../../../../src/helpers/sidebarNavTreeDrop'
+import { folder, getMoveAction, registerMoveAction } from '../../__fixtures__/sidebarNavTree'
 
 vi.mock('../../../../src/composables/resourcesMove')
 vi.mock('../../../../src/composables/sidebarNavTree/useNavTreeLoader')
@@ -30,18 +24,6 @@ const personalRoot = {
   path: '/',
   canUpload: () => true
 } as unknown as SpaceResource
-
-function folder(path: string, { canUpload = true } = {}) {
-  return {
-    id: `space-1!${path}`,
-    storageId: 'space-1',
-    path,
-    name: path.split('/').pop(),
-    isFolder: true,
-    type: 'folder',
-    canUpload: () => canUpload
-  } as unknown as Resource
-}
 
 function projectSpaceRoot(graphPermissions: string[] | undefined) {
   return {
@@ -417,26 +399,14 @@ function getWrapper({
     refreshFolder,
     loadSpacePermissions
   })
-  const moveAction = mock<FileAction>({ isVisible: vi.fn(() => isMoveVisible) })
-  moveAction.isDisabled = undefined
+  const moveAction = getMoveAction({ isMovable: isMoveVisible })
 
   const mocks = defaultComponentMocks({ currentRoute: mock<RouteLocation>({ name: routeName }) })
   let result: ReturnType<typeof useNavTreeDrop>
   let navTreeStore: ReturnType<typeof useSidebarNavTreeStore>
   getComposableWrapper(
     () => {
-      vi.mocked(useExtensionRegistry().requestExtensions).mockReturnValue([
-        mock<ActionExtension>({ id: 'other-action' }),
-        ...(isMoveRegistered
-          ? [
-              {
-                id: moveFileActionExtensionId,
-                type: 'action',
-                action: moveAction
-              } as ActionExtension
-            ]
-          : [])
-      ])
+      registerMoveAction(isMoveRegistered ? moveAction : null)
       useResourcesStore().draggedResources = draggedResources
       navTreeStore = useSidebarNavTreeStore()
       result = useNavTreeDrop()

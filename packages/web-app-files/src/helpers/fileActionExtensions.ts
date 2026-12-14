@@ -8,7 +8,7 @@ import { contextActionsExtensionPoint } from '../extensionPoints'
 
 /**
  * A file action as registered for the context menu. Looking it up at use time respects actions the
- * admin disabled, and works where the action's composables can't run (no setup context).
+ * admin disabled.
  */
 export function getRegisteredFileAction(
   extensionRegistry: ExtensionRegistry,

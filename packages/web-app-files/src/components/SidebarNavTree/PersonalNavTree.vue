@@ -1,10 +1,5 @@
 <template>
-  <nav-tree
-    v-if="folders.length"
-    class="oc-personal-nav-tree"
-    :aria-label="$gettext('Personal folders')"
-    :roots="roots"
-  />
+  <nav-tree v-if="folders.length" :aria-label="$gettext('Personal folders')" :roots="roots" />
   <nav-tree-status
     v-else-if="isLoading || areFoldersKnown"
     :is-loading="isLoading"
@@ -22,7 +17,7 @@ import NavTree from './NavTree.vue'
 import NavTreeStatus from './NavTreeStatus.vue'
 import { useSidebarNavTreeStore } from '../../composables/piniaStores'
 import { useNavTreeExpand, useNavTreeReveal } from '../../composables/sidebarNavTree'
-import { getNavTreeNodeKey } from '../../helpers/sidebarNavTree'
+import { getNavTreeNodeKey, NavTreeNode } from '../../helpers/sidebarNavTree'
 
 const spacesStore = useSpacesStore()
 const navTreeStore = useSidebarNavTreeStore()
@@ -36,7 +31,7 @@ const rootKey = computed(() => {
 })
 
 const folders = computed(() => (unref(rootKey) && navTreeStore.getFolders(unref(rootKey))) || [])
-const roots = computed(() => {
+const roots = computed<NavTreeNode[]>(() => {
   return unref(folders).map((resource) => ({ space: unref(personalSpace), resource }))
 })
 const isLoading = computed(() => !!unref(rootKey) && navTreeStore.isLoading(unref(rootKey)))
