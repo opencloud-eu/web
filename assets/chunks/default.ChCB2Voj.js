@@ -1,1 +1,0 @@
-import{Ft as e,an as t,dt as n,jt as r,yt as i}from"./framework.D-Xp-wxA.js";var a=i({__name:`default`,setup(i){let a=t(1);return(t,i)=>{let o=e(`oc-pagination-inline`);return r(),n(o,{"current-page":a.value,"onUpdate:currentPage":i[0]||=e=>a.value=e,pages:3},null,8,[`current-page`])}}});export{a as default};
