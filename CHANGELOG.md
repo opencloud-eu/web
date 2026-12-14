@@ -8,6 +8,7 @@
 
 ### 📈 Enhancement
 
+- perf(design-system): render only the tree nodes a change concerns [[#4817](https://github.com/opencloud-eu/web/pull/4817)]
 - feat(design-system): make OcSelect generic [[#4809](https://github.com/opencloud-eu/web/pull/4809)]
 - feat(design-system): make OcTree generic [[#4804](https://github.com/opencloud-eu/web/pull/4804)]
 - feat(yjs): let only one writer per room autosave [[#4773](https://github.com/opencloud-eu/web/pull/4773)]
