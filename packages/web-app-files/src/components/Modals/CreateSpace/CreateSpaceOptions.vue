@@ -87,7 +87,9 @@ const quota = defineModel<number | null>('quota', { default: null })
 const subtitle = defineModel<string>('subtitle', { default: '' })
 const description = defineModel<string>('description', { default: '' })
 const image = defineModel<ArrayBuffer>('image', { default: null })
-const members = defineModel<SpaceMemberInvite[]>('members', { default: () => [] })
+const members = defineModel<SpaceMemberInvite[]>('members', {
+  default: (): SpaceMemberInvite[] => []
+})
 const memberRoleId = defineModel<string>('memberRoleId', { default: '' })
 
 const { $gettext } = useGettext()
