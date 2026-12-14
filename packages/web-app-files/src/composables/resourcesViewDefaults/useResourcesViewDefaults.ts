@@ -314,7 +314,7 @@ export const useResourcesViewDefaults = <T extends Resource, TT, TU extends any[
         : action.name === 'upsertResources'
           ? action.args[0]
           : []
-    const namesBefore = upserted.length ? getListedNames(upserted) : null
+    const namesBefore = upserted.length ? getListedNames(upserted) : new Map<string, string>()
     action.after(async () => {
       switch (action.name) {
         case 'upsertResource':
