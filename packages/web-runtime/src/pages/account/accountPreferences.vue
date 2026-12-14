@@ -144,7 +144,7 @@
               <oc-select
                 :label="option.displayName"
                 label-hidden
-                :model-value="emailNotificationsValues[option.id]"
+                :model-value="getSelectedSingleChoiceOption(option, valuesList ?? [])"
                 :options="option.singleChoiceValue.options"
                 :clearable="false"
                 option-label="displayValue"
@@ -177,7 +177,14 @@ import AccountHeading from '../../components/Account/AccountHeading.vue'
 import AccountLabel from '../../components/Account/AccountLabel.vue'
 import EditPasswordModal from '../../components/EditPasswordModal.vue'
 import { computed, markRaw, onMounted, ref, unref } from 'vue'
-import { LanguageOption, SettingsBundle, SettingsValue } from '../../helpers/settings'
+import {
+  getSelectedSingleChoiceOption,
+  LanguageOption,
+  SettingsBundle,
+  SettingsBundlesListSchema,
+  SettingsSingleChoiceOption,
+  SettingsValue
+} from '../../helpers/settings'
 import { setCurrentLanguage } from '../../helpers/language'
 import { User } from '@opencloud-eu/web-client/graph/generated'
 import { SSEAdapter } from '@opencloud-eu/web-client/sse'
@@ -210,8 +217,7 @@ const pendingValues = ref<Record<string, boolean>>({})
 const {
   options: notificationsOptions,
   emailOptions: emailNotificationsOptions,
-  values: notificationsValues,
-  emailValues: emailNotificationsValues
+  values: notificationsValues
 } = useNotificationsSettings(valuesList, accountBundle)
 
 const languageOptions = Object.keys(supportedLanguages).map((langCode) => ({
@@ -270,7 +276,7 @@ function clearPendingValue(pendingKey: string, value: boolean) {
 function getNotificationChoiceValue(option: SettingsBundle['settings'][number], key: string) {
   return getShownValue(
     getPendingNotificationChoiceKey(option.name, key),
-    (unref(notificationsValues)[option.id] as Record<string, boolean>)[key]
+    unref(notificationsValues)[option.id][key]
   )
 }
 
@@ -317,13 +323,13 @@ const loadAccountBundleTask = useTask(function* (signal) {
     const {
       data: { bundles }
     } = yield* call(
-      clientService.httpAuthenticated.post<{ bundles: SettingsBundle[] }>(
+      clientService.httpAuthenticated.post(
         '/api/v0/settings/bundles-list',
         {},
-        { signal }
+        { signal, schema: SettingsBundlesListSchema }
       )
     )
-    accountBundle.value = bundles?.find((b) => b.extension === 'opencloud-accounts')
+    accountBundle.value = bundles.find((bundle) => bundle.extension === 'opencloud-accounts')
   } catch (e) {
     console.error(e)
     showErrorMessage({
@@ -535,12 +541,12 @@ const updateMultiChoiceSettingsValue = async (identifier: string, key: string, v
 
 const updateSingleChoiceValue = async (
   identifier: string,
-  value: Record<string, any>
+  option: SettingsSingleChoiceOption
 ): Promise<void> => {
   try {
     const savedValue = await saveValue({
       identifier,
-      valueOptions: { stringValue: value.value.stringValue }
+      valueOptions: { stringValue: option.value.stringValue }
     })
 
     updateValueInValueList(savedValue)

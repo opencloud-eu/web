@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 export interface SettingsValue {
   identifier: {
     bundle: string
@@ -28,44 +30,55 @@ export interface SettingsValue {
   }
 }
 
-interface SettingsBundleSetting {
-  description: string
-  displayName: string
-  id: string
-  name: string
-  resource: {
-    type: string
-  }
-  singleChoiceValue?: {
-    options: Record<string, any>[]
-  }
-  multiChoiceCollectionValue?: {
-    options: {
-      value: {
-        boolValue: {
-          default?: boolean
-        }
-      }
-      key: string
-      displayValue: string
-      attribute?: 'disabled'
-    }[]
-  }
-  boolValue?: Record<string, any>
-}
+// the server leaves out what is empty or false, like every protobuf message as JSON
+const SettingsSingleChoiceOptionSchema = z.looseObject({
+  value: z.looseObject({ stringValue: z.string().default('') }),
+  displayValue: z.string().default(''),
+  default: z.boolean().optional()
+})
 
-export interface SettingsBundle {
-  displayName: string
-  extension: string
-  id: string
-  name: string
-  resource: {
-    type: string
-  }
-  settings: SettingsBundleSetting[]
-  type: string
-  roleId?: string
-}
+const SettingsMultiChoiceCollectionOptionSchema = z.looseObject({
+  value: z.looseObject({
+    boolValue: z.looseObject({ default: z.boolean().optional() }).default({})
+  }),
+  key: z.string(),
+  displayValue: z.string().default(''),
+  attribute: z.literal('disabled').optional()
+})
+
+const SettingsBundleSettingSchema = z.looseObject({
+  description: z.string().default(''),
+  displayName: z.string().default(''),
+  id: z.string(),
+  name: z.string(),
+  resource: z.looseObject({ type: z.string().default('') }).default({ type: '' }),
+  singleChoiceValue: z
+    .looseObject({ options: z.array(SettingsSingleChoiceOptionSchema).default([]) })
+    .optional(),
+  multiChoiceCollectionValue: z
+    .looseObject({ options: z.array(SettingsMultiChoiceCollectionOptionSchema).default([]) })
+    .optional(),
+  boolValue: z.record(z.string(), z.unknown()).optional()
+})
+
+export const SettingsBundleSchema = z.looseObject({
+  displayName: z.string().default(''),
+  extension: z.string().default(''),
+  id: z.string(),
+  name: z.string(),
+  resource: z.looseObject({ type: z.string().default('') }).default({ type: '' }),
+  settings: z.array(SettingsBundleSettingSchema).default([]),
+  type: z.string().default(''),
+  roleId: z.string().optional()
+})
+
+export const SettingsBundlesListSchema = z.looseObject({
+  bundles: z.array(SettingsBundleSchema).default([])
+})
+
+export type SettingsSingleChoiceOption = z.infer<typeof SettingsSingleChoiceOptionSchema>
+type SettingsBundleSetting = z.infer<typeof SettingsBundleSettingSchema>
+export type SettingsBundle = z.infer<typeof SettingsBundleSchema>
 
 export interface LanguageOption {
   label: string
@@ -109,16 +122,17 @@ export const SETTINGS_EMAIL_NOTIFICATION_BUNDLE_IDS: string[] = [
   SettingsEmailNotificationBundle.EmailSendingInterval
 ]
 
-function getSettingsDefaultValue(setting: SettingsBundleSetting) {
-  if (setting.singleChoiceValue) {
-    const [option] = setting.singleChoiceValue.options
+/** the option of a single choice setting that is set, or its first one */
+export function getSelectedSingleChoiceOption(
+  setting: SettingsBundleSetting,
+  valueList: SettingsValue[]
+) {
+  const options = setting.singleChoiceValue?.options ?? []
+  const { value } = valueList.find((v) => v.identifier.setting === setting.name) || {}
+  return options.find((o) => o.value.stringValue === value?.stringValue) ?? options[0]
+}
 
-    return {
-      value: option.value.stringValue,
-      displayValue: option.displayValue
-    }
-  }
-
+function getMultiChoiceCollectionDefaultValue(setting: SettingsBundleSetting) {
   if (setting.multiChoiceCollectionValue) {
     return setting.multiChoiceCollectionValue.options.reduce<Record<string, boolean>>(
       (acc, curr) => {
@@ -137,14 +151,15 @@ function getSettingsDefaultValue(setting: SettingsBundleSetting) {
   return null
 }
 
-export function getSettingsValue(
+/** the choices of a multi choice setting that are set, or their defaults */
+export function getMultiChoiceCollectionValue(
   setting: SettingsBundleSetting,
   valueList: SettingsValue[]
-): boolean | string | null | { [key: string]: boolean } | { value: string; displayValue: string } {
+): Record<string, boolean> | null {
   const { value } = valueList.find((v) => v.identifier.setting === setting.name) || {}
 
   if (!value) {
-    return getSettingsDefaultValue(setting)
+    return getMultiChoiceCollectionDefaultValue(setting)
   }
 
   if (value.collectionValue) {
@@ -164,11 +179,5 @@ export function getSettingsValue(
     )
   }
 
-  if (value.stringValue) {
-    const option = setting.singleChoiceValue.options.find(
-      (o) => o.value.stringValue === value.stringValue
-    )
-
-    return { value: value.stringValue, displayValue: option?.displayValue || value.stringValue }
-  }
+  return null
 }
