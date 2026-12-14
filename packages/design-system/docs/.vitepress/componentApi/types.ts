@@ -17,3 +17,9 @@ export type Slot = {
   type: string
   description?: string
 }
+
+export type ComponentApi = {
+  props: Prop[]
+  emits: Emit[]
+  slots: Slot[]
+}
