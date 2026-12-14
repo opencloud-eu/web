@@ -4,10 +4,11 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @treee111, @v-scharf
+@AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @mammuth, @treee111, @v-scharf
 
 ### 🐛 Bug Fixes
 
+- fix: percent-encode the space id in WebDAV urls [[#4794](https://github.com/opencloud-eu/web/pull/4794)]
 - fix: make the "User Light" role name translatable [[#4825](https://github.com/opencloud-eu/web/pull/4825)]
 - fix: count spaces in the footer of favorites and search results [[#4822](https://github.com/opencloud-eu/web/pull/4822)]
 - fix: screen reader announcements and focus fixes [[#4798](https://github.com/opencloud-eu/web/pull/4798)]
