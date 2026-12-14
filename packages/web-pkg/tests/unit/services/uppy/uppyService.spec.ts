@@ -66,6 +66,54 @@ describe('UppyService', () => {
     })
   })
 
+  describe('isUploadInProgress', () => {
+    let uppyService: UppyService
+
+    beforeEach(() => {
+      uppyService = getUppyService()
+    })
+
+    afterEach(() => {
+      uppyService.uppy.destroy()
+    })
+
+    const addFile = (name: string) =>
+      uppyService.uppy.addFile({ name, data: new File([name], name) })
+
+    it('is false without files', () => {
+      expect(uppyService.isUploadInProgress()).toBe(false)
+    })
+
+    it('is true for a file that has not finished', () => {
+      addFile('pending.txt')
+      expect(uppyService.isUploadInProgress()).toBe(true)
+    })
+
+    it('is false when all files have finished or failed', () => {
+      const completedId = addFile('completed.txt')
+      uppyService.uppy.setFileState(completedId, {
+        progress: { ...uppyService.uppy.getFile(completedId).progress, uploadComplete: true }
+      })
+      const failedId = addFile('failed.txt')
+      uppyService.uppy.setFileState(failedId, { error: 'Upload failed' })
+
+      expect(uppyService.isUploadInProgress()).toBe(false)
+    })
+
+    it('is true while an upload run is still going', () => {
+      uppyService.uppy.setState({
+        currentUploads: { run: { fileIDs: [], step: 0, result: {} } }
+      })
+      expect(uppyService.isUploadInProgress()).toBe(true)
+    })
+
+    it('is true while files are held back', () => {
+      const heldId = addFile('held.txt')
+      uppyService.holdBackFiles([uppyService.uppy.getFile(heldId)])
+      expect(uppyService.isUploadInProgress()).toBe(true)
+    })
+  })
+
   describe('holdBackFiles', () => {
     let uppyService: UppyService
 

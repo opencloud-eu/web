@@ -444,6 +444,17 @@ export class UppyService {
     )
   }
 
+  /**
+   * Checks if an upload is running or about to start, including paused uploads and files
+   * held back while the user resolves a name conflict. Reloading the page would cancel them.
+   */
+  isUploadInProgress(): boolean {
+    if (Object.keys(this.getCurrentUploads()).length || this.heldBackFiles.size) {
+      return true
+    }
+    return this.uppy.getFiles().some(({ progress, error }) => !progress.uploadComplete && !error)
+  }
+
   clearInputs() {
     this.uploadInputs.forEach((item) => {
       item.value = null
