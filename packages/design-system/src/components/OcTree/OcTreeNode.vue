@@ -38,10 +38,11 @@
   </oc-tree-item>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="T extends object">
 import { computed } from 'vue'
 import OcTreeItem from './OcTreeItem.vue'
-import type { TreeItemPropsGetter, TreeNode, TreeNodeId } from '../../helpers'
+import type { TreeItemPropsGetter, TreeNodeId, TreeNodeKey } from '../../helpers'
+import { getTreeNodeId } from './treeNode'
 
 const {
   node,
@@ -55,35 +56,35 @@ const {
   selected = undefined,
   itemProps = undefined
 } = defineProps<{
-  node: TreeNode
+  node: T
   level: number
   posinset: number
   setsize: number
-  idKey: string
-  childrenKey: string
-  getChildren?: (node: TreeNode) => TreeNode[] | undefined
+  idKey: TreeNodeKey<T, TreeNodeId>
+  childrenKey: TreeNodeKey<T, T[]>
+  getChildren?: (node: T) => T[] | undefined
   expanded: TreeNodeId[]
   selected?: TreeNodeId
-  itemProps?: TreeItemPropsGetter
+  itemProps?: TreeItemPropsGetter<T>
 }>()
 
 const emit = defineEmits<{
-  (e: 'expand', node: TreeNode): void
-  (e: 'collapse', node: TreeNode): void
-  (e: 'select', node: TreeNode): void
+  (e: 'expand', node: T): void
+  (e: 'collapse', node: T): void
+  (e: 'select', node: T): void
 }>()
 
-defineSlots<{ item?: (props: { node: TreeNode; level: number }) => unknown }>()
+defineSlots<{ item?: (props: { node: T; level: number }) => unknown }>()
 
-function getId(treeNode: TreeNode) {
-  return treeNode[idKey]
+function getId(treeNode: T) {
+  return getTreeNodeId(treeNode, idKey)
 }
 
 const id = computed(() => getId(node))
 const isExpanded = computed(() => expanded.includes(id.value))
 // every node asks for its own children, so a change below one node only renders that one again
-const children = computed<TreeNode[]>(() => {
-  const nodes = getChildren ? getChildren(node) : node[childrenKey]
+const children = computed(() => {
+  const nodes = getChildren ? getChildren(node) : (node[childrenKey as keyof T] as T[] | undefined)
   return nodes ?? []
 })
 </script>
