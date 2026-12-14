@@ -2,6 +2,11 @@
   {
     "name": "'selected-option'",
     "description": "Slot for when an option is selected.",
-    "type": "(option: any) => any"
+    "type": "(option: T) => unknown"
+  },
+  {
+    "name": "option",
+    "description": "Slot for an option in the list.",
+    "type": "(option: T) => unknown"
   }
 ]

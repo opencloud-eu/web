@@ -1,5 +1,26 @@
 [
   {
+    "name": "options",
+    "required": false,
+    "description": "The options of the select.",
+    "default": "",
+    "type": "T[]"
+  },
+  {
+    "name": "modelValue",
+    "required": false,
+    "description": "The selected option, or the selected options of a select with `multiple`.",
+    "default": "",
+    "type": "SelectValue<R, M> | null"
+  },
+  {
+    "name": "reduce",
+    "required": false,
+    "description": "Turns an option into the value of the select, e.g. its id. Without it the value is the option itself.",
+    "default": "",
+    "type": "(option: T) => R"
+  },
+  {
     "name": "id",
     "required": false,
     "description": "The element ID of the select.",
@@ -11,7 +32,7 @@
     "required": false,
     "description": "The filter function for the select. Defaults to searching by label.",
     "default": "",
-    "type": "(items: any[], search: string, { label }: { label?: string }) => unknown[]"
+    "type": "(items: T[], search: string, { label }: { label?: string }) => T[]"
   },
   {
     "name": "disabled",
@@ -60,7 +81,7 @@
     "required": false,
     "description": "The getOptionLabel function of the options object. Takes precedence over the `optionLabel` prop.",
     "default": "function",
-    "type": "(option: unknown) => string"
+    "type": "(option: T) => string"
   },
   {
     "name": "searchable",
@@ -109,7 +130,14 @@
     "required": false,
     "description": "Determines if the select allows multiple selections.",
     "default": "false",
-    "type": "boolean"
+    "type": "M & boolean"
+  },
+  {
+    "name": "dropdownShouldOpen",
+    "required": false,
+    "description": "Decides whether the dropdown opens, instead of the select itself: it opens on click and stays closed while loading.",
+    "default": "",
+    "type": "(state: DropdownState) => boolean"
   },
   {
     "name": "readOnly",
