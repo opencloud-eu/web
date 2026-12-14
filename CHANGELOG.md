@@ -8,6 +8,7 @@
 
 ### 🐛 Bug Fixes
 
+- fix: count spaces in the footer of favorites and search results [[#4822](https://github.com/opencloud-eu/web/pull/4822)]
 - fix: screen reader announcements and focus fixes [[#4798](https://github.com/opencloud-eu/web/pull/4798)]
 - fix: files staying in processing after upload or copy [[#4726](https://github.com/opencloud-eu/web/pull/4726)]
 - fix(design-system): close a drop on escape when the focus never entered it [[#4805](https://github.com/opencloud-eu/web/pull/4805)]
