@@ -106,6 +106,9 @@ export enum SortDir {
 
 export type PageSizeOption = string | number | boolean
 
+/** the value of a select: an option, or a list of options with `multiple` */
+export type SelectValue<T, M extends boolean> = M extends true ? T[] : T
+
 export type TreeNodeId = string | number
 /** the names of the properties of a node that hold a value of the given type */
 export type TreeNodeKey<T, V> = {

@@ -1,5 +1,5 @@
 import { nextTick } from 'vue'
-import GroupSelect from '../../../../src/components/Users/GroupSelect.vue'
+import GroupSelect, { type GroupOption } from '../../../../src/components/Users/GroupSelect.vue'
 import { defaultPlugins, shallowMount } from '@opencloud-eu/web-test-helpers'
 import { mock } from 'vitest-mock-extended'
 import { Group } from '@opencloud-eu/web-client/graph/generated'
@@ -10,7 +10,7 @@ const groupMock = mock<Group>({ id: '1', groupTypes: [] })
 describe('GroupSelect', () => {
   it('renders a multi select input with the selected groups', () => {
     const { wrapper } = getWrapper()
-    const select = wrapper.findComponent(OcSelect)
+    const select = wrapper.findGenericComponent(OcSelect)
     expect(select.props('label')).toBe('Groups')
     expect(select.props('multiple')).toBeTruthy()
     const vueSelect = getVueSelect(wrapper)
@@ -42,7 +42,7 @@ describe('GroupSelect', () => {
 })
 
 function getVueSelect(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
-  return wrapper.findComponent(OcSelect).findComponent({ ref: 'selectRef' }) as any
+  return wrapper.findGenericComponent<typeof OcSelect<GroupOption, true>>(OcSelect)
 }
 
 function getWrapper(group = groupMock, propsOverride: { selectedGroups?: Group[] } = {}) {

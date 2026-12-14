@@ -37,9 +37,11 @@ describe('Tag Select', () => {
 
     const { wrapper } = createWrapper(resource, clientService)
     await flushPromises()
-    expect(
-      (wrapper.findComponent(OcSelect).findComponent({ ref: 'selectRef' }).props() as any).options
-    ).toEqual([{ label: 'a' }, { label: 'B' }, { label: 'c' }])
+    expect(wrapper.findGenericComponent(OcSelect).props('options')).toEqual([
+      { label: 'a' },
+      { label: 'B' },
+      { label: 'c' }
+    ])
   })
 
   test.each<[string[], { label: string }[], string[]]>([

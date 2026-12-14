@@ -26,13 +26,16 @@
       :searchable="searchable"
       :clearable="clearable"
       :multiple="multiple"
+      :options="options"
+      :model-value="modelValue"
+      :reduce="reduce"
       class="oc-select"
       :class="{
         'oc-select-position-fixed': positionFixed,
         'oc-select-no-border': !hasBorder,
         'oc-select-keyboard-navigation': keyboardNavigation
       }"
-      :dropdown-should-open="dropdownShouldOpen"
+      :dropdown-should-open="dropdownShouldOpen ?? opensDropdown"
       :map-keydown="composeKeydownMap"
       v-bind="$attrs"
       @update:model-value="emit('update:modelValue', $event)"
@@ -130,17 +133,39 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="T, M extends boolean = false, R = T">
 import Fuse from 'fuse.js'
 import { ref, unref, nextTick, watch, computed, onMounted, useTemplateRef } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { useEventListener } from '@vueuse/core'
 import 'vue-select/dist/vue-select.css'
-import { ContextualHelper, uniqueId } from '../../helpers'
+import { ContextualHelper, SelectValue, uniqueId } from '../../helpers'
 // @ts-ignore
 import VueSelect from 'vue-select'
 
-export interface Props {
+export type KeydownMap = Record<number, (e: KeyboardEvent) => void>
+
+/** what `vue-select` knows when it decides whether its dropdown opens */
+export interface DropdownState {
+  noDrop: boolean
+  open: boolean
+  mutableLoading: boolean
+  search: string
+}
+
+export interface Props<T, M extends boolean, R = T> {
+  /**
+   * @docs The options of the select.
+   */
+  options?: T[]
+  /**
+   * @docs The selected option, or the selected options of a select with `multiple`.
+   */
+  modelValue?: SelectValue<R, M> | null
+  /**
+   * @docs Turns an option into the value of the select, e.g. its id. Without it the value is the option itself.
+   */
+  reduce?: (option: T) => R
   /**
    * @docs The element ID of the select.
    */
@@ -148,7 +173,7 @@ export interface Props {
   /**
    * @docs The filter function for the select. Defaults to searching by label.
    */
-  filter?: (items: any[], search: string, { label }: { label?: string }) => unknown[]
+  filter?: (items: T[], search: string, { label }: { label?: string }) => T[]
   /**
    * @docs Determines if the select is disabled.
    * @default false
@@ -181,7 +206,7 @@ export interface Props {
    * @docs The getOptionLabel function of the options object. Takes precedence over the `optionLabel` prop.
    * @default function
    */
-  getOptionLabel?: (option: unknown) => string
+  getOptionLabel?: (option: T) => string
   /**
    * @docs Determines if the options of the select are searchable.
    * @default true
@@ -214,7 +239,11 @@ export interface Props {
    * @docs Determines if the select allows multiple selections.
    * @default false
    */
-  multiple?: boolean
+  multiple?: M & boolean
+  /**
+   * @docs Decides whether the dropdown opens, instead of the select itself: it opens on click and stays closed while loading.
+   */
+  dropdownShouldOpen?: (state: DropdownState) => boolean
   /**
    * @docs Determines if the select is read-only.
    * @default false
@@ -241,9 +270,10 @@ export interface Props {
   mapKeydown?: (map: KeydownMap) => KeydownMap
 }
 
-type KeydownMap = Record<number, (e: KeyboardEvent) => void>
+/** a value of another type than the options needs a `reduce` that makes it */
+export type NeedsReduce<T, R> = [R] extends [T] ? unknown : { reduce: (option: T) => R }
 
-export interface Emits {
+export interface Emits<T, M extends boolean, R = T> {
   /**
    * @docs Emitted when the user has typed.
    */
@@ -252,24 +282,31 @@ export interface Emits {
   /**
    * @docs Emitted when the user has selected an option.
    */
-  (e: 'update:modelValue', value: any): void
+  (e: 'update:modelValue', value: SelectValue<R, M> | null): void
 }
 
-export interface Slots {
+export interface Slots<T> {
   /**
    * @docs Slot for when an option is selected.
    */
-  'selected-option'?: (option: any) => any
+  'selected-option'?: (option: T) => unknown
+  /**
+   * @docs Slot for an option in the list.
+   */
+  option?: (option: T) => unknown
 
   /**
    * @docs This component inherits all slots from `vue-select`. See https://vue-select.org/api/slots for more information.
    */
-  [dynamicSlot: string]: any
+  [dynamicSlot: string]: unknown
 }
 
 const {
   id = uniqueId('oc-select-'),
-  filter = (items: unknown[], search: string, { label }: { label?: string }) => {
+  options = undefined,
+  modelValue = undefined,
+  reduce = undefined,
+  filter = (items: T[], search: string, { label }: { label?: string }) => {
     if (!search.length) {
       return items
     }
@@ -294,26 +331,29 @@ const {
   errorMessage,
   fixMessageLine = false,
   descriptionMessage,
-  multiple = false,
+  multiple = false as M,
+  dropdownShouldOpen = undefined,
   readOnly = false,
   positionFixed = false,
   requiredMark = false,
   hasBorder = true,
   mapKeydown: mapKeydownProp = null
-} = defineProps<Props>()
+} = defineProps<Props<T, M, R> & /* @vue-ignore */ NeedsReduce<T, R>>()
 
-const emit = defineEmits<Emits>()
-defineSlots<Slots>()
+const emit = defineEmits<Emits<T, M, R>>()
+defineSlots<Slots<T>>()
 
 const { $gettext } = useGettext()
 const isDisabled = computed(() => disabled || readOnly)
 const selectRef = useTemplateRef<typeof VueSelect>('selectRef')
 
-function resolveOptionLabel(option: string | Record<string, unknown>): string {
+function resolveOptionLabel(option: T): string {
   if (getOptionLabelProp) {
     return getOptionLabelProp(option)
   }
-  return typeof option === 'object' ? ((option[optionLabel] as string) ?? '') : option
+  return typeof option === 'object'
+    ? (((option as Record<string, unknown>)[optionLabel] as string) ?? '')
+    : String(option)
 }
 
 // the input of a single select doesn't contain the value, so screen readers get it from the selected option
@@ -328,7 +368,7 @@ const accessibleLabel = computed(() => `${label} - ${$gettext('Search for option
 const dropdownEnabled = ref(false)
 const dropdownOpen = computed<boolean>(() => unref(selectRef)?.dropdownOpen)
 
-function dropdownShouldOpen({ noDrop, open, mutableLoading }: Record<string, boolean>) {
+function opensDropdown({ noDrop, open, mutableLoading }: DropdownState) {
   return !noDrop && open && !mutableLoading && unref(dropdownEnabled)
 }
 

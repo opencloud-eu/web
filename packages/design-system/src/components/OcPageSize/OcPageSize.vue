@@ -35,7 +35,7 @@ export interface Props {
   /**
    * @docs The available options of the select.
    */
-  options: unknown[]
+  options: PageSizeOption[]
   /**
    * @docs The selected value.
    */

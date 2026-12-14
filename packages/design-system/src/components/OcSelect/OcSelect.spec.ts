@@ -1,7 +1,8 @@
 import { defaultPlugins, mount, PartialComponentProps } from '@opencloud-eu/web-test-helpers'
 import { DOMWrapper } from '@vue/test-utils'
-import OcSelect from './OcSelect.vue'
-import { nextTick } from 'vue'
+import OcSelect, { type NeedsReduce } from './OcSelect.vue'
+import { defineComponent, nextTick } from 'vue'
+import type { SelectValue } from '../../helpers'
 
 const selectors = {
   ocSelect: '.oc-select',
@@ -16,19 +17,69 @@ const selectors = {
 }
 
 describe('OcSelect', () => {
+  it('has an option as its value, or a list of options with multiple', () => {
+    interface Option {
+      label: string
+    }
+
+    expectTypeOf<SelectValue<Option, false>>().toEqualTypeOf<Option>()
+    expectTypeOf<SelectValue<Option, true>>().toEqualTypeOf<Option[]>()
+  })
+  it('needs a reduce for a value of another type than the options', () => {
+    interface Option {
+      id: number
+    }
+
+    expectTypeOf<NeedsReduce<Option, Option>>().toEqualTypeOf<unknown>()
+    expectTypeOf<NeedsReduce<Option, number>>().toEqualTypeOf<{
+      reduce: (option: Option) => number
+    }>()
+  })
+  it('has what reduce makes of an option as its value', async () => {
+    const options = [
+      { id: 1, label: 'One' },
+      { id: 2, label: 'Two' }
+    ]
+    const wrapper = mount(
+      defineComponent({
+        components: { OcSelect },
+        setup: () => ({ options }),
+        template:
+          '<oc-select label="Label" :options="options" :model-value="2" :reduce="(o) => o.id" />'
+      }),
+      { global: { plugins: defaultPlugins() }, attachTo: document.body }
+    )
+    expect(wrapper.find(selectors.selectedOptions).text()).toBe('Two')
+
+    const input = wrapper.find(selectors.searchInput)
+    ;(input.element as HTMLInputElement).focus()
+    await input.trigger('keydown', { key: 'ArrowDown', keyCode: 40 })
+    await wrapper.findAll('.vs__dropdown-option').at(0).trigger('click')
+    expect(wrapper.findGenericComponent(OcSelect).emitted('update:modelValue')[0]).toEqual([1])
+  })
+
   it('passes the options to the vue-select component', () => {
     const options = [{ label: 'label1' }, { label: 'label2' }]
     const wrapper = getWrapper({ options })
     expect(
-      // options is just passed through, so it does not exist as prop on OcSelect, hence we need the any cast
-      wrapper.findComponent<typeof OcSelect>(selectors.ocSelect).props('options' as any)
+      wrapper.findGenericComponent<typeof OcSelect>(selectors.ocSelect).props('options')
     ).toEqual(options)
+  })
+  it('takes a bare multiple attribute as true', () => {
+    const wrapper = mount(
+      defineComponent({
+        components: { OcSelect },
+        template: '<oc-select multiple label="Label" :options="[1, 2]" />'
+      }),
+      { global: { plugins: defaultPlugins() } }
+    )
+    expect(wrapper.findGenericComponent(OcSelect).props('multiple')).toBe(true)
   })
   it('lets consumers override dropdownShouldOpen', () => {
     const dropdownShouldOpen = vi.fn(() => false)
-    const wrapper = getWrapper({ dropdownShouldOpen } as any)
-    const vueSelect = wrapper.findComponent<typeof OcSelect>(selectors.ocSelect)
-    expect(vueSelect.props('dropdownShouldOpen' as any)).toBe(dropdownShouldOpen)
+    const wrapper = getWrapper({ dropdownShouldOpen })
+    const vueSelect = wrapper.findGenericComponent<typeof OcSelect>(selectors.ocSelect)
+    expect(vueSelect.props('dropdownShouldOpen')).toBe(dropdownShouldOpen)
   })
   it('shows ocSpinner component when loading', () => {
     const wrapper = getWrapper({ loading: true })
@@ -330,9 +381,12 @@ describe('OcSelect', () => {
     it('does not take the focus back from an element the pick moved it to', async () => {
       const button = document.createElement('button')
       document.body.appendChild(button)
-      const wrapper = getWrapper({ options, 'onUpdate:modelValue': () => button.focus() } as any, {
-        attachTo: document.body
-      })
+      const wrapper = getWrapper(
+        { options, 'onUpdate:modelValue': () => button.focus() },
+        {
+          attachTo: document.body
+        }
+      )
       await openList(wrapper)
 
       await clickOption(wrapper, 1)
@@ -388,6 +442,8 @@ function getWrapper<T>(
     options?: T[]
     getOptionLabel?: (o: T) => string
     modelValue?: T
+    // attributes are passed on to vue-select
+    [attribute: string]: unknown
   } = {},
   { attachTo }: { attachTo?: HTMLElement } = {}
 ) {
