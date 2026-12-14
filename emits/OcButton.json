@@ -1,7 +1,0 @@
-[
-  {
-    "name": "click",
-    "description": "Emitted when the button has been clicked.",
-    "type": "(e: 'click', event: MouseEvent): void"
-  }
-]

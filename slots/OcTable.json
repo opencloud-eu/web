@@ -1,7 +1,0 @@
-[
-  {
-    "name": "footer",
-    "description": "",
-    "type": "() => unknown"
-  }
-]
