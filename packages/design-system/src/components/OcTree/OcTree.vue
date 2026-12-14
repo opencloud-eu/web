@@ -116,7 +116,7 @@ const {
 const emit = defineEmits<Emits>()
 defineSlots<Slots>()
 
-const expanded = defineModel<TreeNodeId[]>('expanded', { default: () => [] })
+const expanded = defineModel<TreeNodeId[]>('expanded', { default: (): TreeNodeId[] => [] })
 const selected = defineModel<TreeNodeId>('selected')
 
 function getId(node: TreeNode) {
