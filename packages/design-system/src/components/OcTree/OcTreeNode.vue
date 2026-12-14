@@ -1,6 +1,7 @@
 <template>
   <oc-tree-item
-    :is-expandable="children.length > 0"
+    :is-expandable="children.length > 0 || canLoadChildren"
+    :is-loading="loadState === 'loading' && !knownChildren"
     v-bind="itemProps"
     :level="level"
     :posinset="posinset"
@@ -29,7 +30,7 @@
 </template>
 
 <script setup lang="ts" generic="T">
-import { computed, unref } from 'vue'
+import { computed, onBeforeUnmount, unref, watch } from 'vue'
 import OcTreeItem from './OcTreeItem.vue'
 import { useTreeNodes } from './useTreeNodes'
 import { useTreeNodeItemProps } from './useTreeNodeItemProps'
@@ -63,11 +64,45 @@ function areSameNodes(a: T[] | undefined, b: T[]) {
 
 // a new list of the same nodes, e.g. from a function that reads a store, is no change. a collapsed
 // node that states whether it can be expanded isn't asked for the nodes below it.
-const children = computed<T[]>((previous) => {
+const knownChildren = computed<T[] | undefined>((previous) => {
   if (unref(statesIsExpandable) && !unref(isExpanded)) {
-    return previous ?? []
+    return previous
   }
-  const next = tree.getChildren(node)
-  return areSameNodes(previous, next) ? previous : next
+  const next = tree.getKnownChildren(node)
+  return next && areSameNodes(previous, next) ? previous : next
 })
+const noChildren: T[] = []
+const children = computed(() => unref(knownChildren) ?? noChildren)
+
+const loadState = computed(() => tree.getLoadState(unref(id)))
+const canLoadChildren = computed(() => {
+  return tree.loadsChildren() && !unref(knownChildren) && unref(loadState) !== 'loaded'
+})
+
+// loads the nodes below a node whenever it gets expanded, so they are up to date, and when the
+// tree got asked to load them again
+watch(
+  () => [unref(isExpanded), unref(loadState)] as const,
+  ([isExpandedNow, state], previous) => {
+    if (!tree.loadsChildren()) {
+      return
+    }
+    if (!isExpandedNow) {
+      abortLoad()
+      return
+    }
+    if (!previous?.[0] || !state) {
+      tree.loadChildren(node, previous?.[0] ? 'reload' : 'show')
+    }
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(abortLoad)
+
+function abortLoad() {
+  if (unref(loadState) === 'loading') {
+    tree.abortLoad(unref(id))
+  }
+}
 </script>

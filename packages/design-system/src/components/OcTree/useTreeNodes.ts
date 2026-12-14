@@ -1,9 +1,16 @@
 import { inject, InjectionKey, provide, VNodeChild } from 'vue'
-import type { TreeItemPropsGetter, TreeNodeId } from '../../helpers'
+import type { TreeItemPropsGetter, TreeLoadReason, TreeNodeId } from '../../helpers'
+
+export type TreeLoadState = 'loading' | 'loaded' | 'failed'
 
 interface TreeNodesContext<T> {
   getId: (node: T) => TreeNodeId
-  getChildren: (node: T) => T[]
+  /** the nodes below a node, undefined as long as nobody knows them */
+  getKnownChildren: (node: T) => T[] | undefined
+  loadsChildren: () => boolean
+  getLoadState: (id: TreeNodeId) => TreeLoadState | undefined
+  loadChildren: (node: T, reason: TreeLoadReason) => void
+  abortLoad: (id: TreeNodeId) => void
   getItemProps: TreeItemPropsGetter<T>
   isExpanded: (id: TreeNodeId) => boolean
   isSelected: (id: TreeNodeId) => boolean
