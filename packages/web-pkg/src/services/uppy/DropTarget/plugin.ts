@@ -2,6 +2,7 @@ import type { Body, DefinePluginOpts, Meta, Uppy } from '@uppy/core'
 import { BasePlugin } from '@uppy/core'
 import { toArray } from '@uppy/utils'
 import { DropTargetOptions } from './types'
+import { isOsFileDrag } from '../../../helpers/dragAndDrop'
 
 const defaultOpts = {
   target: null,
@@ -46,14 +47,21 @@ export default class DropTarget<M extends Meta, B extends Body> extends BasePlug
     this.uppyService?.publish('drop', event)
   }
 
-  // accepts the drag right away, elements inside the target that refuse it would let it reach the
-  // document otherwise, which refuses files of the operating system
+  // accepts files of the operating system right away, elements inside the target that refuse them
+  // would let them reach the document otherwise, which refuses them. drags inside the app are left
+  // to the drop targets inside, like rows and breadcrumbs
   handleDragEnter = (event: DragEvent): void => {
+    if (!isOsFileDrag(event)) {
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
   }
 
   handleDragOver = (event: DragEvent): void => {
+    if (!isOsFileDrag(event)) {
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
 
