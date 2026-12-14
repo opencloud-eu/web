@@ -99,9 +99,11 @@ import { injectGeneratorMeta } from '../helpers/meta'
 // navigations (the delegated-auth callback redirects to /files/spaces/…,
 // which strips the original query string before the second config load).
 let cachedEmbedConfig: RawConfig['options']['embed'] | undefined
+let cachedHideLogo: boolean | undefined
 
 export const _resetEmbedConfigCache = () => {
   cachedEmbedConfig = undefined
+  cachedHideLogo = undefined
 }
 
 const getEmbedConfigFromQuery = (
@@ -172,6 +174,84 @@ const getEmbedConfigFromQuery = (
 }
 
 /**
+ * fetches the runtime configuration and adds the options of the query string (embed mode, hide-logo)
+ *
+ * @param path - path to main configuration
+ * @param token - access token, if any. config.json is public, so it isn't required
+ */
+export const fetchConfiguration = async ({
+  path,
+  token
+}: {
+  path: string
+  token?: string
+}): Promise<RawConfig> => {
+  const request = await fetch(path, {
+    headers: {
+      'X-Request-ID': crypto.randomUUID(),
+      ...(token && { Authorization: `Bearer ${token}` })
+    }
+  })
+  if (request.status !== 200) {
+    throw new Error(`config could not be loaded. HTTP status-code ${request.status}`)
+  }
+  return parseConfiguration(request)
+}
+
+/**
+ * fetches the runtime configuration only if it differs from the one with the given ETag.
+ * The server then answers with 304 and no body. config.json is public, so no token is sent.
+ *
+ * @param path - path to main configuration
+ * @param etag - ETag of the configuration fetched last, if any
+ * @returns the configuration, undefined if it hasn't changed, and its ETag
+ */
+export const fetchConfigurationIfChanged = async ({
+  path,
+  etag
+}: {
+  path: string
+  etag?: string
+}): Promise<{ rawConfig?: RawConfig; etag?: string }> => {
+  const request = await fetch(path, {
+    headers: {
+      'X-Request-ID': crypto.randomUUID(),
+      ...(etag && { 'If-None-Match': etag })
+    },
+    // the server marks config.json as not cacheable, the ETag is handled here instead
+    cache: 'no-store'
+  })
+  const responseEtag = request.headers.get('ETag') || undefined
+  if (request.status === 304) {
+    return { etag: responseEtag || etag }
+  }
+  if (request.status !== 200) {
+    throw new Error(`config could not be loaded. HTTP status-code ${request.status}`)
+  }
+  return { rawConfig: await parseConfiguration(request), etag: responseEtag }
+}
+
+const parseConfiguration = async (request: Response): Promise<RawConfig> => {
+  const data = await request.json().catch((error) => {
+    throw new Error(`config could not be parsed. ${error}`)
+  })
+
+  const rawConfig = RawConfigSchema.parse(data)
+
+  const embedConfigFromQuery = getEmbedConfigFromQuery(
+    rawConfig.options?.embed && Object.hasOwn(rawConfig.options.embed, 'enabled')
+  )
+
+  rawConfig.options = {
+    ...rawConfig.options,
+    embed: { ...rawConfig.options?.embed, ...embedConfigFromQuery },
+    hideLogo: (cachedHideLogo ??= getQueryParam('hide-logo') === 'true')
+  }
+
+  return rawConfig
+}
+
+/**
  * fetch runtime configuration, this step is optional, all later steps can use a static
  * configuration object as well
  *
@@ -189,33 +269,7 @@ export const announceConfiguration = async ({
   configStore: ConfigStore
   token?: string
 }) => {
-  const request = await fetch(path, {
-    headers: {
-      'X-Request-ID': crypto.randomUUID(),
-      ...(token && { Authorization: `Bearer ${token}` })
-    }
-  })
-  if (request.status !== 200) {
-    throw new Error(`config could not be loaded. HTTP status-code ${request.status}`)
-  }
-
-  const data = await request.json().catch((error) => {
-    throw new Error(`config could not be parsed. ${error}`)
-  })
-
-  const rawConfig = RawConfigSchema.parse(data)
-
-  const embedConfigFromQuery = getEmbedConfigFromQuery(
-    rawConfig.options?.embed && Object.hasOwn(rawConfig.options.embed, 'enabled')
-  )
-
-  rawConfig.options = {
-    ...rawConfig.options,
-    embed: { ...rawConfig.options?.embed, ...embedConfigFromQuery },
-    hideLogo: getQueryParam('hide-logo') === 'true'
-  }
-
-  configStore.loadConfig(rawConfig)
+  configStore.loadConfig(await fetchConfiguration({ path, token }))
 }
 
 /**
