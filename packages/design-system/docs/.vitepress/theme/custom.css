@@ -13,6 +13,21 @@
   background-color: var(--vp-c-bg);
 }
 
+.component-api-table {
+  display: table;
+  width: 100%;
+}
+
+.component-api-table :is(th, td) {
+  background-color: var(--vp-c-bg);
+  border: 0;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.component-api-table tr {
+  border: 0;
+}
+
 /* reset vitepress styling inside live code blocks */
 .vp-doc .live-code-block :is(h1, h2, h3, h4, h5, h6) {
   margin: revert-layer;
