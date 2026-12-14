@@ -452,7 +452,7 @@ function onEscape(event: KeyboardEvent) {
   revertChanges()
 }
 
-function onUpdateRole(role: AppRoleAssignment) {
+function onUpdateRole(role: AppRole) {
   if (!unref(editUser).appRoleAssignments.length) {
     // FIXME: Add resourceId and principalId to be able to remove type cast
     unref(editUser).appRoleAssignments.push({

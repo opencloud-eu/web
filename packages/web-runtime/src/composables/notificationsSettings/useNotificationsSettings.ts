@@ -1,6 +1,6 @@
 import { computed, Ref, unref } from 'vue'
 import {
-  getSettingsValue,
+  getMultiChoiceCollectionValue,
   SETTINGS_EMAIL_NOTIFICATION_BUNDLE_IDS,
   SETTINGS_NOTIFICATION_BUNDLE_IDS,
   SettingsBundle,
@@ -16,12 +16,12 @@ export const useNotificationsSettings = (
       return {}
     }
 
-    return unref(bundle).settings.reduce<Record<string, unknown>>((acc, curr) => {
+    return unref(bundle).settings.reduce<Record<string, Record<string, boolean>>>((acc, curr) => {
       if (!SETTINGS_NOTIFICATION_BUNDLE_IDS.includes(curr.id)) {
         return acc
       }
 
-      acc[curr.id] = getSettingsValue(curr, unref(valueList))
+      acc[curr.id] = getMultiChoiceCollectionValue(curr, unref(valueList))
 
       return acc
     }, {})
@@ -45,21 +45,5 @@ export const useNotificationsSettings = (
     )
   })
 
-  const emailValues = computed(() => {
-    if (!unref(bundle)) {
-      return {}
-    }
-
-    return unref(bundle).settings.reduce<Record<string, unknown>>((acc, curr) => {
-      if (!SETTINGS_EMAIL_NOTIFICATION_BUNDLE_IDS.includes(curr.id)) {
-        return acc
-      }
-
-      acc[curr.id] = getSettingsValue(curr, unref(valueList))
-
-      return acc
-    }, {})
-  })
-
-  return { values, options, emailOptions, emailValues }
+  return { values, options, emailOptions }
 }

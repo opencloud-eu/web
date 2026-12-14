@@ -44,7 +44,8 @@ import { ref, unref, watch } from 'vue'
 import { Group } from '@opencloud-eu/web-client/graph/generated'
 import { sortBy } from 'lodash-es'
 
-type Option = Group & { readonly?: boolean }
+/** a group as an option of the select: the groups of the server can't be removed */
+export type GroupOption = Group & { readonly?: boolean }
 
 const {
   selectedGroups = [],
@@ -57,11 +58,11 @@ const {
 }>()
 
 const emit = defineEmits<{
-  (e: 'selectedOptionChange', value: Option[]): void
+  (e: 'selectedOptionChange', value: GroupOption[]): void
 }>()
 
-const selectedOptions = ref<Option[]>([])
-function onUpdate(group: Option[]) {
+const selectedOptions = ref<GroupOption[]>([])
+function onUpdate(group: GroupOption[]) {
   selectedOptions.value = group
   emit('selectedOptionChange', unref(selectedOptions))
 }

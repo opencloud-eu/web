@@ -36,7 +36,7 @@ describe('EditPanel', () => {
     expect(getInput(wrapper, selectors.emailInput).props('modelValue')).toBe('jan@opencloud.eu')
     expect(getInput(wrapper, selectors.passwordInput).props('modelValue')).toBe('')
     expect(wrapper.findComponent(OcSwitch).props('checked')).toBeTruthy()
-    expect(wrapper.findComponent(OcSelect).props('label')).toBe('Role')
+    expect(wrapper.findGenericComponent(OcSelect).props('label')).toBe('Role')
     expect(wrapper.findComponent(QuotaSelect).exists()).toBeTruthy()
     expect(wrapper.findComponent<typeof GroupSelect>(selectors.groupSelectStub).exists()).toBe(true)
     expect(getCompareSaveDialog(wrapper).props('confirmButtonDisabled')).toBeFalsy()
