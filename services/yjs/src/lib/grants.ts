@@ -1,7 +1,8 @@
 /**
  * Stateless protocol for room-wide jobs that exactly one connection may do at
- * a time: seeding an empty room (`seed`) and rewriting a stale one from a file
- * body (`recover:<etag>`). There is one grant per key and room:
+ * a time: seeding an empty room (`seed`), rewriting a stale one from a file
+ * body (`recover:<etag>`) and saving the room on an interval (`autosave`).
+ * There is one grant per key and room:
  * `recover:<etag>` asks for the room's `recover` grant, the etag says which
  * body the requester would rewrite it with.
  *
@@ -28,23 +29,31 @@ const SeedMessage = {
   Denied: '_oc_seed_denied'
 } as const
 
-export type GrantKey = 'seed' | 'recover'
+export type GrantKey = 'seed' | 'recover' | 'autosave'
 
 interface GrantPolicy {
   /** Takes an argument, separated by a colon. */
   hasArg: boolean
-  /** Handed to another writer when the holder leaves. */
-  passOn: boolean
+  /**
+   * Who takes the grant over when the holder leaves or releases it: any
+   * writer still in the room, only a writer that asked for it and was
+   * refused, or nobody.
+   */
+  passOn: 'writer' | 'claimant' | 'none'
   /** How long a holder may keep the grant before it is free again. */
   leaseMs?: number
 }
 
 const GRANT_POLICIES: Record<GrantKey, GrantPolicy> = {
   // The holder may leave before seeding, and nobody else is allowed to.
-  seed: { hasArg: false, passOn: true },
+  seed: { hasArg: false, passOn: 'writer' },
   // Only the requester holds the body to recover from, so the grant cannot be
   // passed on. The next writer that asks gets it.
-  recover: { hasArg: true, passOn: false, leaseMs: 30_000 }
+  recover: { hasArg: true, passOn: 'none', leaseMs: 30_000 },
+  // Held for as long as the holder stays, so a refused writer never asks
+  // again. A writer that never asked may not autosave at all, e.g. a client
+  // from before this grant, so only one that asked takes it over.
+  autosave: { hasArg: false, passOn: 'claimant' }
 }
 
 /** Generous for an etag, but bounds what a client can make us store. */
@@ -129,6 +138,40 @@ export function createGrantRegistry<C extends GrantClaimant>(
   send: (answer: GrantAnswer<C>) => void
 ) {
   const rooms = new Map<string, Map<GrantKey, Slot<C>>>()
+  /** Writers refused a grant passed on to claimants, in the order they asked. */
+  const claimants = new Map<string, Map<GrantKey, C[]>>()
+
+  function addClaimant(documentName: string, key: GrantKey, claimant: C) {
+    const queues = claimants.get(documentName) ?? new Map<GrantKey, C[]>()
+    claimants.set(documentName, queues)
+    const queue = queues.get(key) ?? []
+    if (!queue.some((c) => c.socketId === claimant.socketId)) {
+      queue.push(claimant)
+    }
+    queues.set(key, queue)
+  }
+
+  /** Drop a connection from the queue of `key`, or from all queues without one. */
+  function removeClaimant(documentName: string, socketId: string, key?: GrantKey) {
+    const queues = claimants.get(documentName)
+    if (!queues) {
+      return
+    }
+    for (const [queueKey, queue] of [...queues]) {
+      if (key !== undefined && queueKey !== key) {
+        continue
+      }
+      const rest = queue.filter((c) => c.socketId !== socketId)
+      if (rest.length) {
+        queues.set(queueKey, rest)
+      } else {
+        queues.delete(queueKey)
+      }
+    }
+    if (!queues.size) {
+      claimants.delete(documentName)
+    }
+  }
 
   function hold(documentName: string, holder: C, request: GrantRequest) {
     const slots = rooms.get(documentName) ?? new Map<GrantKey, Slot<C>>()
@@ -166,16 +209,27 @@ export function createGrantRegistry<C extends GrantClaimant>(
     const granted =
       !claimant.readOnly && (holder === undefined || holder.socketId === claimant.socketId)
     if (granted) {
+      removeClaimant(documentName, claimant.socketId, request.key)
       hold(documentName, claimant, request)
+    } else if (!claimant.readOnly && GRANT_POLICIES[request.key].passOn === 'claimant') {
+      addClaimant(documentName, request.key, claimant)
     }
     send({ claimant, request, granted })
   }
 
-  /** The holder gives its grant back. */
-  function release(documentName: string, { key, arg }: GrantRequest, socketId: string): void {
+  /**
+   * The holder gives its grant back. Passed on like on leave, `remaining` are
+   * the connections in the room.
+   */
+  function release(
+    documentName: string,
+    { key, arg }: GrantRequest,
+    socketId: string,
+    remaining: C[]
+  ): void {
     const slot = rooms.get(documentName)?.get(key)
     if (slot?.holder.socketId === socketId && slot.request.arg === arg) {
-      free(documentName, key)
+      passOn(documentName, key, socketId, remaining)
     }
   }
 
@@ -191,27 +245,51 @@ export function createGrantRegistry<C extends GrantClaimant>(
     return rooms.get(documentName)?.get(key)?.request.arg
   }
 
+  /** Who takes over the grant `socketId` gives up, see `GrantPolicy.passOn`. */
+  function findHeir(
+    documentName: string,
+    key: GrantKey,
+    socketId: string,
+    remaining: C[]
+  ): C | undefined {
+    switch (GRANT_POLICIES[key].passOn) {
+      case 'writer':
+        return remaining.find((c) => !c.readOnly && c.socketId !== socketId)
+      case 'claimant':
+        return claimants
+          .get(documentName)
+          ?.get(key)
+          ?.find((c) => c.socketId !== socketId)
+      default:
+        return undefined
+    }
+  }
+
+  /** Hand the grant `socketId` gives up to its heir, or free it. */
+  function passOn(documentName: string, key: GrantKey, socketId: string, remaining: C[]) {
+    const heir = findHeir(documentName, key, socketId, remaining)
+    if (!heir) {
+      free(documentName, key)
+      return
+    }
+    removeClaimant(documentName, heir.socketId, key)
+    // The heir may never have asked, so it gets the payload every client
+    // version understands.
+    const request = { key, legacy: key === 'seed' }
+    hold(documentName, heir, request)
+    send({ claimant: heir, request, granted: true })
+  }
+
   /**
    * A connection left the room: pass on what it holds, or free it.
    * `remaining` are the connections still in the room.
    */
   function leave(documentName: string, socketId: string, remaining: C[]): void {
+    removeClaimant(documentName, socketId)
     for (const [key, slot] of [...(rooms.get(documentName) ?? [])]) {
-      if (slot.holder.socketId !== socketId) {
-        continue
+      if (slot.holder.socketId === socketId) {
+        passOn(documentName, key, socketId, remaining)
       }
-      const heir = GRANT_POLICIES[key].passOn
-        ? remaining.find((c) => !c.readOnly && c.socketId !== socketId)
-        : undefined
-      if (!heir) {
-        free(documentName, key)
-        continue
-      }
-      // The heir may never have asked, so it gets the payload every client
-      // version understands.
-      const request = { key, legacy: key === 'seed' }
-      hold(documentName, heir, request)
-      send({ claimant: heir, request, granted: true })
     }
   }
 
@@ -221,6 +299,7 @@ export function createGrantRegistry<C extends GrantClaimant>(
       clearTimeout(slot.lease)
     }
     rooms.delete(documentName)
+    claimants.delete(documentName)
   }
 
   return { request, release, settle, heldArg, leave, forget }

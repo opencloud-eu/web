@@ -115,7 +115,7 @@ async function authenticate(
 
 /** The side of a Hocuspocus connection the grants need. */
 type GrantConnection = Pick<Connection, 'socketId' | 'readOnly' | 'sendStateless'> & {
-  document?: Pick<Connection['document'], 'flush'>
+  document?: Pick<Connection['document'], 'flush' | 'getConnections'>
 }
 
 /** Where the clients keep their coordination state, see `useYjsSession.ts`. */
@@ -229,7 +229,7 @@ export function createHooks({ opencloudUrl, lifecycle }: HookOptions) {
     },
 
     /**
-     * Seeding and recovery arbitration, see `grants.ts`. The answer is
+     * Seeding, recovery and autosave arbitration, see `grants.ts`. The answer is
      * permission, not an instruction: the client still checks its own
      * document first, so a grant for a job that is already done costs nothing.
      */
@@ -241,7 +241,12 @@ export function createHooks({ opencloudUrl, lifecycle }: HookOptions) {
       }
       const release = parseGrantRelease(payload)
       if (release) {
-        grants.release(documentName, release, connection.socketId)
+        grants.release(
+          documentName,
+          release,
+          connection.socketId,
+          connection.document?.getConnections() ?? []
+        )
       }
     },
 
