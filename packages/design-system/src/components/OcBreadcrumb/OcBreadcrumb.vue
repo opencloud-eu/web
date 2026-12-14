@@ -23,8 +23,8 @@
           'items-center',
           { 'sr-only': isItemHidden(item as BreadcrumbItem) }
         ]"
-        @dragover.prevent
-        @dragenter.prevent="dropItemStyling(item as BreadcrumbItem, index, false, $event)"
+        @dragover="acceptItemDrag(item as BreadcrumbItem, index, $event)"
+        @dragenter="dropItemEnter(item as BreadcrumbItem, index, $event)"
         @dragleave.prevent="dropItemStyling(item as BreadcrumbItem, index, true, $event)"
         @mouseleave="dropItemStyling(item as BreadcrumbItem, index, true, $event as DragEvent)"
         @drop="dropItemEvent(item as BreadcrumbItem, index, $event)"
@@ -148,7 +148,13 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, unref, watch } from 'vue'
-import { EVENT_ITEM_DROPPED_BREADCRUMB, uniqueId, BreadcrumbItem, SizeType } from '../../helpers'
+import {
+  acceptAppDrag,
+  EVENT_ITEM_DROPPED_BREADCRUMB,
+  uniqueId,
+  BreadcrumbItem,
+  SizeType
+} from '../../helpers'
 import OcButton from '../OcButton/OcButton.vue'
 import OcDrop from '../OcDrop/OcDrop.vue'
 import OcIcon from '../OcIcon/OcIcon.vue'
@@ -349,6 +355,18 @@ const dropItemStyling = (
   const classList = getBreadcrumbElement(item.id).children[0].classList
   const className = 'oc-breadcrumb-item-dragover'
   leaving ? classList.remove(className) : classList.add(className)
+}
+
+function acceptItemDrag(item: BreadcrumbItem, index: number, event: DragEvent) {
+  if (!isDropAllowed(item, index)) {
+    return
+  }
+  acceptAppDrag(event)
+}
+
+function dropItemEnter(item: BreadcrumbItem, index: number, event: DragEvent) {
+  acceptItemDrag(item, index, event)
+  dropItemStyling(item, index, false, event)
 }
 </script>
 

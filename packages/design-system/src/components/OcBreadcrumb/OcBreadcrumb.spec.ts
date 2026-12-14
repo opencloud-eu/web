@@ -111,6 +111,32 @@ describe('OcBreadcrumb', () => {
       await wrapper.find('.oc-breadcrumb-list-item').trigger('drop', { dataTransfer: { types } })
       expect(!!wrapper.emitted('itemDroppedBreadcrumb')).toBe(emits)
     })
+    it.each([
+      { type: 'dragenter', types: ['Files'], item: 0, accepts: false },
+      { type: 'dragover', types: ['Files'], item: 0, accepts: false },
+      { type: 'dragenter', types: ['text/plain', 'text/uri-list'], item: 0, accepts: false },
+      { type: 'dragover', types: ['text/plain', 'text/uri-list'], item: 0, accepts: false },
+      { type: 'dragenter', types: ['application/x-opencloud-resources'], item: 0, accepts: true },
+      {
+        type: 'dragover',
+        types: ['application/x-opencloud-resources', 'Files'],
+        item: 0,
+        accepts: true
+      },
+      { type: 'dragenter', types: ['application/x-opencloud-resources'], item: 1, accepts: false },
+      { type: 'dragover', types: ['application/x-opencloud-resources'], item: 1, accepts: false }
+    ])(
+      'accepts only drags inside the app on $type onto drop targets, no drags from outside ($types, item $item)',
+      ({ type, types, item, accepts }) => {
+        // the drop styling looks the item up in the document
+        const { wrapper } = getWrapper({ items: dropItems }, { attachTo: document.body })
+        const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent
+        Object.defineProperty(event, 'dataTransfer', { value: { types } })
+        wrapper.findAll('.oc-breadcrumb-list-item').at(item).element.dispatchEvent(event)
+        expect(event.defaultPrevented).toBe(accepts)
+        wrapper.unmount()
+      }
+    )
   })
   describe('mobile breakpoint', () => {
     it.each<{ breakpoint: 'sm' | 'md' | 'lg'; listClass: string }>([
@@ -133,13 +159,17 @@ describe('OcBreadcrumb', () => {
   })
 })
 
-const getWrapper = (props: PartialComponentProps<typeof Breadcrumb> = {}) => {
+const getWrapper = (
+  props: PartialComponentProps<typeof Breadcrumb> = {},
+  { attachTo }: { attachTo?: HTMLElement } = {}
+) => {
   return {
     wrapper: shallowMount(Breadcrumb, {
       props: {
         items,
         ...props
       },
+      attachTo,
       global: { renderStubDefaultSlot: true, plugins: [...defaultPlugins()] }
     })
   }
