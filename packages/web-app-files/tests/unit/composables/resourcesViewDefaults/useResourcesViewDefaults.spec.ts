@@ -23,6 +23,9 @@ import {
   RouteLocation
 } from '@opencloud-eu/web-test-helpers'
 import { useResourcesViewDefaults } from '../../../../src/composables/resourcesViewDefaults'
+import { accentuateItem } from '../../../../src/helpers/ui/filesList'
+
+vi.mock('../../../../src/helpers/ui/filesList', () => ({ accentuateItem: vi.fn() }))
 
 describe('useResourcesViewDefaults', () => {
   afterEach(() => {
@@ -153,6 +156,44 @@ describe('useResourcesViewDefaults', () => {
       expect(mocks.$router.replace).not.toHaveBeenCalledWith(
         expect.objectContaining({ query: expect.objectContaining({ scrollTo: undefined }) })
       )
+    })
+  })
+  describe('accentuation of upserted resources', () => {
+    // the store keeps and changes the given list, hence a fresh one for every test
+    let resources: Resource[]
+
+    beforeEach(() => {
+      resources = [
+        { id: '1', name: 'file.txt', path: '/file.txt' },
+        { id: '2', name: 'other.txt', path: '/other.txt' }
+      ] as Resource[]
+      vi.mocked(accentuateItem).mockClear()
+    })
+
+    it('accentuates a resource that is new in the list', async () => {
+      getWrapper({ resources })
+      useResourcesStore().upsertResource({ id: '3', name: 'new.txt' } as Resource)
+      await vi.waitFor(() => expect(accentuateItem).toHaveBeenCalledWith('3'))
+    })
+    it('accentuates a resource that got renamed', async () => {
+      getWrapper({ resources })
+      useResourcesStore().upsertResource({ ...resources[0], name: 'renamed.txt' })
+      await vi.waitFor(() => expect(accentuateItem).toHaveBeenCalledWith('1'))
+    })
+    it('does not accentuate a resource that got updated in place', async () => {
+      getWrapper({ resources })
+      useResourcesStore().upsertResource({ ...resources[0], etag: 'new-etag' } as Resource)
+      await flushPromises()
+      expect(accentuateItem).not.toHaveBeenCalled()
+    })
+    it('only accentuates the new ones of several upserted resources', async () => {
+      getWrapper({ resources })
+      useResourcesStore().upsertResources([
+        { ...resources[0] },
+        { id: '3', name: 'new.txt', path: '/new.txt' } as Resource
+      ])
+      await vi.waitFor(() => expect(accentuateItem).toHaveBeenCalledWith('3'))
+      expect(accentuateItem).toHaveBeenCalledTimes(1)
     })
   })
   describe('filterResources', () => {
