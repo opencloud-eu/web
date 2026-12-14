@@ -47,6 +47,7 @@
 
 ### 📦️ Dependencies
 
+- fix(deps): update dependency vue-router to v5.7.1 [[#4813](https://github.com/opencloud-eu/web/pull/4813)]
 - chore(deps): update devdependencies (non-major) [[#4720](https://github.com/opencloud-eu/web/pull/4720)]
 - chore(deps): update dependency vue-router to v5.7.1 [[#4812](https://github.com/opencloud-eu/web/pull/4812)]
 - chore(deps): update traefik docker tag to v3.8.2 [[#4821](https://github.com/opencloud-eu/web/pull/4821)]
