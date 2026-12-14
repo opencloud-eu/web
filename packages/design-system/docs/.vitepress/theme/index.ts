@@ -19,7 +19,7 @@ export default {
 
     app.component('LiveCodeBlock', LiveCodeBlock)
     app.component('ComponentApi', ComponentApi)
-    Object.values(components).forEach((c) => app.component(c.__name, c))
+    Object.entries(components).forEach(([name, c]) => app.component(name, c))
     Object.values(directives).forEach((d) => app.directive(d.name, d))
   }
 }

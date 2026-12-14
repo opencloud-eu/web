@@ -1,5 +1,6 @@
 import { createApp, defineComponent } from 'vue'
 import DesignSystem from './index'
+import * as components from './components'
 import { InstallOptions } from './helpers'
 
 const options: InstallOptions = {
@@ -13,6 +14,18 @@ const options: InstallOptions = {
     fontFamily: 'Arial, sans-serif'
   }
 }
+
+describe('The components', () => {
+  it('get registered by the name of their export, which is their own name', () => {
+    const app = createApp(defineComponent({ template: '<div/>' }))
+    app.use(DesignSystem, options)
+
+    for (const [name, component] of Object.entries(components)) {
+      expect((component as { __name?: string }).__name).toBe(name)
+      expect(app.component(name)).toBe(component)
+    }
+  })
+})
 
 describe('Depending on what gets passed into the theming options', () => {
   it('Sets correct custom CSS props from theming options', () => {

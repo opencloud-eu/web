@@ -106,10 +106,12 @@ export enum SortDir {
 
 export type PageSizeOption = string | number | boolean
 
-// like the items of OcTable, the nodes of a tree can be of any type of the consumer
-export type TreeNode = any
 export type TreeNodeId = string | number
+/** the names of the properties of a node that hold a value of the given type */
+export type TreeNodeKey<T, V> = {
+  [K in keyof T & string]-?: T[K] extends V | undefined ? K : never
+}[keyof T & string]
 /** returns the properties and attributes for the `oc-tree-item` of a node */
-export type TreeItemPropsGetter<T = TreeNode> = (
+export type TreeItemPropsGetter<T> = (
   node: T
 ) => (Partial<TreeItemProps> & Record<string, unknown>) | undefined
