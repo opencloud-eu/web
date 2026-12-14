@@ -69,7 +69,7 @@ const { $gettext } = useGettext()
 
 const configStore = useConfigStore()
 const { options } = storeToRefs(configStore)
-const { dispatchModal } = useModals()
+const { dispatchModal, removeModal } = useModals()
 const { isEnabled: isEmbedModeEnabled } = useEmbedMode()
 
 // dismissal is intentionally not persisted, so the banner reappears on reload
@@ -88,12 +88,25 @@ watch(announcement, () => {
   dismissed.value = false
 })
 
+// the id of the open details dialog, if any
+let modalId: string | undefined
+
+// the announcement can be removed or disabled while its details are open, e.g. by an admin in
+// another browser: close the dialog instead of leaving it empty
+watch(hasInfo, (hasInfo) => {
+  if (!hasInfo && modalId) {
+    removeModal(modalId)
+    modalId = undefined
+  }
+})
+
 function openModal() {
-  dispatchModal({
+  const modal = dispatchModal({
     title: $gettext('Announcement'),
     customComponent: markRaw(AnnouncementModal),
     customComponentAttrs: () => ({ title: unref(bannerText), infoText: unref(infoText) }),
     hideActions: true
   })
+  modalId = modal.id
 }
 </script>
