@@ -61,6 +61,44 @@ describe('SideBar', () => {
       })
     })
   })
+  describe('focus on close', () => {
+    let opener: HTMLButtonElement
+    beforeEach(() => {
+      opener = document.createElement('button')
+      document.body.append(opener)
+      opener.focus()
+    })
+    afterEach(() => {
+      document.body.innerHTML = ''
+    })
+
+    it('gives the focus back to the element that opened the sidebar', () => {
+      const { wrapper } = createWrapper()
+      opener.blur()
+
+      wrapper.unmount()
+
+      expect(document.activeElement).toBe(opener)
+    })
+    it('keeps a focus that moved outside of the sidebar', () => {
+      const { wrapper } = createWrapper()
+      const other = document.createElement('input')
+      document.body.append(other)
+      other.focus()
+
+      wrapper.unmount()
+
+      expect(document.activeElement).toBe(other)
+    })
+    it('does not focus an opener that is gone', () => {
+      const { wrapper } = createWrapper()
+      opener.remove()
+
+      wrapper.unmount()
+
+      expect(document.activeElement).toBe(document.body)
+    })
+  })
   describe('on desktop', () => {
     it('should disable the teleport and render the right sidebar', () => {
       const { wrapper } = createWrapper({ isMobile: false })

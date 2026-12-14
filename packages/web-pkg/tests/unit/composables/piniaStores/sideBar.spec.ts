@@ -123,6 +123,34 @@ describe('useSideBar', () => {
       expect(window.localStorage.length).toBe(0)
     })
   })
+  describe('focusSidebar', () => {
+    afterEach(() => {
+      document.body.innerHTML = ''
+    })
+    function renderSidebar() {
+      const sidebar = document.createElement('div')
+      sidebar.id = 'app-sidebar'
+      sidebar.tabIndex = -1
+      const button = document.createElement('button')
+      sidebar.append(button)
+      document.body.append(sidebar)
+      return { sidebar, button }
+    }
+
+    it('focuses the sidebar', async () => {
+      const { sidebar } = renderSidebar()
+      const store = useSideBar()
+      await store.focusSidebar()
+      expect(document.activeElement).toBe(sidebar)
+    })
+    it('keeps a focus inside the sidebar', async () => {
+      const { button } = renderSidebar()
+      button.focus()
+      const store = useSideBar()
+      await store.focusSidebar()
+      expect(document.activeElement).toBe(button)
+    })
+  })
 })
 
 function getWrapper({ setup }: { setup: (instance: ReturnType<typeof useSideBar>) => void }) {

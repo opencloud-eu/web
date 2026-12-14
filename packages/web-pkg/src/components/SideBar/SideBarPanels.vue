@@ -1,5 +1,5 @@
 <template>
-  <div class="sidebar-panels relative size-full">
+  <div ref="panelsRef" class="sidebar-panels relative size-full">
     <div
       v-for="panel in displayPanels"
       :id="`sidebar-panel-${panel.name}`"
@@ -104,7 +104,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, ref, unref } from 'vue'
+import { computed, nextTick, ref, unref, useTemplateRef, watch } from 'vue'
 import { SideBarPanel, SideBarPanelContext } from './types'
 import { useGettext } from 'vue3-gettext'
 
@@ -123,7 +123,6 @@ const {
 const emit = defineEmits<{
   (e: 'selectPanel', panel: string): void
   (e: 'close'): void
-  (e: 'closePanel'): void
 }>()
 
 defineSlots<{
@@ -200,16 +199,49 @@ const closeSidebar = () => {
   emit('close')
 }
 
+const panelsRef = useTemplateRef<HTMLElement>('panelsRef')
+
+function findById(id: string) {
+  return unref(panelsRef)?.querySelector<HTMLElement>(`[id="${id}"]`)
+}
+
+let focusRequested = false
+
+// call after the panel change, so the reset runs after the render flush
+function requestFocus() {
+  focusRequested = true
+  nextTick(() => (focusRequested = false))
+}
+
 const openPanel = (panel: string) => {
   setOldPanelName(unref(activePanelName))
   setSidebarPanel(panel)
+  requestFocus()
 }
 
 const closePanel = () => {
   setOldPanelName(unref(activePanelName))
   resetSidebarPanel()
-  emit('closePanel')
+  requestFocus()
 }
+
+// the previously focused panel becomes inert, so focus moves along. panels can also be
+// switched from outside (e.g. the store), then only a focus inside the panels moves.
+watch(
+  activeSubPanelName,
+  (subPanelName, previousSubPanelName) => {
+    if (!focusRequested && !unref(panelsRef)?.contains(document.activeElement)) {
+      return
+    }
+
+    const target = subPanelName
+      ? findById(`sidebar-panel-${subPanelName}`)?.querySelector<HTMLElement>('.header__back')
+      : findById(`sidebar-panel-${previousSubPanelName}-select`)
+    const fallback = findById(`sidebar-panel-${unref(activePanelName)}`)
+    ;(target || fallback)?.focus({ preventScroll: true })
+  },
+  { flush: 'post' }
+)
 </script>
 <style scoped>
 @reference '@opencloud-eu/design-system/tailwind';

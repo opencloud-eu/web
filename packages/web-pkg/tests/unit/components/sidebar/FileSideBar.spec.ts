@@ -728,6 +728,48 @@ describe('FileSideBar', () => {
         })
       })
 
+      describe('when the versions get reloaded', () => {
+        const version = mock<Resource>({ name: 'v1' })
+        const newVersion = mock<Resource>({ name: 'v2' })
+
+        function setupReload() {
+          const resource = mock<Resource>({ id: 'file-id', fileId: 'file-id', mdate: 'old' })
+          const { wrapper, mocks, selectedResources } = createWrapper({ item: resource })
+          let resolveVersions: (value: Resource[]) => void
+          mocks.$clientService.webdav.listFileVersions.mockReturnValueOnce(
+            new Promise((resolve) => {
+              resolveVersions = resolve
+            })
+          )
+          return { wrapper, resource, selectedResources, resolveVersions: () => resolveVersions }
+        }
+
+        it('keeps the shown versions until the new ones arrive for the same resource', async () => {
+          const { wrapper, resource, selectedResources, resolveVersions } = setupReload()
+          await flushPromises()
+          ;(wrapper.vm as any).versions = [version]
+
+          selectedResources.value = [{ ...resource, mdate: 'new' }]
+          await flushPromises()
+          expect((wrapper.vm as any).versions).toEqual([version])
+
+          resolveVersions()([newVersion])
+          await flushPromises()
+          expect((wrapper.vm as any).versions).toEqual([newVersion])
+        })
+        it('drops the shown versions for another resource', async () => {
+          const { wrapper, selectedResources } = setupReload()
+          await flushPromises()
+          ;(wrapper.vm as any).versions = [version]
+
+          selectedResources.value = [
+            mock<Resource>({ id: 'other-id', fileId: 'other-id', mdate: 'old' })
+          ]
+          await flushPromises()
+          expect((wrapper.vm as any).versions).toEqual([])
+        })
+      })
+
       it('is not called if resource is selected and sidebar is not opened', () => {
         const resource = mock<Resource>({
           id: 'some-image',
