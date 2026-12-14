@@ -1,5 +1,5 @@
-// the data types of drags inside the app (e.g. of resources) start with it
-const appDragDataTypePrefix = 'application/x-opencloud-'
+/** the data types of drags inside the app, e.g. of resources, start with it */
+export const appDragDataTypePrefix = 'application/x-opencloud-'
 
 /**
  * Whether the drag started inside the app, e.g. of resources. Browsers can add files of the

@@ -2,7 +2,7 @@ import { computed, Ref, ref, unref } from 'vue'
 import { useResourcesStore } from '../piniaStores'
 import { Resource } from '@opencloud-eu/web-client'
 import { useResourceDragSource } from './useResourceDragSource'
-import { appDragDataTypePrefix } from '../../helpers/dragAndDrop'
+import { appDragDataTypePrefix } from '@opencloud-eu/design-system/helpers'
 
 /**
  * Data type that marks drags of resources out of a resource view, so drop targets can tell them

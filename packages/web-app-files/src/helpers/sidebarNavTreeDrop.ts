@@ -1,6 +1,6 @@
 import { dirname, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import type { Language } from 'vue3-gettext'
-import { appDragDataTypePrefix } from '@opencloud-eu/web-pkg'
+import { appDragDataTypePrefix } from '@opencloud-eu/design-system/helpers'
 import { isPathAtOrBelow, normalizePath } from './path'
 
 /** marks drags of folders out of the sidebar nav trees */
