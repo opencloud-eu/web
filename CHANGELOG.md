@@ -1,6 +1,6 @@
 # Changelog
 
-## [9.1.0](https://github.com/opencloud-eu/web/releases/tag/v9.1.0) - 2026-12-13
+## [9.1.0](https://github.com/opencloud-eu/web/releases/tag/v9.1.0) - 2026-12-14
 
 ### ❤️ Thanks to all contributors! ❤️
 
