@@ -7,6 +7,6 @@
   {
     "name": "item",
     "description": "The content of the item of a node, with `data`.",
-    "type": "(props: { node: TreeNode; level: number }) => unknown"
+    "type": "(props: { node: T; level: number }) => unknown"
   }
 ]
