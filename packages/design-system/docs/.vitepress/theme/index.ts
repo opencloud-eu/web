@@ -7,7 +7,6 @@ import * as components from './../../../src/components'
 import * as directives from './../../../src/directives'
 import './custom.css'
 import LiveCodeBlock from '../components/LiveCodeBlock.vue'
-import ComponentApi from '../components/ComponentApi.vue'
 
 export default {
   extends: DefaultTheme,
@@ -18,7 +17,6 @@ export default {
     app.use(pinia)
 
     app.component('LiveCodeBlock', LiveCodeBlock)
-    app.component('ComponentApi', ComponentApi)
     Object.entries(components).forEach(([name, c]) => app.component(name, c))
     Object.values(directives).forEach((d) => app.directive(d.name, d))
   }

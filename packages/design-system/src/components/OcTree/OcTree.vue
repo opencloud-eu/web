@@ -48,6 +48,9 @@ import { provideTreeAnnouncer } from './useTreeAnnouncer'
 import { useTreeKeyboard } from './useTreeKeyboard'
 import { provideTreeNodes } from './useTreeNodes'
 
+/**
+ * @template T Type of a node, taken from `data`.
+ */
 export interface Props<T> {
   /**
    * @docs The nodes of the first level of the tree. With it the tree renders its items itself and keeps track of the expanded and the selected ones, the default slot isn't used then.

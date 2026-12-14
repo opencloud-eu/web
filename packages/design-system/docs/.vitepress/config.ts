@@ -3,7 +3,7 @@ import { searchForWorkspaceRoot } from 'vite'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
 import Container from 'markdown-it-container'
 import path from 'path'
-import { generateJsonMetaData } from './generateJsonMetaData'
+import { renderComponentApiOfPage } from './componentApi'
 import { generateCSSVarsJson } from './generateCSSVarsJson'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -49,7 +49,6 @@ export default defineConfig({
     },
     plugins: [
       tailwindcss(),
-      generateJsonMetaData(),
       generateCSSVarsJson(),
       viteStaticCopy({
         targets: (() => {
@@ -340,11 +339,13 @@ export default defineConfig({
         }
       })
       md.use(Container, 'component-api', {
-        render: (tokens: Array<Record<string, any>>, idx: number) => {
-          if (tokens[idx].info.includes('component-api')) {
-            return '<component-api />'
-          }
-          return ''
+        render: (
+          tokens: Array<Record<string, any>>,
+          idx: number,
+          _options: unknown,
+          env: { path: string; includes: string[] }
+        ) => {
+          return tokens[idx].info.includes('component-api') ? renderComponentApiOfPage(env) : ''
         }
       })
     }
