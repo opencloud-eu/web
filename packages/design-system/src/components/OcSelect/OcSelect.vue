@@ -153,6 +153,11 @@ export interface DropdownState {
   search: string
 }
 
+/**
+ * @template T Type of an option, taken from `options`.
+ * @template M Whether several options can be selected, taken from `multiple`. The value is a list of options then.
+ * @template R Type of the value, taken from what `reduce` returns. Without `reduce` the value is an option.
+ */
 export interface Props<T, M extends boolean, R = T> {
   /**
    * @docs The options of the select.

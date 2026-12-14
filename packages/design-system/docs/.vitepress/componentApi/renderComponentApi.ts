@@ -67,7 +67,7 @@ function section<T>(title: string, items: T[], columns: Column<T>[]) {
   return heading(title) + content
 }
 
-export function renderComponentApi({ props, emits, slots }: ComponentApi) {
+export function renderComponentApi({ typeParameters, props, emits, slots }: ComponentApi) {
   const nameColumn = { title: 'Name', render: (item: { name: string }) => text(item.name) }
   const typeColumn = { title: 'Type', render: (item: { type: string }) => code(item.type) }
   const descriptionColumn = {
@@ -77,6 +77,13 @@ export function renderComponentApi({ props, emits, slots }: ComponentApi) {
   }
 
   return [
+    typeParameters.length
+      ? section('Type parameters', typeParameters, [
+          nameColumn,
+          { title: 'Extends', render: ({ constraint }) => code(constraint) },
+          descriptionColumn
+        ])
+      : '',
     section('Properties', props, [
       nameColumn,
       { title: 'Required', render: ({ required }) => String(required) },

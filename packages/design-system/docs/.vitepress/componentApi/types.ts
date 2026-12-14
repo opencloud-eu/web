@@ -12,6 +12,13 @@ export type Prop = {
   description?: string
 }
 
+export type TypeParameter = {
+  name: string
+  constraint: string
+  default?: string
+  description?: string
+}
+
 export type Slot = {
   name: string
   type: string
@@ -19,6 +26,7 @@ export type Slot = {
 }
 
 export type ComponentApi = {
+  typeParameters: TypeParameter[]
   props: Prop[]
   emits: Emit[]
   slots: Slot[]

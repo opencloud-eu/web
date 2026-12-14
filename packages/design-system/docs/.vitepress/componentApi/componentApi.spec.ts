@@ -93,7 +93,63 @@ describe('componentApi', () => {
     })
 
     it('has nothing for a component without props, emits and slots', () => {
-      expect(getApi('const count = 1')).toEqual({ props: [], emits: [], slots: [] })
+      expect(getApi('const count = 1')).toEqual({
+        typeParameters: [],
+        props: [],
+        emits: [],
+        slots: []
+      })
+    })
+  })
+
+  describe('type parameters', () => {
+    it('reads them with what they extend, their default and their description', () => {
+      const { typeParameters } = getApi(
+        `
+        /**
+         * @template T Type of an option.
+         * @template M Whether several options can be selected.
+         */
+        export interface Props<T, M extends boolean> {
+          options?: T[]
+        }
+      `,
+        ' generic="T, M extends boolean = false"'
+      )
+
+      expect(typeParameters).toEqual([
+        { name: 'T', constraint: '', default: '', description: 'Type of an option.' },
+        {
+          name: 'M',
+          constraint: 'boolean',
+          default: 'false',
+          description: 'Whether several options can be selected.'
+        }
+      ])
+    })
+
+    it('has none for a component that is not generic', () => {
+      const { typeParameters } = getApi('export interface Props {\n  label: string\n}')
+
+      expect(typeParameters).toEqual([])
+    })
+
+    it('shows a property that sets a type parameter with the type it extends', () => {
+      const { props } = getApi(
+        'export interface Props<M extends boolean> {\n  multiple?: M & boolean\n}',
+        ' generic="M extends boolean"'
+      )
+
+      expect(props[0].type).toBe('boolean')
+    })
+
+    it('keeps any other intersection as the type of a property', () => {
+      const { props } = getApi(
+        'export interface Props<T> {\n  option?: T & { id: string }\n}',
+        ' generic="T"'
+      )
+
+      expect(props[0].type).toBe('T & { id: string }')
     })
   })
 

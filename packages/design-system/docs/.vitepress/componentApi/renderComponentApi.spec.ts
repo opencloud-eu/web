@@ -2,7 +2,7 @@ import { renderComponentApi, renderComponentApiOfPage } from './renderComponentA
 import { ComponentApi } from './types'
 
 function getApi(api: Partial<ComponentApi> = {}): ComponentApi {
-  return { props: [], emits: [], slots: [], ...api }
+  return { typeParameters: [], props: [], emits: [], slots: [], ...api }
 }
 
 function getSection(html: string, id: string) {
@@ -99,6 +99,33 @@ describe('renderComponentApi', () => {
     expect(html).toContain('<span v-pre>&quot;a&amp;b&quot;</span>')
     expect(html).toContain('<code v-pre>Ref&lt;T[]&gt;</code>')
     expect(html).toContain('<span v-pre>Not &lt;b&gt;bold&lt;/b&gt;.</span>')
+  })
+})
+
+describe('type parameters', () => {
+  it('have no section for a component without any', () => {
+    expect(renderComponentApi(getApi())).not.toContain('<h2 id="type-parameters"')
+  })
+
+  it('have a section above the properties', () => {
+    const html = renderComponentApi(
+      getApi({
+        typeParameters: [
+          { name: 'M', constraint: 'boolean', default: 'false', description: 'Several options.' }
+        ]
+      })
+    )
+    const typeParameters = getSection(html, 'type-parameters')
+
+    expect(html.indexOf('<h2 id="type-parameters"')).toBeLessThan(
+      html.indexOf('<h2 id="properties"')
+    )
+    expect(typeParameters).toContain('>Extends</oc-table-th>')
+    expect(typeParameters).toContain('<span v-pre>M</span>')
+    expect(typeParameters).toContain('<code v-pre>boolean</code>')
+    expect(typeParameters).toContain(
+      '<span v-pre>Several options. Defaults to <code>false</code>.</span>'
+    )
   })
 })
 
