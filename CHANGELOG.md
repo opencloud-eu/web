@@ -8,6 +8,7 @@
 
 ### 📈 Enhancement
 
+- feat(design-system): make OcTree generic [[#4804](https://github.com/opencloud-eu/web/pull/4804)]
 - feat(yjs): let only one writer per room autosave [[#4773](https://github.com/opencloud-eu/web/pull/4773)]
 - feat: improve OCM invitations and show the instance of external users [[#4736](https://github.com/opencloud-eu/web/pull/4736)]
 - feat(design-system): render an OcTree from data [[#4800](https://github.com/opencloud-eu/web/pull/4800)]
