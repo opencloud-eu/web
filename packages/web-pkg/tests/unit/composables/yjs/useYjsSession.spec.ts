@@ -69,6 +69,25 @@ const { providerInstances, relay } = vi.hoisted(() => {
   }
 })
 
+// Lets a test require a newer Yjs server than the last one that announces no
+// version, which the client itself does not yet.
+const { requiredServerVersion } = vi.hoisted(() => ({
+  requiredServerVersion: { value: null as string | null }
+}))
+
+vi.mock('../../../../src/composables/yjs/serverVersion', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../../../src/composables/yjs/serverVersion')>()
+  const { compareVersions } = await import('../../../../src/utils')
+  return {
+    ...actual,
+    isYjsServerCompatible(version: string | null) {
+      if (requiredServerVersion.value === null) return actual.isYjsServerCompatible(version)
+      return version !== null && compareVersions(version, requiredServerVersion.value) >= 0
+    }
+  }
+})
+
 vi.mock('@hocuspocus/provider', async () => {
   const Yjs = await import('yjs')
   const { Awareness: AwarenessImpl } = await import('y-protocols/awareness')
@@ -347,6 +366,7 @@ beforeEach(() => {
   relay.awarenessDelayMs = 0
   relay.grantHolders.clear()
   relay.seedGrantOnly = false
+  requiredServerVersion.value = null
 })
 
 afterEach(() => {
@@ -1229,6 +1249,152 @@ describe('useYjsSession — unreachable Yjs server', () => {
     // Auth failure disconnects too (see below), so exactly one disconnect - the
     // timeout did not add a second.
     expect(providerInstances[0].disconnect).toHaveBeenCalledOnce()
+  })
+})
+
+describe('useYjsSession — Yjs server version', () => {
+  const yjsServerUrl = 'wss://example.test/yjs'
+  const AUTOSAVE_REQUEST = '_oc_grant_request:autosave'
+
+  async function connect(s: ReturnType<typeof setupSession>) {
+    await flushPromises()
+    providerInstances[0].triggerStatus('connected')
+    providerInstances[0].triggerSynced()
+    await flushPromises()
+    return s
+  }
+
+  async function announce(version: string) {
+    providerInstances[0].triggerStateless(`_oc_server_version:${version}`)
+    await flushPromises()
+  }
+
+  function expectLocalFallback(s: ReturnType<typeof setupSession>) {
+    expect(unref(s.session.isReady)).toBe(true)
+    expect(s.ydoc!.getText(SHARED_TEXT_KEY).toString()).toBe('the file body')
+    expect(unref(s.session.status)).toBe('disconnected')
+    expect(unref(s.session.error)?.message).toContain('The collaboration server is outdated')
+    expect(providerInstances[0].disconnect).toHaveBeenCalled()
+    expect(providerInstances[0].detach).toHaveBeenCalled()
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+  })
+
+  it('collaborates through a server that announces no version', async () => {
+    const s = await connect(setupSession({ yjsServerUrl, currentContent: 'the file body' }))
+
+    expect(unref(s.session.isReady)).toBe(true)
+    expect(unref(s.session.error)).toBeNull()
+    expect(providerInstances[0].disconnect).not.toHaveBeenCalled()
+  })
+
+  it('collaborates through a server that announces a newer version', async () => {
+    const s = await connect(setupSession({ yjsServerUrl, currentContent: 'the file body' }))
+    await announce('1.2.0')
+
+    expect(unref(s.session.error)).toBeNull()
+    expect(providerInstances[0].disconnect).not.toHaveBeenCalled()
+  })
+
+  it('carries on without collaboration on a server that announces an older version', async () => {
+    silenceConsoleError()
+    const s = await connect(setupSession({ yjsServerUrl, currentContent: 'the file body' }))
+    await announce('1.0.0')
+
+    expectLocalFallback(s)
+  })
+
+  it('carries on without collaboration on a server that announces something else', async () => {
+    silenceConsoleError()
+    const s = await connect(setupSession({ yjsServerUrl, currentContent: 'the file body' }))
+    await announce('not-a-version')
+
+    expectLocalFallback(s)
+  })
+
+  describe('when the client needs a newer server than one that announces none', () => {
+    beforeEach(() => {
+      requiredServerVersion.value = '2.0.0'
+    })
+
+    it('waits for the version after the sync', async () => {
+      const s = await connect(setupSession({ yjsServerUrl, currentContent: 'the file body' }))
+
+      expect(unref(s.session.isReady)).toBe(false)
+      expect(providerInstances[0].sendStateless).not.toHaveBeenCalledWith(AUTOSAVE_REQUEST)
+
+      await announce('2.0.0')
+
+      expect(unref(s.session.isReady)).toBe(true)
+      expect(unref(s.session.error)).toBeNull()
+      expect(providerInstances[0].sendStateless).toHaveBeenCalledWith(AUTOSAVE_REQUEST)
+    })
+
+    it('does not wait for a version announced before the sync', async () => {
+      const s = setupSession({ yjsServerUrl, currentContent: 'the file body' })
+      await flushPromises()
+      await announce('2.0.0')
+      await connect(s)
+
+      expect(unref(s.session.isReady)).toBe(true)
+      expect(unref(s.session.error)).toBeNull()
+    })
+
+    it('carries on without collaboration on a server that announces an older version', async () => {
+      silenceConsoleError()
+      const s = await connect(setupSession({ yjsServerUrl, currentContent: 'the file body' }))
+      await announce('1.5.0')
+
+      expectLocalFallback(s)
+      expect(providerInstances[0].sendStateless).not.toHaveBeenCalledWith(AUTOSAVE_REQUEST)
+    })
+
+    it('carries on without collaboration once a server announced no version in time', async () => {
+      silenceConsoleError()
+      const s = await connect(setupSession({ yjsServerUrl, currentContent: 'the file body' }))
+      vi.advanceTimersByTime(4_000)
+      await flushPromises()
+
+      expect(unref(s.session.isReady)).toBe(false)
+
+      vi.advanceTimersByTime(2_000)
+      await flushPromises()
+
+      expectLocalFallback(s)
+    })
+
+    it('does not take a socket that closes while waiting for an outdated server', async () => {
+      const s = await connect(setupSession({ yjsServerUrl, currentContent: 'the file body' }))
+      providerInstances[0].triggerStatus('disconnected')
+      vi.advanceTimersByTime(6_000)
+      await flushPromises()
+
+      expect(unref(s.session.error)).toBeNull()
+      expect(providerInstances[0].disconnect).not.toHaveBeenCalled()
+
+      await connect(s)
+      await announce('2.0.0')
+
+      expect(unref(s.session.isReady)).toBe(true)
+      expect(unref(s.session.error)).toBeNull()
+    })
+
+    it('checks the version of the server again after a reconnect', async () => {
+      silenceConsoleError()
+      const s = await connect(setupSession({ yjsServerUrl, currentContent: 'the file body' }))
+      await announce('2.0.0')
+      providerInstances[0].triggerStatus('disconnected')
+      await connect(s)
+      await announce('1.5.0')
+
+      // Mid-session the document stays as it is, it just no longer syncs.
+      expect(unref(s.session.isReady)).toBe(true)
+      expect(unref(s.session.status)).toBe('disconnected')
+      expect(unref(s.session.error)?.message).toContain('The collaboration server is outdated')
+      expect(providerInstances[0].disconnect).toHaveBeenCalled()
+    })
   })
 })
 

@@ -10,6 +10,12 @@ import { useAuthStore, useConfigStore } from '../piniaStores'
 import { useAuthService } from '../authContext/useAuthService'
 import type { YjsAdapter } from './types'
 import { decodeIdentityMessage } from './useYjsCollaborators'
+import {
+  decodeServerVersionMessage,
+  isYjsServerCompatible,
+  MIN_YJS_SERVER_VERSION,
+  UNANNOUNCED_YJS_SERVER_VERSION
+} from './serverVersion'
 
 export const YjsStatus = {
   Connecting: 'connecting',
@@ -176,6 +182,13 @@ const META_KEY = '_oc_meta'
 const SERIALIZE_DEBOUNCE_MS = 300
 /** How long to wait for the Yjs server before running the session locally. */
 const CONNECT_TIMEOUT_MS = 10_000
+/**
+ * How long a client waits for the server's version after the sync, when a
+ * server that announces none would be too old. The server announces it right
+ * after its sync answer, so only a server that announces nothing makes the
+ * client wait in full.
+ */
+const SERVER_VERSION_TIMEOUT_MS = 5_000
 /**
  * How long `wasWrittenByRoom` waits for a peer's etag stamp that may still be
  * in flight at conflict time. Only ever paid in full for a genuine external
@@ -1050,10 +1063,18 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
   /** Connects a Hocuspocus provider and arms the connect timeout. */
   function connectRemote(doc: Y.Doc, name: string, serverUrl: string) {
     let connectTimer: number | undefined
+    /** Set while a sync waits for the server's version, see `onSynced`. */
+    let serverVersionTimer: number | undefined
+    /** Clears the connect timeout and the wait for the server's version. */
     function clearConnectTimer() {
       if (connectTimer !== undefined) window.clearTimeout(connectTimer)
       connectTimer = undefined
+      if (serverVersionTimer !== undefined) window.clearTimeout(serverVersionTimer)
+      serverVersionTimer = undefined
     }
+
+    /** The version the server announced on the current socket. */
+    let serverVersion: string | null = null
 
     /**
      * Renewal of a refused token: `renewing` while the new token is fetched,
@@ -1097,6 +1118,54 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
     }
 
     /**
+     * The server is older than this client needs, see `MIN_YJS_SERVER_VERSION`.
+     * Carry on without it like after a refused handshake.
+     */
+    function stopOnOutdatedServer() {
+      const version = serverVersion ?? `${UNANNOUNCED_YJS_SERVER_VERSION} or older`
+      console.error(
+        `[yjs] server ${version} is older than ${MIN_YJS_SERVER_VERSION}, continuing without it: ${name}`
+      )
+      error.value = new Error(
+        $gettext('The collaboration server is outdated. Editing continues without collaboration.')
+      )
+      stopProvider(prov)
+      void onProviderSynced(doc, null)
+    }
+
+    /**
+     * A server announces its version after its sync answer. A sync that waits
+     * for it goes on now. Otherwise the sync went on already, and an outdated
+     * version still stops the session.
+     */
+    function onServerVersion(version: string) {
+      serverVersion = version
+      if (serverVersionTimer !== undefined) {
+        window.clearTimeout(serverVersionTimer)
+        serverVersionTimer = undefined
+        onCompatibleSynced()
+        return
+      }
+      if (!isYjsServerCompatible(version)) stopOnOutdatedServer()
+    }
+
+    /** The rest of `onSynced`, once the server's version is known or given up on. */
+    function onCompatibleSynced() {
+      if (doc.isDestroyed || unref(ydoc) !== doc) return
+      if (!isYjsServerCompatible(serverVersion)) {
+        stopOnOutdatedServer()
+        return
+      }
+      requestAutosaveGrant(prov)
+      // Answers to the old socket are lost, so ask again on this one.
+      for (const key of pendingGrants.keys()) prov.sendStateless(grantRequest(key))
+      // Reconnected while a hydration or recovery waits on the server:
+      // don't start a second one next to it.
+      if (pendingGrants.size > 0) return
+      void onProviderSynced(doc, prov)
+    }
+
+    /**
      * The server refused a token that expired while the regular renewal could
      * not run (device asleep, tab frozen). Renew it and authenticate again.
      * The server keeps the socket open after a refusal, so this happens in
@@ -1136,8 +1205,15 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
         socketStatus = s as YjsStatus
         const isAuthPending = tokenRenewal !== 'idle' && socketStatus === YjsStatus.Connected
         status.value = isAuthPending ? YjsStatus.Connecting : socketStatus
-        // The server passes the grant of a closed socket on.
-        if (socketStatus !== YjsStatus.Connected) dropAutosaveGrant()
+        if (socketStatus !== YjsStatus.Connected) {
+          // The server passes the grant of a closed socket on.
+          dropAutosaveGrant()
+          // The next socket may reach another server, which announces itself
+          // anew, after its own sync.
+          serverVersion = null
+          if (serverVersionTimer !== undefined) window.clearTimeout(serverVersionTimer)
+          serverVersionTimer = undefined
+        }
         trackDisconnect(socketStatus === YjsStatus.Connected)
       },
       onAuthenticated() {
@@ -1161,6 +1237,11 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
         stopOnAuthFailure(reason)
       },
       onStateless({ payload }) {
+        const version = decodeServerVersionMessage(payload)
+        if (version !== null) {
+          onServerVersion(version)
+          return
+        }
         const identity = decodeIdentityMessage(payload)
         if (identity) {
           // The server never echoes our own awareness back to us, so we receive
@@ -1172,13 +1253,16 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
       },
       onSynced() {
         clearConnectTimer()
-        requestAutosaveGrant(prov)
-        // Answers to the old socket are lost, so ask again on this one.
-        for (const key of pendingGrants.keys()) prov.sendStateless(grantRequest(key))
-        // Reconnected while a hydration or recovery waits on the server:
-        // don't start a second one next to it.
-        if (pendingGrants.size > 0) return
-        void onProviderSynced(doc, prov)
+        // The version follows the sync answer. Only wait for it if a server
+        // that announces none is too old: otherwise every server is new enough.
+        if (serverVersion === null && !isYjsServerCompatible(null)) {
+          serverVersionTimer = window.setTimeout(() => {
+            serverVersionTimer = undefined
+            onCompatibleSynced()
+          }, SERVER_VERSION_TIMEOUT_MS)
+          return
+        }
+        onCompatibleSynced()
       }
     })
 

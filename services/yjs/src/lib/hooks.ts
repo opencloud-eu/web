@@ -10,6 +10,7 @@ import type {
 import { deterministicColor } from './color.ts'
 import { DeniedReason, isRefusal, refuse } from './errors.ts'
 import { encodeIdentityMessage } from './identity.ts'
+import { encodeServerVersionMessage } from './version.ts'
 import {
   MAX_DOCUMENT_NAME_LENGTH,
   probeFileAccess,
@@ -45,6 +46,8 @@ export type ServerLifecycle = {
 export type HookOptions = {
   opencloudUrl: string
   lifecycle: ServerLifecycle
+  /** The server's own version, announced to every connection. */
+  version: string
 }
 
 type RequestPayload = {
@@ -121,7 +124,7 @@ type GrantConnection = Pick<Connection, 'socketId' | 'readOnly' | 'sendStateless
 /** Where the clients keep their coordination state, see `useYjsSession.ts`. */
 const META_KEY = '_oc_meta'
 
-export function createHooks({ opencloudUrl, lifecycle }: HookOptions) {
+export function createHooks({ opencloudUrl, lifecycle, version }: HookOptions) {
   /**
    * Updates are batched before they go out, stateless messages are not. The
    * room's pending updates go first, so a recovery grant freed by a commit
@@ -185,10 +188,12 @@ export function createHooks({ opencloudUrl, lifecycle }: HookOptions) {
     },
 
     /**
-     * Hand the connection its own identity, see `identity.ts`. Runs after
-     * authentication, so the context is populated.
+     * Tell the connection the server's version, see `version.ts`, and hand it
+     * its own identity, see `identity.ts`. Runs after authentication, so the
+     * context is populated.
      */
     async connected({ connection, context }: connectedPayload<YjsContext>): Promise<void> {
+      connection.sendStateless(encodeServerVersionMessage(version))
       const user = context?.user ?? connection.context?.user
       if (!user) {
         return
