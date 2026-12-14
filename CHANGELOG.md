@@ -6,6 +6,10 @@
 
 @AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @mammuth, @tammi-23, @treee111, @v-scharf
 
+### 📚 Documentation
+
+- docs(design-system): render the API tables with the page [[#4830](https://github.com/opencloud-eu/web/pull/4830)]
+
 ### 📈 Enhancement
 
 - perf(design-system): render only the tree nodes a change concerns [[#4817](https://github.com/opencloud-eu/web/pull/4817)]
