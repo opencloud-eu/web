@@ -17,6 +17,7 @@ import {
   locationSpacesGeneric,
   UppyService,
   useExtensionRegistry,
+  isLocationCommonActive,
   useResourcesStore,
   useRouteName,
   useRouter,
@@ -26,7 +27,6 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { moveFileActionExtensionId } from '../extensions/useFileActions'
 import { useResourcesMove } from '../resourcesMove'
-import { isCommonViewActive } from '../../helpers/commonViews'
 import { canRunFileAction, getRegisteredFileAction } from '../../helpers/fileActionExtensions'
 import {
   getNavTreeDropRefusal,
@@ -101,7 +101,10 @@ export function useNavTreeDrop() {
     const isFolderViewOfSpace =
       unref(routeName) === locationSpacesGeneric.name &&
       (isPersonalSpaceResource(currentSpace) || isProjectSpaceResource(currentSpace))
-    if (!isFolderViewOfSpace && !isCommonViewActive(router)) {
+    if (
+      !isFolderViewOfSpace &&
+      !isLocationCommonActive(router, 'files-common-favorites', 'files-common-search')
+    ) {
       return null
     }
     return draggedResources

@@ -1,7 +1,12 @@
 import { defineComponent, onUnmounted } from 'vue'
 import { mock } from 'vitest-mock-extended'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
-import { ActionExtension, FileAction, useExtensionRegistry } from '@opencloud-eu/web-pkg'
+import {
+  ActionExtension,
+  FileAction,
+  resourceDragDataType,
+  useExtensionRegistry
+} from '@opencloud-eu/web-pkg'
 import { moveFileActionExtensionId } from '../../../src/composables/extensions/useFileActions'
 import { useNavTreeSync } from '../../../src/composables/sidebarNavTree'
 
@@ -48,6 +53,11 @@ export function registerMoveAction(action: FileAction | null = getMoveAction()) 
 }
 
 /** follows own changes, transfers and uploads like the files app does, while it is mounted */
+/** a drag event of the given data types, by default one of resources */
+export function getDragEvent(types: string[] = [resourceDragDataType]) {
+  return { dataTransfer: { types } } as unknown as DragEvent
+}
+
 export const NavTreeSync = defineComponent({
   setup() {
     onUnmounted(useNavTreeSync().subscribe())

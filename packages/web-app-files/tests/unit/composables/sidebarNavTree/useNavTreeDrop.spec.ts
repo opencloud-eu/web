@@ -11,7 +11,12 @@ import { useNavTreeLoader } from '../../../../src/composables/sidebarNavTree/use
 import { useResourcesMove } from '../../../../src/composables/resourcesMove'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { navTreeDragDataType } from '../../../../src/helpers/sidebarNavTreeDrop'
-import { folder, getMoveAction, registerMoveAction } from '../../__fixtures__/sidebarNavTree'
+import {
+  folder,
+  getDragEvent,
+  getMoveAction,
+  registerMoveAction
+} from '../../__fixtures__/sidebarNavTree'
 
 vi.mock('../../../../src/composables/resourcesMove')
 vi.mock('../../../../src/composables/sidebarNavTree/useNavTreeLoader')
@@ -34,10 +39,6 @@ function projectSpaceRoot(graphPermissions: string[] | undefined) {
     graphPermissions,
     canUpload: () => !!graphPermissions?.length
   } as unknown as SpaceResource
-}
-
-function getDragEvent(types: string[] = [resourceDragDataType]) {
-  return { dataTransfer: { types } } as unknown as DragEvent
 }
 
 describe('useNavTreeDrop', () => {

@@ -7,7 +7,7 @@ import {
   nameSort,
   sortHelper
 } from '@opencloud-eu/web-pkg'
-import { normalizePath } from './path'
+import { isPathAtOrBelow, normalizePath } from './path'
 
 /**
  * A node of a sidebar nav tree: a folder and the space it is shown in, or the root of a space with
@@ -57,8 +57,10 @@ export function getNavTreeNodePath(key: string) {
 
 /** whether a folder is the given one or below it, at any depth, see getNavTreeNodeKey */
 export function isNavTreeKeyAtOrBelow(key: string, folderKey: string) {
-  // the key of a folder starts with the key of every folder above it
-  return key === folderKey || key.startsWith(folderKey.endsWith('/') ? folderKey : `${folderKey}/`)
+  return (
+    getNavTreeNodeSpaceId(key) === getNavTreeNodeSpaceId(folderKey) &&
+    isPathAtOrBelow(getNavTreeNodePath(key), getNavTreeNodePath(folderKey))
+  )
 }
 
 /** the paths of all folders above the given one, starting at the space root */

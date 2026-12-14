@@ -114,7 +114,7 @@ export function useNavTreeSync() {
     if (!meta?.isFolder) {
       return
     }
-    const space = spacesStore.spaces.find(({ id }) => id === meta.spaceId)
+    const space = spacesStore.getSpace(meta.spaceId)
     if (space) {
       // the path of the parent below the upload target
       refreshFolder(space, urlJoin(meta.currentFolder, meta.relativeFolder))

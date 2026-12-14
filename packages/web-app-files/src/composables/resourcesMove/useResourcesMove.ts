@@ -8,6 +8,7 @@ import {
   ResourceTransfer,
   TransferData,
   TransferType,
+  isLocationCommonActive,
   isSameResource,
   useClientService,
   useGetMatchingSpace,
@@ -17,7 +18,6 @@ import {
   useRouter
 } from '@opencloud-eu/web-pkg'
 import { groupResourcesBySpace } from '../../helpers/resource'
-import { isCommonViewActive } from '../../helpers/commonViews'
 import { useMoveResultMessage } from '../actions/useMoveResultMessage'
 import { isFolderAbove, normalizePath, rebasePath } from '../../helpers/path'
 
@@ -59,6 +59,11 @@ export function useResourcesMove() {
   const { currentFolder } = storeToRefs(resourcesStore)
   const { createUndoOperationId, showMoveResultMessage } = useMoveResultMessage()
 
+  // favorites and search results list resources of several folders
+  function isCommonView() {
+    return isLocationCommonActive(router, 'files-common-favorites', 'files-common-search')
+  }
+
   // the root of a space can be given as the space itself, which has another id than its root folder
   function isOpenFolder(space: SpaceResource, folder: Resource) {
     const openFolder = unref(currentFolder)
@@ -77,14 +82,14 @@ export function useResourcesMove() {
   function isViewToUpdate(originalCurrentFolderId: string | undefined) {
     const openFolder = unref(currentFolder)
     if (!openFolder) {
-      return isCommonViewActive(router)
+      return isCommonView()
     }
     return openFolder.id === originalCurrentFolderId
   }
 
   // a move out of a folder view takes the resources out of it, favorites and search results stay
   function isMoveOutOfFolderView(transferType: TransferType) {
-    return transferType === TransferType.MOVE && !isCommonViewActive(router)
+    return transferType === TransferType.MOVE && !isCommonView()
   }
 
   // where the main view goes after a move that took its open folder along: the folder got moved

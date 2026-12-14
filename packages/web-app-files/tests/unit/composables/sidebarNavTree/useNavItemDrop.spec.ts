@@ -1,12 +1,7 @@
 import { unref } from 'vue'
 import { mock } from 'vitest-mock-extended'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
-import {
-  ActionExtension,
-  resourceDragDataType,
-  useExtensionRegistry,
-  useResourcesStore
-} from '@opencloud-eu/web-pkg'
+import { ActionExtension, useExtensionRegistry, useResourcesStore } from '@opencloud-eu/web-pkg'
 import {
   defaultComponentMocks,
   getComposableWrapper,
@@ -23,7 +18,7 @@ import { deleteFileActionExtensionId } from '../../../../src/composables/extensi
 import { useFileActionsDelete } from '../../../../src/composables/actions'
 import { useFileActionsDeleteResources } from '../../../../src/composables/actions/useFileActionsDeleteResources'
 import { navTreeDragDataType } from '../../../../src/helpers/sidebarNavTreeDrop'
-import { registerMoveAction } from '../../__fixtures__/sidebarNavTree'
+import { getDragEvent, registerMoveAction } from '../../__fixtures__/sidebarNavTree'
 
 vi.mock('../../../../src/composables/resourcesMove')
 vi.mock('../../../../src/composables/sidebarNavTree/useNavTreeLoader')
@@ -47,10 +42,6 @@ const projectSpace = {
 
 function resource(path: string, storageId = 'personal-1') {
   return { id: path, storageId, path, name: path.split('/').pop(), isFolder: true } as Resource
-}
-
-function getDragEvent(types: string[] = [resourceDragDataType]) {
-  return { dataTransfer: { types } } as unknown as DragEvent
 }
 
 describe('usePersonalNavItemDrop', () => {
