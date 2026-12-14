@@ -12,27 +12,15 @@
     <template v-if="data">
       <oc-tree-node
         v-for="(node, index) in data"
-        :key="getId(node)"
+        :key="getNodeId(node)"
         :node="node"
         :level="0"
         :posinset="index + 1"
         :setsize="data.length"
-        :id-key="idKey"
-        :children-key="childrenKey"
-        :get-children="getChildren"
-        :expanded="expanded"
-        :selected="selected"
-        :item-props="itemProps"
         @expand="onExpand"
         @collapse="onCollapse"
         @select="onSelect"
-      >
-        <template #item="slotProps">
-          <slot name="item" v-bind="slotProps">
-            <span class="truncate" v-text="getLabel(slotProps.node)" />
-          </slot>
-        </template>
-      </oc-tree-node>
+      />
     </template>
     <slot v-else />
   </oc-list>
@@ -40,14 +28,25 @@
 </template>
 
 <script setup lang="ts" generic="T extends object">
-import { type ComponentPublicInstance, unref, useTemplateRef } from 'vue'
+import {
+  type ComponentPublicInstance,
+  type Slots as SlotsType,
+  computed,
+  h,
+  onBeforeUpdate,
+  shallowRef,
+  toDisplayString,
+  renderSlot,
+  unref,
+  useTemplateRef
+} from 'vue'
 import OcHiddenAnnouncer from '../OcHiddenAnnouncer/OcHiddenAnnouncer.vue'
 import OcList from '../OcList/OcList.vue'
 import OcTreeNode from './OcTreeNode.vue'
 import type { TreeItemPropsGetter, TreeNodeId, TreeNodeKey } from '../../helpers'
-import { getTreeNodeId } from './treeNode'
 import { provideTreeAnnouncer } from './useTreeAnnouncer'
 import { useTreeKeyboard } from './useTreeKeyboard'
+import { provideTreeNodes } from './useTreeNodes'
 
 export interface Props<T> {
   /**
@@ -59,6 +58,10 @@ export interface Props<T> {
    * @default 'id'
    */
   idKey?: TreeNodeKey<T, TreeNodeId>
+  /**
+   * @docs Returns what identifies a node, e.g. when that is put together from several of its properties. Takes precedence over the `idKey` prop.
+   */
+  getId?: (node: T) => TreeNodeId
   /**
    * @docs The name of the property with the text of a node. The `item` slot replaces it.
    * @default 'label'
@@ -109,39 +112,66 @@ defineOptions({ inheritAttrs: false })
 const {
   data = undefined,
   idKey = 'id' as TreeNodeKey<T, TreeNodeId>,
+  getId = undefined,
   labelKey = 'label' as TreeNodeKey<T, string | number>,
   childrenKey = 'children' as TreeNodeKey<T, T[]>,
   getChildren = undefined,
   itemProps = undefined
 } = defineProps<Props<T>>()
 const emit = defineEmits<Emits<T>>()
-defineSlots<Slots<T>>()
+const slots = defineSlots<Slots<T>>()
 
 const expanded = defineModel<TreeNodeId[]>('expanded', { default: (): TreeNodeId[] => [] })
 const selected = defineModel<TreeNodeId>('selected')
 
-function getId(node: T) {
-  return getTreeNodeId(node, idKey)
+// a slot that depends on its parent is another one after the parent rendered again
+const itemSlot = shallowRef(slots.item)
+onBeforeUpdate(() => {
+  itemSlot.value = slots.item
+})
+
+const expandedIds = computed(() => new Set(unref(expanded)))
+provideTreeNodes({
+  getId: getNodeId,
+  getChildren: getNodeChildren,
+  getItemProps(node) {
+    return itemProps?.(node)
+  },
+  isExpanded(id) {
+    return unref(expandedIds).has(id)
+  },
+  isSelected(id) {
+    return unref(selected) === id
+  },
+  renderItem(props) {
+    return renderSlot({ item: unref(itemSlot) } as SlotsType, 'item', props, () => [
+      h('span', { class: 'truncate' }, toDisplayString(props.node[labelKey]))
+    ])
+  }
+})
+
+function getNodeId(node: T): TreeNodeId {
+  return getId ? getId(node) : (node[idKey as keyof T] as TreeNodeId)
 }
 
-function getLabel(node: T) {
-  return node[labelKey as keyof T] as string | number
+function getNodeChildren(node: T): T[] {
+  return (getChildren ? getChildren(node) : (node[childrenKey as keyof T] as T[])) ?? []
 }
 
 function onExpand(node: T) {
-  if (!unref(expanded).includes(getId(node))) {
-    expanded.value = [...unref(expanded), getId(node)]
+  if (!unref(expanded).includes(getNodeId(node))) {
+    expanded.value = [...unref(expanded), getNodeId(node)]
   }
   emit('expand', node)
 }
 
 function onCollapse(node: T) {
-  expanded.value = unref(expanded).filter((id) => id !== getId(node))
+  expanded.value = unref(expanded).filter((id) => id !== getNodeId(node))
   emit('collapse', node)
 }
 
 function onSelect(node: T) {
-  selected.value = getId(node)
+  selected.value = getNodeId(node)
   emit('select', node)
 }
 

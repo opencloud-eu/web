@@ -1,6 +1,7 @@
+import type { MaybeRef } from 'vue'
 import { RouteLocationRaw } from 'vue-router'
 import type { Icon } from './icons'
-import type { Props as TreeItemProps } from '../components/OcTree/OcTreeItem.vue'
+import type { Props as OcTreeItemProps } from '../components/OcTree/OcTreeItem.vue'
 
 export interface ContextualHelperDataListItem {
   text: string
@@ -114,7 +115,16 @@ export type TreeNodeId = string | number
 export type TreeNodeKey<T, V> = {
   [K in keyof T & string]-?: T[K] extends V | undefined ? K : never
 }[keyof T & string]
-/** returns the properties and attributes for the `oc-tree-item` of a node */
+/** the properties and attributes of an `oc-tree-item` */
+export type TreeItemProps = Partial<OcTreeItemProps> & Record<string, unknown>
+/**
+ * returns the properties and attributes for the `oc-tree-item` of a node. it is called once per
+ * node, and again when reactive state changes that it reads. the values can be refs, e.g. computed
+ * ones, so a change only concerns the nodes whose value it changes. it can inject, the refs it
+ * returns can't, like in the setup of a component.
+ */
 export type TreeItemPropsGetter<T> = (
   node: T
-) => (Partial<TreeItemProps> & Record<string, unknown>) | undefined
+) =>
+  | ({ [K in keyof OcTreeItemProps]?: MaybeRef<OcTreeItemProps[K]> } & Record<string, unknown>)
+  | undefined
