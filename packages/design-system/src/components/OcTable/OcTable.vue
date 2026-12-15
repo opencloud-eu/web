@@ -66,6 +66,7 @@
         :scroll-container="scrollContainer"
         :drag-drop="dragDrop"
         :is-draggable="isDraggable"
+        :is-drop-accepted="isDropAccepted"
         :is-highlighted="isHighlighted ?? defaultIsHighlighted"
         :is-disabled="isDisabled ?? defaultIsDisabled"
         @click="$emit(constants.EVENT_TROW_CLICKED, [item, $event])"
@@ -153,6 +154,10 @@ export interface Props {
    * @default false
    */
   isDraggable?: boolean
+  /**
+   * @docs Decides whether a drag can be dropped onto the rows, if they are drop targets. By default, every drag inside the app.
+   */
+  isDropAccepted?: (event: DragEvent) => boolean
   /**
    * @docs Determines if the table has a header row.
    * @default true

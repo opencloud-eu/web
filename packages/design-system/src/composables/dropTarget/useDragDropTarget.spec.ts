@@ -1,6 +1,11 @@
 import { nextTick, ref } from 'vue'
 import { getComposableWrapper } from '@opencloud-eu/web-test-helpers'
-import { type DragDropContext, type DragDropTarget, useDragDropTarget } from './useDragDropTarget'
+import {
+  type DragDropContext,
+  type DragDropTarget,
+  expandsOnDragOver,
+  useDragDropTarget
+} from './useDragDropTarget'
 
 vi.mock('../../helpers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../helpers')>()),
@@ -92,6 +97,34 @@ describe('useDragDropTarget', () => {
       useDragDropTarget({ drop: undefined, element: ref(document.createElement('div')) })
     )
     expect(wrapper.vm.dropListeners).toEqual({})
+  })
+})
+
+describe('expandsOnDragOver', () => {
+  const event = createDragEvent('dragover')
+
+  // the hooks get called on the drop target, which can be an instance of a class
+  class Target implements DragDropTarget {
+    constructor(private readonly allowed: boolean) {}
+    isAllowed() {
+      return this.allowed
+    }
+    handler = vi.fn()
+  }
+  class ExpandingTarget extends Target {
+    constructor(private readonly expands: boolean) {
+      super(!expands)
+    }
+    expandsOnDragOver() {
+      return this.expands
+    }
+  }
+
+  it.each([true, false])('asks the drop target (expands: %s)', (expands) => {
+    expect(expandsOnDragOver(new ExpandingTarget(expands), event)).toBe(expands)
+  })
+  it.each([true, false])('defaults to whether the drop is allowed (allowed: %s)', (allowed) => {
+    expect(expandsOnDragOver(new Target(allowed), event)).toBe(allowed)
   })
 })
 

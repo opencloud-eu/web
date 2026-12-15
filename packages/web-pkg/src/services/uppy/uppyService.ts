@@ -6,6 +6,8 @@ import { Language } from 'vue3-gettext'
 import { omit } from 'lodash-es'
 import { eventBus } from '../eventBus'
 import DropTarget from './DropTarget/plugin'
+import { getDroppedFiles } from './DropTarget/getDroppedFiles'
+import { convertToMinimalUppyFile } from './utils'
 import { Resource, SpaceResource, urlJoin } from '@opencloud-eu/web-client'
 import { generateFileID, Body, MinimalRequiredUppyFile } from '@uppy/utils'
 
@@ -459,6 +461,33 @@ export class UppyService {
   setUploadTarget(uploadId: string, { space, folder }: UploadTarget) {
     this.uploadFolderMap[uploadId] = folder
     this.uploadSpaceMap[uploadId] = space
+  }
+
+  /**
+   * Uploads the files and folders of the operating system dropped onto a drop target, folders
+   * with everything in them, into the given space and folder or else the current folder. Needs to
+   * be called while the drop event gets handled, the dropped items can't be read afterwards.
+   */
+  async uploadDroppedItems(dataTransfer: DataTransfer, target?: UploadTarget) {
+    const files = await getDroppedFiles(dataTransfer, (error) => this.uppy.log(error, 'error'))
+    if (!files.length) {
+      return
+    }
+
+    let uppyFiles = convertToMinimalUppyFile('DropTarget', files)
+    const uploadId = target ? crypto.randomUUID() : undefined
+    if (uploadId) {
+      uppyFiles = uppyFiles.map((file) => ({ ...file, meta: { ...file.meta, uploadId } }))
+      this.setUploadTarget(uploadId, target)
+    }
+    try {
+      this.addFiles(uppyFiles)
+    } catch (error) {
+      if (uploadId) {
+        this.removeUploadTarget(uploadId)
+      }
+      this.uppy.log(error, 'error')
+    }
   }
 
   getUploadTarget(uploadId: string): Partial<UploadTarget> | undefined {

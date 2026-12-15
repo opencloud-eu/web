@@ -42,6 +42,7 @@ import OcTr from '../OcTableTr/OcTableTr.vue'
 import OcTd from '../OcTableTd/OcTableTd.vue'
 import {
   acceptAppDrag,
+  isAppDrag,
   Item as BaseItem,
   FieldType,
   SizeType,
@@ -95,6 +96,10 @@ export interface Props {
    */
   isDraggable?: boolean
   /**
+   * @docs Decides whether a drag can be dropped onto the row, if it is a drop target. By default, every drag inside the app.
+   */
+  isDropAccepted?: (event: DragEvent) => boolean
+  /**
    * @docs The horizontal padding size of the row's cells.
    * @default small
    */
@@ -111,6 +116,7 @@ const {
   lazy = false,
   dragDrop = false,
   isDraggable = false,
+  isDropAccepted = isAppDrag,
   paddingX = 'small'
 } = defineProps<Props>()
 
@@ -130,7 +136,7 @@ defineSlots<{
 }>()
 
 function acceptDrag(event: DragEvent) {
-  if (!dragDrop) {
+  if (!dragDrop || !isDropAccepted(event)) {
     return
   }
   acceptAppDrag(event)

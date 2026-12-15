@@ -122,6 +122,19 @@ describe('OcTableRow', () => {
       expect(drag(wrapper.element, type, types).defaultPrevented).toBe(true)
     })
 
+    it.each(['dragenter', 'dragover'])(
+      'accepts no drags inside the app on %s that "isDropAccepted" refuses',
+      (type) => {
+        const wrapper = getWrapper({
+          dragDrop: true,
+          isDropAccepted: (event: DragEvent) =>
+            event.dataTransfer.types.includes('application/x-opencloud-resources')
+        })
+        const types = ['application/x-opencloud-other']
+        expect(drag(wrapper.element, type, types).defaultPrevented).toBe(false)
+      }
+    )
+
     it.each([{}, { isDraggable: true }])('accepts no drags without "dragDrop" (%o)', (props) => {
       const wrapper = getWrapper(props)
       const types = ['application/x-opencloud-resources']

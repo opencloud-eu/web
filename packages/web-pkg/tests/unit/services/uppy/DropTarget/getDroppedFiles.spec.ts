@@ -1,4 +1,7 @@
-import { getDroppedFiles } from '../../../../../src/services/uppy/DropTarget/getDroppedFiles'
+import {
+  getDroppedFiles,
+  hasDroppedFolders
+} from '../../../../../src/services/uppy/DropTarget/getDroppedFiles'
 
 describe('getDroppedFiles', () => {
   it('retrieves a single file from a given DataTransfer', async () => {
@@ -186,5 +189,29 @@ describe('getDroppedFiles', () => {
       expect(files).toEqual([file])
       expect(consoleErrorSpy).toHaveBeenCalledWith(error)
     })
+  })
+})
+
+describe('hasDroppedFolders', () => {
+  function item(kind: string, entry: { isDirectory: boolean } | null) {
+    return { kind, webkitGetAsEntry: () => entry }
+  }
+
+  it.each([
+    {
+      name: 'a folder next to files',
+      items: [item('file', { isDirectory: false }), item('file', { isDirectory: true })],
+      expected: true
+    },
+    { name: 'only files', items: [item('file', { isDirectory: false })], expected: false },
+    {
+      name: 'string data of a drag inside the app',
+      items: [item('string', { isDirectory: true })],
+      expected: false
+    },
+    { name: 'items without an entry', items: [item('file', null)], expected: false },
+    { name: 'nothing', items: [], expected: false }
+  ])('is $expected for $name', ({ items, expected }) => {
+    expect(hasDroppedFolders({ items } as unknown as DataTransfer)).toBe(expected)
   })
 })
