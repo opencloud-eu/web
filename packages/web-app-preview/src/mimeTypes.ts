@@ -1,3 +1,30 @@
+/**
+ * Camera raws as reva types them (by file extension). The browser can't decode them, they are
+ * only ever shown as the preview the server renders (generator with libraw, or Tika extracting
+ * the embedded jpeg), and only when the server announces one via `oc:has-preview`.
+ */
+export const rawMimeTypes = [
+  'image/x-adobe-dng',
+  'image/x-canon-cr2',
+  'image/x-canon-cr3',
+  'image/x-canon-crw',
+  'image/x-epson-erf',
+  'image/x-fuji-raf',
+  'image/x-kodak-k25',
+  'image/x-kodak-kdc',
+  'image/x-minolta-mrw',
+  'image/x-nikon-nef',
+  'image/x-nikon-nrw',
+  'image/x-olympus-orf',
+  'image/x-panasonic-raw',
+  'image/x-panasonic-rw2',
+  'image/x-pentax-pef',
+  'image/x-sigma-x3f',
+  'image/x-sony-arw',
+  'image/x-sony-sr2',
+  'image/x-sony-srf'
+]
+
 export const mimeTypes = [
   'audio/flac',
   'audio/mpeg',
@@ -22,5 +49,6 @@ export const mimeTypes = [
   'video/mp4',
   'video/quicktime',
   'video/webm',
-  'video/x-matroska'
+  'video/x-matroska',
+  ...rawMimeTypes
 ]
