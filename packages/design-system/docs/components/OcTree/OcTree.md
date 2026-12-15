@@ -59,11 +59,27 @@ With `data` the tree renders its items itself and keeps track of the expanded an
 - `get-children` returns the nodes below a node, so they can stay in a store and only the first level is passed as `data`. Without it they are read from the node (`children-key`).
 - `get-id` returns what identifies a node, e.g. when that is put together from several of its properties. Without it the id is read from the node (`id-key`).
 - `item-props` gives the item of a node anything an `oc-tree-item` takes.
-- The `expand` event is the place to load the nodes below a node.
+- `load-children` loads the nodes below a node, see [Loading nodes](#loading-nodes).
 
 The ids have to be unique and stay the same. Replacing `data` then keeps the items, the expanded nodes and the focus.
 
 The tree takes the type of the nodes from `data`: the keys, the functions, the events and the `item` slot are typed with it. `TreeItemPropsGetter` and `TreeNodeId` from the helpers type what gets passed to the tree.
+
+#### Loading nodes
+
+With `load-children` the tree loads the nodes below a node itself. It calls the function whenever a node gets expanded, so the nodes are up to date. That goes for a node the user expands and for one that is expanded from the start, e.g. a restored `expanded`: the tree loads its way down level by level. A node whose nodes aren't known yet is shown as loading meanwhile, which is `undefined` from `get-children` or `children-key`, an empty list says that there are none. A node that has nodes keeps showing them until the new ones are there.
+
+::: livecode {path=/components/OcTree/load.vue}
+<<< @/components/OcTree/load.vue
+:::
+
+- The function either returns the nodes, which the tree keeps then, or puts them where `get-children` finds them, e.g. into a store. A function that doesn't want to load every time answers from what it has. `reloadChildren(node)` of the tree loads the nodes below an expanded node again.
+- The expanded nodes below a node are loaded again with it, when it gets expanded and with `reloadChildren`.
+- The function gets the `reason` the tree asks for: the user expanded the node (`expand`), it got shown expanded without that (`show`), or `reloadChildren` (`reload`). A function that keeps what it loaded can answer from that unless the user asked.
+- The function gets a `signal` to pass on to its request. It aborts when the node gets collapsed or isn't shown any more, when its nodes get loaded again and when the tree goes away.
+- When the user expands a node, `expand` is emitted first and the function is called after it, once the node shows as expanded. An app that keeps the expanded nodes itself has stored the node by then. It aborts when the tree doesn't need the result any more: the nodes get loaded again, or the tree goes away.
+- When the function fails, the tree emits `load-error` and collapses the node, unless it shows nodes from before. Expanding the node tries again.
+- Until its nodes are loaded a node is expandable. `item-props` can say otherwise with `isExpandable`, and it can set `isLoading` itself.
 
 #### Large trees
 

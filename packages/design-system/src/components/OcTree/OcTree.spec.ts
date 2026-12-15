@@ -667,4 +667,322 @@ describe('OcTree', () => {
       expect(await announced(wrapper)).toBe('')
     })
   })
+  describe('loading the nodes below a node', () => {
+    type Node = { id: string; label: string; children?: Node[] }
+
+    function getNodes(): Node[] {
+      return [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' }
+      ]
+    }
+
+    function getLoadingWrapper(props = {}) {
+      return mount(OcTree, {
+        props: { data: getNodes(), ...props },
+        global: { plugins: defaultPlugins() }
+      })
+    }
+
+    function texts(wrapper: ReturnType<typeof getLoadingWrapper>) {
+      return wrapper.findAll('[role="treeitem"]').map((i) => i.text())
+    }
+
+    function treeItem(wrapper: ReturnType<typeof getLoadingWrapper>, text: string) {
+      return wrapper
+        .findAllComponents(OcTreeItem)
+        .find((i) => i.find('[role="treeitem"]').text() === text)
+    }
+
+    function below(node: Node): Node[] {
+      return node.id.length < 3 ? [{ id: `${node.id}1`, label: `${node.id.toUpperCase()}1` }] : []
+    }
+
+    it('makes a node expandable as long as nobody knows the nodes below it', () => {
+      const wrapper = getLoadingWrapper({ loadChildren: vi.fn() })
+
+      expect(treeItem(wrapper, 'A').props('isExpandable')).toBe(true)
+    })
+    it('does not load the nodes below a collapsed node', () => {
+      const loadChildren = vi.fn()
+      getLoadingWrapper({ loadChildren })
+
+      expect(loadChildren).not.toHaveBeenCalled()
+    })
+    it('loads and shows the nodes below a node that gets expanded', async () => {
+      const loadChildren = vi.fn((node: Node) => Promise.resolve(below(node)))
+      const wrapper = getLoadingWrapper({ loadChildren })
+
+      await wrapper.setProps({ expanded: ['a'] })
+      expect(loadChildren).toHaveBeenCalledTimes(1)
+      expect(loadChildren.mock.calls[0][0].id).toBe('a')
+      expect(treeItem(wrapper, 'A').props('isLoading')).toBe(true)
+
+      await flushPromises()
+      expect(treeItem(wrapper, 'A').props('isLoading')).toBe(false)
+      expect(texts(wrapper)).toEqual(['A', 'A1', 'B'])
+    })
+    it('loads the nodes of all levels that are expanded from the start', async () => {
+      const loadChildren = vi.fn((node: Node) => Promise.resolve(below(node)))
+      const wrapper = getLoadingWrapper({ loadChildren, expanded: ['a', 'a1', 'b'] })
+      await flushPromises()
+
+      expect(loadChildren.mock.calls.map(([node]) => node.id).sort()).toEqual(['a', 'a1', 'b'])
+      expect(texts(wrapper)).toEqual(['A', 'A1', 'A11', 'B', 'B1'])
+    })
+    it('loads the nodes below a node again when it gets expanded again', async () => {
+      let suffix = '1'
+      const loadChildren = vi.fn((node: Node) =>
+        Promise.resolve([{ id: node.id + suffix, label: node.label + suffix }])
+      )
+      const wrapper = getLoadingWrapper({ loadChildren, expanded: ['a'] })
+      await flushPromises()
+
+      suffix = '2'
+      await wrapper.setProps({ expanded: [] })
+      await wrapper.setProps({ expanded: ['a'] })
+      expect(loadChildren).toHaveBeenCalledTimes(2)
+      expect(texts(wrapper)).toEqual(['A', 'A1', 'B'])
+      expect(treeItem(wrapper, 'A').props('isLoading')).toBe(false)
+
+      await flushPromises()
+      expect(texts(wrapper)).toEqual(['A', 'A2', 'B'])
+    })
+    it('loads the expanded nodes below a node again as well when it gets expanded again', async () => {
+      const loadChildren = vi.fn((node: Node) => Promise.resolve(below(node)))
+      const wrapper = getLoadingWrapper({ loadChildren, expanded: ['a', 'a1'] })
+      await flushPromises()
+      loadChildren.mockClear()
+
+      await wrapper.setProps({ expanded: ['a1'] })
+      await wrapper.setProps({ expanded: ['a', 'a1'] })
+      await flushPromises()
+      expect(loadChildren.mock.calls.map(([node]) => node.id)).toEqual(['a', 'a1'])
+      expect(texts(wrapper)).toEqual(['A', 'A1', 'A11', 'B'])
+    })
+    it('shows the nodes a node comes with until the loaded ones replace them', async () => {
+      const loadChildren = vi.fn(() => Promise.resolve([{ id: 'a2', label: 'A2' }]))
+      const data = [{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }]
+      const wrapper = getLoadingWrapper({ data, loadChildren, expanded: ['a'] })
+      expect(texts(wrapper)).toEqual(['A', 'A1'])
+
+      await flushPromises()
+      expect(texts(wrapper)).toEqual(['A', 'A2'])
+    })
+    it('does not load again as long as a node stays expanded', async () => {
+      const loadChildren = vi.fn((node: Node) => Promise.resolve(below(node)))
+      const wrapper = getLoadingWrapper({ loadChildren, expanded: ['a'] })
+      await flushPromises()
+
+      await wrapper.setProps({ expanded: ['a', 'b'] })
+      await wrapper.setProps({ selected: 'a1' })
+      await flushPromises()
+      expect(loadChildren.mock.calls.map(([node]) => node.id)).toEqual(['a', 'b'])
+    })
+    it('stops showing a node as expandable that turned out to have no nodes below it', async () => {
+      const wrapper = getLoadingWrapper({
+        loadChildren: () => Promise.resolve([]),
+        expanded: ['a']
+      })
+      await flushPromises()
+
+      expect(treeItem(wrapper, 'A').props('isExpandable')).toBe(false)
+      expect(treeItem(wrapper, 'B').props('isExpandable')).toBe(true)
+    })
+    it('reads the loaded nodes from where get-children finds them', async () => {
+      const store = ref<Record<string, Node[]>>({})
+      const loadChildren = vi.fn((node: Node) => {
+        store.value = { ...unref(store), [node.id]: below(node) }
+      })
+      const wrapper = getLoadingWrapper({
+        loadChildren,
+        getChildren: (node: Node) => unref(store)[node.id],
+        expanded: ['a']
+      })
+      await flushPromises()
+
+      expect(texts(wrapper)).toEqual(['A', 'A1', 'B'])
+      expect(loadChildren).toHaveBeenCalledTimes(1)
+    })
+    it('does not keep loading when the nodes stay unknown', async () => {
+      const loadChildren = vi.fn(() => Promise.resolve())
+      const wrapper = getLoadingWrapper({ loadChildren, expanded: ['a'] })
+      await flushPromises()
+      await flushPromises()
+
+      expect(loadChildren).toHaveBeenCalledTimes(1)
+      expect(treeItem(wrapper, 'A').props('isLoading')).toBe(false)
+    })
+    it('keeps the nodes of a node that failed to load them again', async () => {
+      const loadChildren = vi
+        .fn<(node: Node) => Promise<Node[]>>()
+        .mockImplementationOnce((node) => Promise.resolve(below(node)))
+        .mockRejectedValue(new Error('offline'))
+      const wrapper = getLoadingWrapper({ loadChildren, expanded: ['a'] })
+      await flushPromises()
+
+      await wrapper.setProps({ expanded: [] })
+      await wrapper.setProps({ expanded: ['a'] })
+      await flushPromises()
+      expect(wrapper.emitted('loadError')).toHaveLength(1)
+      expect(wrapper.emitted('update:expanded')).toBeUndefined()
+      expect(texts(wrapper)).toEqual(['A', 'A1', 'B'])
+    })
+    it('loads the nodes it keeps again when asked to', async () => {
+      let suffix = '1'
+      const loadChildren = vi.fn((node: Node) =>
+        Promise.resolve([{ id: node.id + suffix, label: node.label + suffix }])
+      )
+      const data = getNodes()
+      const wrapper = getLoadingWrapper({ data, loadChildren, expanded: ['a'] })
+      await flushPromises()
+      expect(texts(wrapper)).toEqual(['A', 'A1', 'B'])
+
+      suffix = '2'
+      ;(wrapper.vm as unknown as { reloadChildren: (node: Node) => void }).reloadChildren(data[0])
+      await flushPromises()
+      expect(texts(wrapper)).toEqual(['A', 'A2', 'B'])
+    })
+    it('loads the expanded nodes below a node again as well when asked to', async () => {
+      const loadChildren = vi.fn((node: Node) => Promise.resolve(below(node)))
+      const data = getNodes()
+      const wrapper = getLoadingWrapper({ data, loadChildren, expanded: ['a', 'a1', 'b'] })
+      await flushPromises()
+      loadChildren.mockClear()
+
+      ;(wrapper.vm as unknown as { reloadChildren: (node: Node) => void }).reloadChildren(data[0])
+      await flushPromises()
+      expect(loadChildren.mock.calls.map(([node]) => node.id).sort()).toEqual(['a', 'a1'])
+    })
+    it('emits expand before it asks for the nodes below the node', async () => {
+      const calls: string[] = []
+      const wrapper = getLoadingWrapper({
+        onExpand: () => calls.push('expand'),
+        loadChildren: (node: Node) => {
+          calls.push('load')
+          return below(node)
+        }
+      })
+
+      await wrapper.findAll('.oc-tree-item-toggle').at(-1).trigger('click')
+      await flushPromises()
+
+      expect(calls).toEqual(['expand', 'load'])
+    })
+    it('tells why it asks for the nodes below a node', async () => {
+      const reasons: string[] = []
+      const data = getNodes()
+      const loadChildren = (node: Node, { reason }: { reason: string }) => {
+        reasons.push(`${node.id}: ${reason}`)
+        return below(node)
+      }
+      const wrapper = getLoadingWrapper({ data, loadChildren, expanded: ['a', 'a1'] })
+      await flushPromises()
+      expect(reasons).toEqual(['a: show', 'a1: show'])
+
+      reasons.length = 0
+      await wrapper.findAll('.oc-tree-item-toggle').at(-1).trigger('click')
+      await flushPromises()
+      expect(reasons).toEqual(['b: expand'])
+
+      reasons.length = 0
+      ;(wrapper.vm as unknown as { reloadChildren: (node: Node) => void }).reloadChildren(data[1])
+      await flushPromises()
+      expect(reasons).toEqual(['b: reload'])
+
+      reasons.length = 0
+      await wrapper.findAll('.oc-tree-item-toggle')[0].trigger('click')
+      await wrapper.findAll('.oc-tree-item-toggle')[0].trigger('click')
+      await flushPromises()
+      expect(reasons).toEqual(['a: expand', 'a1: show'])
+    })
+    it('aborts a load whose result it does not need any more', async () => {
+      const signals: AbortSignal[] = []
+      const data = getNodes()
+      const loadChildren = (node: Node, { signal }: { signal: AbortSignal }) => {
+        signals.push(signal)
+        return new Promise<Node[]>((resolve) => {
+          signal.addEventListener('abort', () => resolve([{ id: 'old', label: 'Old' }]))
+        })
+      }
+      const wrapper = getLoadingWrapper({ data, loadChildren, expanded: ['a', 'b'] })
+      await flushPromises()
+      expect(signals.map((signal) => signal.aborted)).toEqual([false, false])
+
+      ;(wrapper.vm as unknown as { reloadChildren: (node: Node) => void }).reloadChildren(data[0])
+      await flushPromises()
+      expect(signals.map((signal) => signal.aborted)).toEqual([true, false, false])
+      expect(texts(wrapper)).toEqual(['A', 'B'])
+
+      wrapper.unmount()
+      expect(signals.every((signal) => signal.aborted)).toBe(true)
+    })
+    it('aborts the loads of a node that gets collapsed and of the nodes below it', async () => {
+      const signals: Record<string, AbortSignal> = {}
+      const loadChildren = (node: Node, { signal }: { signal: AbortSignal }) => {
+        signals[node.id] = signal
+        return node.id === 'a' ? below(node) : new Promise<Node[]>(() => {})
+      }
+      const wrapper = getLoadingWrapper({ loadChildren, expanded: ['a', 'a1', 'b'] })
+      await flushPromises()
+      expect([signals.a1.aborted, signals.b.aborted]).toEqual([false, false])
+
+      await wrapper.findAll('.oc-tree-item-toggle').at(-1).trigger('click')
+      expect([signals.a1.aborted, signals.b.aborted]).toEqual([false, true])
+
+      await wrapper.findAll('.oc-tree-item-toggle')[0].trigger('click')
+      expect(signals.a1.aborted).toBe(true)
+
+      await wrapper.findAll('.oc-tree-item-toggle').at(-1).trigger('click')
+      await flushPromises()
+      expect(signals.b.aborted).toBe(false)
+      expect(treeItem(wrapper, 'B').props('isLoading')).toBe(true)
+    })
+    it('collapses a node whose nodes could not be loaded and tells about it', async () => {
+      const error = new Error('offline')
+      const wrapper = getLoadingWrapper({
+        loadChildren: () => Promise.reject(error),
+        expanded: ['a']
+      })
+      await flushPromises()
+
+      expect(wrapper.emitted('update:expanded').at(-1)).toEqual([[]])
+      expect(wrapper.emitted('loadError')[0][0]).toMatchObject({ id: 'a' })
+      expect(wrapper.emitted('loadError')[0][1]).toBe(error)
+      expect(treeItem(wrapper, 'A').props('isLoading')).toBe(false)
+      expect(treeItem(wrapper, 'A').props('isExpandable')).toBe(true)
+    })
+    it('tries again when a node gets expanded whose nodes could not be loaded', async () => {
+      const loadChildren = vi
+        .fn<(node: Node) => Promise<Node[]>>()
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockImplementation((node) => Promise.resolve(below(node)))
+      const wrapper = getLoadingWrapper({ loadChildren, expanded: ['a'] })
+      await flushPromises()
+
+      await wrapper.setProps({ expanded: [] })
+      await wrapper.setProps({ expanded: ['a'] })
+      await flushPromises()
+      expect(texts(wrapper)).toEqual(['A', 'A1', 'B'])
+    })
+    it('lets item-props say otherwise', async () => {
+      const wrapper = getLoadingWrapper({
+        loadChildren: () => new Promise(() => undefined),
+        itemProps: () => ({ isLoading: false, isExpandable: false }),
+        expanded: ['a']
+      })
+      await flushPromises()
+
+      expect(treeItem(wrapper, 'A').props('isLoading')).toBe(false)
+      expect(treeItem(wrapper, 'A').props('isExpandable')).toBe(false)
+    })
+    it('still emits expand for a node the user expands', async () => {
+      const wrapper = getLoadingWrapper({ loadChildren: (node: Node) => below(node) })
+
+      await wrapper.find('.oc-tree-item-toggle').trigger('click')
+      await flushPromises()
+      expect(wrapper.emitted('expand')[0][0]).toMatchObject({ id: 'a' })
+      expect(texts(wrapper)).toEqual(['A', 'A1', 'B'])
+    })
+  })
 })
