@@ -111,6 +111,13 @@ export type PageSizeOption = string | number | boolean
 export type SelectValue<T, M extends boolean> = M extends true ? T[] : T
 
 export type TreeNodeId = string | number
+
+/**
+ * Why the tree asks for the nodes below a node: the user expanded it (`expand`), it got shown
+ * expanded without that, e.g. from the start or with a node above it (`show`), or the tree got
+ * asked to load them again (`reload`).
+ */
+export type TreeLoadReason = 'expand' | 'show' | 'reload'
 /** the names of the properties of a node that hold a value of the given type */
 export type TreeNodeKey<T, V> = {
   [K in keyof T & string]-?: T[K] extends V | undefined ? K : never

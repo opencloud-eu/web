@@ -7,7 +7,7 @@
     :data="fruits"
     id-key="name"
     :item-props="getItemProps"
-    @expand="load"
+    :load-children="loadChildren"
   >
     <template #item="{ node }">
       <oc-icon :name="node.children || node.isLazy ? 'folder' : 'leaf'" size="small" />
@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, unref } from 'vue'
+import { ref } from 'vue'
 import type { TreeItemPropsGetter, TreeNodeId } from '@opencloud-eu/design-system/helpers'
 
 interface Fruit {
@@ -38,23 +38,17 @@ const fruits = ref<Fruit[]>([
 
 const expanded = ref<TreeNodeId[]>(['Apples'])
 const selected = ref<TreeNodeId>('Boskoop')
-const loading = ref<string[]>([])
 
 const getItemProps: TreeItemPropsGetter<Fruit> = (fruit) => {
-  return {
-    isExpandable: fruit.isLazy || !!fruit.children?.length,
-    isLoading: unref(loading).includes(fruit.name)
-  }
+  return { isExpandable: fruit.isLazy || !!fruit.children?.length }
 }
 
-function load(fruit: Fruit) {
-  if (!fruit.isLazy || fruit.children) {
+function loadChildren(fruit: Fruit) {
+  if (!fruit.isLazy) {
     return
   }
-  loading.value.push(fruit.name)
-  setTimeout(() => {
-    fruit.children = [{ name: 'Conference' }, { name: 'Williams' }]
-    loading.value = unref(loading).filter((name) => name !== fruit.name)
-  }, 1000)
+  return new Promise<Fruit[]>((resolve) => {
+    setTimeout(() => resolve([{ name: 'Conference' }, { name: 'Williams' }]), 1000)
+  })
 }
 </script>
