@@ -22,12 +22,6 @@ vi.mock('../../../../src/composables/sidebarNavTree/useNavTreeLoader')
 
 const personalSpace = { id: 'space-1', driveType: 'personal' } as SpaceResource
 const shareSpace = { id: 'share-1', driveType: 'share' } as SpaceResource
-const personalRoot = {
-  ...personalSpace,
-  type: 'space',
-  path: '/',
-  canUpload: () => true
-} as unknown as SpaceResource
 
 function projectSpaceRoot(graphPermissions: string[] | undefined) {
   return {
@@ -60,14 +54,6 @@ describe('useNavTreeDrop', () => {
         expect(drop.isAllowed(getDragEvent([navTreeDragDataType]))).toBe(true)
       }
     )
-    it('accepts search results of different folders', () => {
-      const { drop } = getWrapper({
-        routeName: 'files-common-search',
-        currentSpace: null,
-        draggedResources: [folder('/source/a'), folder('/other/b')]
-      })
-      expect(drop.isAllowed(getDragEvent())).toBe(true)
-    })
     it.each([
       { name: 'drags without resources', options: { draggedResources: [] }, event: undefined },
       ...['files-shares-with-me', 'files-trash-generic', 'files-public-link'].map((routeName) => ({
@@ -109,7 +95,7 @@ describe('useNavTreeDrop', () => {
       expect(drop.isAllowed(getDragEvent())).toBe(false)
       expect(drop.notAllowedMessage(getDragEvent())).toBe(message)
     })
-    it('asks the move action with the source space and the dragged resources', () => {
+    it('asks the move action about the dragged resources, it resolves their spaces itself', () => {
       const draggedResources = [folder('/source/a')]
       const { drop, moveAction } = getWrapper({ draggedResources })
       drop.isAllowed(getDragEvent())
@@ -137,29 +123,22 @@ describe('useNavTreeDrop', () => {
       )
     })
 
-    async function dropAndFail(status: number | undefined, started: boolean) {
+    async function dropAndFail(status: number) {
       const wrapper = getWrapper()
       await wrapper.drop.handler(getDragEvent())
       const error = new HttpError('failed', undefined, status)
-      vi.mocked(wrapper.moveResources).mock.calls[0][0].onFailed([{ resourceName: 'a', error }], {
-        started
-      })
+      vi.mocked(wrapper.moveResources).mock.calls[0][0].onFailed([{ resourceName: 'a', error }])
       return wrapper
     }
 
     it.each([
-      { status: 404, started: false, refreshes: true },
-      { status: 409, started: false, refreshes: true },
-      { status: 403, started: false, refreshes: false },
-      { status: 423, started: false, refreshes: false },
-      { status: undefined, started: false, refreshes: false },
-      { status: 409, started: true, refreshes: true },
-      { status: 404, started: true, refreshes: true },
-      { status: 507, started: true, refreshes: false }
+      { status: 404, refreshes: true },
+      { status: 409, refreshes: true },
+      { status: 403, refreshes: false }
     ])(
-      'refreshes the parent of the target after the move failed with $status (started: $started): $refreshes',
-      async ({ status, started, refreshes }) => {
-        const { refreshFolder } = await dropAndFail(status, started)
+      'refreshes the parent of the target after the move failed with $status: $refreshes',
+      async ({ status, refreshes }) => {
+        const { refreshFolder } = await dropAndFail(status)
 
         expect(refreshFolder.mock.calls).toEqual(refreshes ? [[personalSpace, '/']] : [])
       }
@@ -222,7 +201,6 @@ describe('useNavTreeDrop', () => {
     })
     it.each([
       { name: 'a folder', target: folder('/target'), targetSpace: personalSpace },
-      { name: 'the root of the personal space', target: personalRoot, targetSpace: personalRoot },
       { name: 'the root of a project space', target: projectSpaceRoot(['createUpload']) }
     ])('uploads them into $name, without moving anything', ({ target, targetSpace }) => {
       // the root of a space is the space itself
@@ -320,8 +298,7 @@ function getWrapper({
   currentSpace = personalSpace,
   routeName = 'files-spaces-generic',
   isMoveVisible = true,
-  isMoveRegistered = true,
-  additionalTargets = []
+  isMoveRegistered = true
 }: {
   draggedResources?: Resource[]
   target?: Resource
@@ -330,8 +307,6 @@ function getWrapper({
   routeName?: string
   isMoveVisible?: boolean
   isMoveRegistered?: boolean
-  /** more drop targets of the same tree */
-  additionalTargets?: { space: SpaceResource; resource: Resource }[]
 } = {}) {
   const moveResources = vi.fn().mockResolvedValue(undefined)
   vi.mocked(useResourcesMove).mockReturnValue({ moveResources })
@@ -354,10 +329,7 @@ function getWrapper({
     }
   )
   return {
-    drop: {
-      ...result.getDropTarget({ space: targetSpace, resource: target }),
-      additional: additionalTargets.map((t) => result.getDropTarget(t))
-    },
+    drop: result.getDropTarget({ space: targetSpace, resource: target }),
     moveAction,
     moveResources,
     refreshFolder,

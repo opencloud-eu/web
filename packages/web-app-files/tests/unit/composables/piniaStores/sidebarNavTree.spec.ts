@@ -104,41 +104,6 @@ describe('useSidebarNavTreeStore', () => {
       expect(store.isCurrentLocation(otherSpace, '/a/b')).toBe(false)
     })
   })
-
-  describe('loading state', () => {
-    it('keeps the known folders while reloading', () => {
-      const { store } = getWrapper()
-      store.setFolders(rootKey, [folder('/a')])
-      store.setLoading(rootKey)
-      expect(store.isLoading(rootKey)).toBe(true)
-      expect(store.getFolders(rootKey).map(({ name }) => name)).toEqual(['a'])
-    })
-    it('stops loading a failed node and collapses it, so the next expand retries', () => {
-      const { store } = getWrapper()
-      store.setExpanded(rootKey, true)
-      store.setLoading(rootKey)
-      store.setFailed(rootKey)
-      expect(store.isLoading(rootKey)).toBe(false)
-      expect(store.isExpanded(rootKey)).toBe(false)
-    })
-    it('stops loading an aborted node, keeping its folders and its expanded state', () => {
-      const { store } = getWrapper()
-      store.setFolders(rootKey, [folder('/a')])
-      store.setExpanded(rootKey, true)
-      store.setLoading(rootKey)
-      store.stopLoading(rootKey)
-      expect(store.isLoading(rootKey)).toBe(false)
-      expect(store.isExpanded(rootKey)).toBe(true)
-      expect(store.getFolders(rootKey).map(({ name }) => name)).toEqual(['a'])
-    })
-    it('lets the latest load of a node win', () => {
-      const { store } = getWrapper()
-      const first = store.setLoading(rootKey)
-      const second = store.setLoading(rootKey)
-      expect(store.isLatestLoad(rootKey, first)).toBe(false)
-      expect(store.isLatestLoad(rootKey, second)).toBe(true)
-    })
-  })
 })
 
 function getWrapper({

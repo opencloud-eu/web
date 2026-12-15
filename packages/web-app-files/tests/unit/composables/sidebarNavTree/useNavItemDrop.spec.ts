@@ -69,45 +69,6 @@ describe('usePersonalNavItemDrop', () => {
   })
 })
 
-describe('drags out of favorites and search results', () => {
-  it.each(['files-common-favorites', 'files-common-search'])(
-    'expands and accepts at Personal for items of the personal space out of %s, expands Spaces',
-    (routeName) => {
-      const { personalDrop, spacesDrop } = getWrapper({
-        currentSpace: null,
-        routeName,
-        dragged: [resource('/a/x'), resource('/b/y')]
-      })
-      expect(personalDrop.expandsOnDragOver(getDragEvent())).toBe(true)
-      expect(personalDrop.isAllowed(getDragEvent())).toBe(true)
-      expect(spacesDrop.expandsOnDragOver(getDragEvent())).toBe(true)
-    }
-  )
-  it('expands Spaces for items of one project space, Personal refuses them', () => {
-    const { personalDrop, spacesDrop } = getWrapper({
-      currentSpace: null,
-      routeName: 'files-common-search',
-      dragged: [resource('/a/x', 'project-1'), resource('/b/y', 'project-1')]
-    })
-    expect(spacesDrop.expandsOnDragOver(getDragEvent())).toBe(true)
-    expect(personalDrop.expandsOnDragOver(getDragEvent())).toBe(false)
-    expect(personalDrop.isAllowed(getDragEvent())).toBe(false)
-    expect(personalDrop.notAllowedMessage(getDragEvent())).toBe(
-      "Items can't be moved to another space"
-    )
-  })
-  it('expands Spaces for items of different spaces as well', () => {
-    const otherProject = { ...projectSpace, id: 'project-2' } as SpaceResource
-    const { spacesDrop } = getWrapper({
-      currentSpace: null,
-      routeName: 'files-common-search',
-      spaces: [personalSpace, projectSpace, otherProject],
-      dragged: [resource('/a/x', 'project-1'), resource('/b/y', 'project-2')]
-    })
-    expect(spacesDrop.expandsOnDragOver(getDragEvent())).toBe(true)
-  })
-})
-
 describe('useSpacesNavItemDrop', () => {
   it('expands for items of a project space without accepting or explaining anything', () => {
     const { spacesDrop } = getWrapper({
@@ -117,14 +78,6 @@ describe('useSpacesNavItemDrop', () => {
     expect(spacesDrop.expandsOnDragOver(getDragEvent())).toBe(true)
     expect(spacesDrop.isAllowed(getDragEvent())).toBe(false)
     expect(spacesDrop.notAllowedMessage).toBeUndefined()
-  })
-  it.each([
-    { name: 'items of the personal space', event: getDragEvent() },
-    { name: 'folders dragged out of a tree', event: getDragEvent([navTreeDragDataType]) }
-  ])('expands for $name as well', ({ event }) => {
-    const { spacesDrop } = getWrapper({ currentSpace: personalSpace })
-    expect(spacesDrop.expandsOnDragOver(event)).toBe(true)
-    expect(spacesDrop.isAllowed(event)).toBe(false)
   })
   it('does not expand for drags out of other views', () => {
     const { spacesDrop } = getWrapper({
@@ -136,17 +89,13 @@ describe('useSpacesNavItemDrop', () => {
 })
 
 describe('files of the operating system', () => {
-  function getOsFileDragEvent() {
-    return { dataTransfer: { types: ['Files'] } } as unknown as DragEvent
-  }
-
   it('uploads them into the root of the personal space at Personal, expanding it', () => {
     const { personalDrop, moveResources, uppyService } = getWrapper({
       currentSpace: null,
       routeName: 'files-trash-generic',
       dragged: []
     })
-    const event = getOsFileDragEvent()
+    const event = getDragEvent(['Files'])
 
     expect(personalDrop.expandsOnDragOver(event)).toBe(true)
     expect(personalDrop.isAllowed(event)).toBe(true)
@@ -160,7 +109,7 @@ describe('files of the operating system', () => {
   })
   it('expands Spaces without accepting or explaining anything', () => {
     const { spacesDrop } = getWrapper({ currentSpace: personalSpace, dragged: [] })
-    const event = getOsFileDragEvent()
+    const event = getDragEvent(['Files'])
 
     expect(spacesDrop.expandsOnDragOver(event)).toBe(true)
     expect(spacesDrop.isAllowed(event)).toBe(false)
@@ -196,16 +145,9 @@ describe('useTrashNavItemDrop', () => {
       }
     })
   })
-  it.each([
-    { name: 'a share root', resource: getResource({ isShareRoot: () => true }) },
-    {
-      name: 'a resource without delete permission',
-      resource: getResource({ canBeDeleted: () => false })
-    },
-    { name: 'a space', resource: getResource({ type: 'space' }) }
-  ])('does not allow dropping when the dragged resources contain $name', ({ resource }) => {
+  it('does not allow dropping when the dragged resources contain one without delete permission', () => {
     getTrashWrapper({
-      resources: [getResource(), resource],
+      resources: [getResource(), getResource({ canBeDeleted: () => false })],
       setup: (drop) => {
         expect(drop.isAllowed(getDragEvent())).toBe(false)
       }

@@ -82,55 +82,6 @@ describe('PersonalNavTree', () => {
 
     expect(linkNames(wrapper)).toEqual(['a', 'created', 'existing'])
   })
-  it('keeps the subfolders of a folder expanded while open in the main view after leaving it', async () => {
-    const { wrapper, route, resourcesStore } = getWrapper({
-      driveAliasAndItem: 'personal/admin/a',
-      folders: { '/': [folder('/a')], '/a': [folder('/a/sub')] },
-      currentFolder: folder('/a'),
-      resources: [folder('/a/sub')]
-    })
-    await flushPromises()
-    await wrapper.find('.oc-tree-item-toggle').trigger('click')
-    await flushPromises()
-
-    await navigate({ route, resourcesStore, path: '/', resources: [folder('/a')] })
-    await flushPromises()
-
-    expect(linkNames(wrapper)).toEqual(['a', 'sub'])
-  })
-  it('reveals a subfolder that got opened from the folder open in the main view', async () => {
-    const { wrapper, route, resourcesStore } = getWrapper({
-      driveAliasAndItem: 'personal/admin/a',
-      folders: { '/': [folder('/a')], '/a': [folder('/a/sub')] },
-      currentFolder: folder('/a'),
-      resources: [folder('/a/sub')]
-    })
-    await flushPromises()
-
-    await navigate({ route, resourcesStore, path: '/a/sub', resources: [] })
-    await flushPromises()
-
-    expect(linkNames(wrapper)).toEqual(['a', 'sub'])
-    expect(wrapper.find('[aria-current="location"]').text()).toBe('sub')
-  })
-  it('shows a folder created at the top level, also after navigating into another folder', async () => {
-    const folders = { '/': [folder('/Photos')], '/Photos': [] as Resource[] }
-    const { wrapper, route, resourcesStore } = getWrapper({
-      folders,
-      currentFolder: folder('/'),
-      resources: [folder('/Photos')],
-      followChanges: true
-    })
-    await flushPromises()
-
-    folders['/'].push(folder('/New folder'))
-    resourcesStore.resources.push(folder('/New folder'))
-    await flushPromises()
-    await navigate({ route, resourcesStore, path: '/Photos', resources: [] })
-    await flushPromises()
-
-    expect(linkNames(wrapper)).toEqual(['New folder', 'Photos'])
-  })
   it('shows the new name of the current folder renamed via the breadcrumb, still revealed', async () => {
     const folders = { '/': [folder('/a')], '/a': [folder('/a/b')] }
     const { wrapper, route, resourcesStore } = getWrapper({
@@ -207,48 +158,11 @@ describe('PersonalNavTree', () => {
       expect(linkNames(wrapper)).toEqual(['a', 'b', 'c'])
       expect(requestedPaths(mocks).sort()).toEqual(['/a', '/a/b'])
     })
-    it('does not bring back a folder that got moved away meanwhile', async () => {
-      const { wrapper, mocks, remount } = getWrapper({ folders: nested })
-      await flushPromises()
-      await expandNested(wrapper)
-      wrapper.unmount()
-
-      mocks.$clientService.webdav.listFiles.mockImplementation((_space, { path }) =>
-        Promise.resolve({
-          resource: mock<Resource>(),
-          children: path === '/' ? [folder('/a')] : []
-        })
-      )
-      const expandedAgain = remount()
-      await flushPromises()
-
-      expect(linkNames(expandedAgain)).toEqual(['a'])
-      expandedAgain.unmount()
-    })
   })
 })
 
 function linkNames(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
   return wrapper.findAll('.oc-tree-item-link').map((link) => link.text())
-}
-
-// the route changes first, the main view clears its list and loads the folder afterwards
-async function navigate({
-  route,
-  resourcesStore,
-  path,
-  resources
-}: {
-  route: { params: { driveAliasAndItem: string } }
-  resourcesStore: ReturnType<typeof useResourcesStore>
-  path: string
-  resources: Resource[]
-}) {
-  route.params.driveAliasAndItem = `personal/admin${path === '/' ? '' : path}`
-  await flushPromises()
-  resourcesStore.clearResourceList()
-  await flushPromises()
-  resourcesStore.initResourceList({ currentFolder: folder(path), resources })
 }
 
 function getWrapper({

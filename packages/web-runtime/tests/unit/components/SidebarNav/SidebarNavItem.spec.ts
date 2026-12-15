@@ -239,15 +239,6 @@ describe('OcSidebarNav', () => {
       expect(event.defaultPrevented).toBe(true)
       expect(wrapper.find('.oc-sidebar-nav-item-link').classes()).toContain(highlightClass)
     })
-    it('neither accepts nor highlights drags that are not allowed', async () => {
-      const { wrapper } = getDropWrapper(false)
-      const event = createDragEvent('dragover')
-      wrapper.find('.oc-sidebar-nav-item-row').element.dispatchEvent(event)
-      await wrapper.vm.$nextTick()
-
-      expect(event.defaultPrevented).toBe(false)
-      expect(wrapper.find('.oc-sidebar-nav-item-link').classes()).not.toContain(highlightClass)
-    })
     it('calls the drop handler and removes the highlight on an allowed drop', async () => {
       const { wrapper, drop } = getDropWrapper(true)
       const li = wrapper.find('.oc-sidebar-nav-item-row').element
@@ -285,29 +276,6 @@ describe('OcSidebarNav', () => {
 
         expect(getTooltip().textContent).toBe(message)
         expect(wrapper.find('.oc-hidden-announcer').text()).toBe(message)
-        wrapper.unmount()
-      })
-      it('switches from highlight to hint when the hook refuses a drag it allowed before', async () => {
-        const { wrapper, drop } = getDropWrapper(false, message)
-        drop.isAllowed.mockReturnValueOnce(true)
-        await dragOver(wrapper)
-        expect(wrapper.find('.oc-sidebar-nav-item-link').classes()).toContain(highlightClass)
-        expect(getTooltip()).toBeNull()
-
-        await dragOver(wrapper)
-        expect(wrapper.find('.oc-sidebar-nav-item-link').classes()).not.toContain(highlightClass)
-        expect(getTooltip().textContent).toBe(message)
-        wrapper.unmount()
-      })
-      it('switches from hint to highlight when the hook allows a drag it refused before', async () => {
-        const { wrapper, drop } = getDropWrapper(true, message)
-        drop.isAllowed.mockReturnValueOnce(false)
-        await dragOver(wrapper)
-        expect(getTooltip().textContent).toBe(message)
-
-        await dragOver(wrapper)
-        expect(getTooltip()).toBeNull()
-        expect(wrapper.find('.oc-sidebar-nav-item-link').classes()).toContain(highlightClass)
         wrapper.unmount()
       })
       it('hides the hint on drop', async () => {

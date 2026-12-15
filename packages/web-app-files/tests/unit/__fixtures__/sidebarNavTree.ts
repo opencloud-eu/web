@@ -52,12 +52,12 @@ export function registerMoveAction(action: FileAction | null = getMoveAction()) 
   ])
 }
 
-/** follows own changes, transfers and uploads like the files app does, while it is mounted */
 /** a drag event of the given data types, by default one of resources */
 export function getDragEvent(types: string[] = [resourceDragDataType]) {
   return { dataTransfer: { types } } as unknown as DragEvent
 }
 
+/** follows own changes, transfers and uploads like the files app does, while it is mounted */
 export const NavTreeSync = defineComponent({
   setup() {
     onUnmounted(useNavTreeSync().subscribe())

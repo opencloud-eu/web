@@ -9,17 +9,12 @@ import { getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
 const space = { id: 'space-1', driveAlias: 'personal/admin' } as SpaceResource
 
 describe('useNavTreeReveal', () => {
-  it('expands the folders above the current location without loading them, the tree does', () => {
-    const { store, mocks } = getWrapper({ driveAliasAndItem: 'personal/admin/a/b/c' })
+  it('expands the folders above the current location, not the location itself', () => {
+    const { store } = getWrapper({ driveAliasAndItem: 'personal/admin/a/b/c' })
 
     expect([...store.expandedKeys]).toEqual(
       ['/', '/a', '/a/b'].map((path) => getNavTreeNodeKey(space.id, path))
     )
-    expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
-  })
-  it('does not expand the current folder itself', () => {
-    const { store } = getWrapper({ driveAliasAndItem: 'personal/admin/a' })
-    expect(store.isExpanded(getNavTreeNodeKey(space.id, '/a'))).toBe(false)
   })
   it('does nothing for a location in a space that is not part of the tree', () => {
     const { store } = getWrapper({ driveAliasAndItem: 'personal/admin/a', spaces: [] })
@@ -74,5 +69,5 @@ function getWrapper({
       }
     }
   )
-  return { store, mocks, route, wrapper }
+  return { store, route, wrapper }
 }

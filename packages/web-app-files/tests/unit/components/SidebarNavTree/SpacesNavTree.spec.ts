@@ -7,7 +7,6 @@ import { mock } from 'vitest-mock-extended'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
 import NavTree from '../../../../src/components/SidebarNavTree/NavTree.vue'
 import SpacesNavTree from '../../../../src/components/SidebarNavTree/SpacesNavTree.vue'
-import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@opencloud-eu/web-pkg')>()),
@@ -79,9 +78,9 @@ describe('SpacesNavTree', () => {
       'Loading spaces'
     )
   })
-  it('reveals the current location inside a space', async () => {
+  it('reveals the current location inside a space, listing its root once', async () => {
     const marketing = space('Marketing')
-    const { wrapper } = getWrapper({
+    const { wrapper, mocks } = getWrapper({
       spaces: [marketing, space('Sales')],
       currentSpace: marketing,
       driveAliasAndItem: 'project/Marketing/docs'
@@ -92,16 +91,6 @@ describe('SpacesNavTree', () => {
     expect(marketingNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('true')
     expect(salesNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('false')
     expect(wrapper.find('[aria-current="location"]').text()).toBe('docs')
-  })
-  it('lists the root of a space once when it reveals the current location in it', async () => {
-    const marketing = space('Marketing')
-    const { mocks } = getWrapper({
-      spaces: [marketing, space('Sales')],
-      currentSpace: marketing,
-      driveAliasAndItem: 'project/Marketing/docs'
-    })
-    await flushPromises()
-
     const listedPaths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
     expect(listedPaths).toEqual(['/'])
   })
@@ -188,7 +177,6 @@ function getWrapper({
   return {
     wrapper,
     mocks,
-    spacesStore: useSpacesStore(),
-    navTreeStore: useSidebarNavTreeStore()
+    spacesStore: useSpacesStore()
   }
 }

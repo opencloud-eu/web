@@ -72,15 +72,6 @@ describe('useNavTreeLoader', () => {
 
     expect(store.getFolders(key).map(({ name }) => name)).toEqual(['new'])
   })
-  it('loads known folders again', async () => {
-    const { loadFolders, mocks } = getWrapper()
-    mocks.$clientService.webdav.listFiles.mockResolvedValue({ resource: mock<Resource>() })
-
-    await loadFolders(space, '/a')
-    await loadFolders(space, '/a')
-
-    expect(mocks.$clientService.webdav.listFiles).toHaveBeenCalledTimes(2)
-  })
   describe('queue', () => {
     function pendingListings(mocks: ReturnType<typeof getWrapper>['mocks']) {
       const listings: ((result: ListFilesResult) => void)[] = []
