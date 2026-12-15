@@ -1,9 +1,8 @@
 import type { Body, DefinePluginOpts, Meta, Uppy } from '@uppy/core'
 import { BasePlugin } from '@uppy/core'
-import { getDroppedFiles } from './getDroppedFiles'
 import { toArray } from '@uppy/utils'
 import { DropTargetOptions } from './types'
-import { convertToMinimalUppyFile } from '../utils'
+import { isOsFileDrag } from '../../../helpers/dragAndDrop'
 
 const defaultOpts = {
   target: null,
@@ -42,41 +41,27 @@ export default class DropTarget<M extends Meta, B extends Body> extends BasePlug
       }
     })
 
-    let executedDropErrorOnce = false
-    const logDropError = (error: Error): void => {
-      this.uppy.log(error, 'error')
-
-      if (!executedDropErrorOnce) {
-        this.uppy.info(error.message, 'error')
-        executedDropErrorOnce = true
-      }
-    }
-
-    const files = await getDroppedFiles(event.dataTransfer, logDropError)
-
-    if (files.length > 0) {
-      this.uppy.log('[DropTarget] Files were dropped')
-
-      try {
-        const uppyFiles = convertToMinimalUppyFile('DropTarget', files)
-        this.uppyService.addFiles(uppyFiles)
-      } catch (err) {
-        this.uppy.log(err)
-      }
-    }
+    await this.uppyService.uploadDroppedItems(event.dataTransfer)
 
     this.opts.onDrop?.(event)
     this.uppyService?.publish('drop', event)
   }
 
-  // accepts the drag right away, elements inside the target that refuse it would let it reach the
-  // document otherwise, which refuses files of the operating system
+  // accepts files of the operating system right away, elements inside the target that refuse them
+  // would let them reach the document otherwise, which refuses them. drags inside the app are left
+  // to the drop targets inside, like rows and breadcrumbs
   handleDragEnter = (event: DragEvent): void => {
+    if (!isOsFileDrag(event)) {
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
   }
 
   handleDragOver = (event: DragEvent): void => {
+    if (!isOsFileDrag(event)) {
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
 

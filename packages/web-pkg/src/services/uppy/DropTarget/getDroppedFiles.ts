@@ -32,6 +32,16 @@ const getAsEntry = (item: any): ReturnType<DataTransferItem['webkitGetAsEntry']>
   return typeof item.getAsEntry === 'function' ? item.getAsEntry() : item.webkitGetAsEntry()
 }
 
+/**
+ * Whether folders of the operating system got dropped. Like the dropped files, this can only be
+ * read while the drop event gets handled.
+ */
+export function hasDroppedFolders(dataTransfer: DataTransfer) {
+  return Array.from(dataTransfer.items || [])
+    .filter((item) => item.kind === 'file')
+    .some((item) => !!getAsEntry(item)?.isDirectory)
+}
+
 async function readDirectory(
   dirEntry: FileSystemDirectoryEntry,
   queue: PQueue

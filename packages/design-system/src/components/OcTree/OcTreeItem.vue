@@ -72,7 +72,12 @@ import OcButton from '../OcButton/OcButton.vue'
 import OcIcon from '../OcIcon/OcIcon.vue'
 import OcList from '../OcList/OcList.vue'
 import OcSpinner from '../OcSpinner/OcSpinner.vue'
-import { type DragDropTarget, useDragDropTarget, useDragOverExpand } from '../../composables'
+import {
+  type DragDropTarget,
+  expandsOnDragOver,
+  useDragDropTarget,
+  useDragOverExpand
+} from '../../composables'
 import { getTreeIndent } from '../../helpers'
 import { useTreeAnnouncer } from './useTreeAnnouncer'
 import { useTreeItem } from './useTreeItem'
@@ -238,7 +243,7 @@ watch(
 )
 
 const { dragOverExpandListeners } = useDragOverExpand({
-  isAllowed: (event) => isExpandable && !!drop && (drop.expandsOnDragOver ?? drop.isAllowed)(event),
+  isAllowed: (event) => isExpandable && !!drop && expandsOnDragOver(drop, event),
   isExpanded: computed(() => isExpanded),
   expand: () => emit('expand')
 })

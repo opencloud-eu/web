@@ -19,6 +19,7 @@
     :header-position="headerPosition"
     :drag-drop="dragDrop"
     :is-draggable="isDraggable"
+    :is-drop-accepted="isResourceDrag"
     :hover="hover"
     :item-dom-selector="resourceDomSelector"
     :sort-by="sortBy"
@@ -343,7 +344,8 @@ import {
   useResourceViewHelpers,
   useRouter,
   useSideBar,
-  SortField
+  SortField,
+  isResourceDrag
 } from '../../composables'
 import ResourceListItem from './ResourceListItem.vue'
 import ResourceGhostElement from './ResourceGhostElement.vue'

@@ -18,6 +18,7 @@ import {
 } from '../../../../src/composables/piniaStores'
 import { useExtensionRegistry, useFileActions } from '../../../../src/composables'
 import {
+  resourceDragDataType,
   useCanBeOpenedWithSecureView,
   ResourceIndicator
 } from '../../../../src/composables/resources'
@@ -619,17 +620,18 @@ describe('ResourceTable', () => {
   describe('drag and drop', () => {
     const highlightClass = '!bg-role-secondary-container'
 
-    async function dragOntoFolder(props: PartialComponentProps<typeof ResourceTable>) {
+    async function dragOntoFolder(
+      props: PartialComponentProps<typeof ResourceTable>,
+      types = [resourceDragDataType]
+    ) {
       const { wrapper } = getMountedWrapper({ props, attachTo: document.body })
       const folderRow = wrapper.find('.oc-tbody-tr-documents')
-      await folderRow.trigger('dragenter', { dataTransfer: { types: [] } })
+      await folderRow.trigger('dragenter', { dataTransfer: { types } })
       const isHighlighted = folderRow.classes().includes(highlightClass)
       const dragOver = new Event('dragover', { bubbles: true, cancelable: true }) as DragEvent
-      Object.defineProperty(dragOver, 'dataTransfer', {
-        value: { types: ['application/x-opencloud-resources'] }
-      })
+      Object.defineProperty(dragOver, 'dataTransfer', { value: { types } })
       folderRow.element.dispatchEvent(dragOver)
-      await folderRow.trigger('drop', { dataTransfer: { types: [] } })
+      await folderRow.trigger('drop', { dataTransfer: { types } })
       return { wrapper, folderRow, isHighlighted, isAccepted: dragOver.defaultPrevented }
     }
 
@@ -641,6 +643,21 @@ describe('ResourceTable', () => {
       expect(isHighlighted).toBe(true)
       expect(isAccepted).toBe(true)
       expect(wrapper.emitted('fileDropped')).toEqual([['documents']])
+      wrapper.unmount()
+    })
+
+    it.each([
+      { name: 'files of the operating system', types: ['Files'] },
+      {
+        name: 'folders dragged out of a folder tree',
+        types: ['application/x-opencloud-nav-tree-folders']
+      },
+      { name: 'other drags', types: ['text/plain'] }
+    ])('ignores $name', async ({ types }) => {
+      const { wrapper, isHighlighted, isAccepted } = await dragOntoFolder({ dragDrop: true }, types)
+      expect(isHighlighted).toBe(false)
+      expect(isAccepted).toBe(false)
+      expect(wrapper.emitted('fileDropped')).toBeUndefined()
       wrapper.unmount()
     })
 

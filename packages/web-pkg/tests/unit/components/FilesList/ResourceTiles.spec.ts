@@ -386,8 +386,8 @@ describe('ResourceTiles component', () => {
       const resourceTile = wrapper.findComponent<any>('resource-tile-stub')
       expect(resourceTile.attributes('draggable')).toBe('true')
       resourceTile.vm.$emit('drop', {
-        dataTransfer: {}
-      } as DragEvent)
+        dataTransfer: { types: [resourceDragDataType] }
+      } as unknown as DragEvent)
 
       expect(wrapper.emitted('fileDropped')).toBeDefined()
     })
@@ -402,8 +402,8 @@ describe('ResourceTiles component', () => {
       resourceTile.vm.$emit('dragstart', getDragStartEvent())
       await flushPromises()
       resourceTile.vm.$emit('drop', {
-        dataTransfer: {}
-      } as DragEvent)
+        dataTransfer: { types: [resourceDragDataType] }
+      } as unknown as DragEvent)
 
       expect(wrapper.emitted('update:selectedIds')).toBeDefined()
       expect(wrapper.emitted('fileDropped')).toBeUndefined()
@@ -427,6 +427,18 @@ describe('ResourceTiles component', () => {
       },
       {
         type: 'dragenter',
+        types: ['application/x-opencloud-nav-tree-folders'],
+        dragDrop: true,
+        accepts: false
+      },
+      {
+        type: 'dragover',
+        types: ['application/x-opencloud-nav-tree-folders'],
+        dragDrop: true,
+        accepts: false
+      },
+      {
+        type: 'dragenter',
         types: ['application/x-opencloud-resources'],
         dragDrop: false,
         accepts: false
@@ -438,7 +450,7 @@ describe('ResourceTiles component', () => {
         accepts: false
       }
     ])(
-      'accepts only drags inside the app on $type, as drop target ($dragDrop), no drags from outside ($types)',
+      'accepts only drags of resources on $type, as drop target ($dragDrop), no other drags ($types)',
       ({ type, types, dragDrop, accepts }) => {
         const { wrapper } = getWrapper({
           props: { resources: spacesResources, dragDrop, isDraggable: true },

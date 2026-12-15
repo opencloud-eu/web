@@ -1,13 +1,11 @@
-/** the data types that mark drags inside the app, e.g. of resources, start with it */
-export const appDragDataTypePrefix = 'application/x-opencloud-'
+import { isAppDrag } from '@opencloud-eu/design-system/helpers'
 
 /**
  * Whether files or folders of the operating system get dragged. Browsers can add files to drags
  * inside the page as well, drags of the app itself don't count.
  */
 export function isOsFileDrag(event: DragEvent) {
-  const types = Array.from(event.dataTransfer?.types || [])
-  return types.includes('Files') && !types.some((type) => type.startsWith(appDragDataTypePrefix))
+  return (event.dataTransfer?.types || []).includes('Files') && !isAppDrag(event)
 }
 
 /**

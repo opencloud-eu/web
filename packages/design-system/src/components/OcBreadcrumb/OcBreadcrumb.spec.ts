@@ -104,9 +104,11 @@ describe('OcBreadcrumb', () => {
       { id: '2', text: 'Current folder', to: { path: '/folder/current' } }
     ]
     it.each([
-      { types: ['text/plain'], emits: true },
+      { types: ['application/x-opencloud-resources'], emits: true },
+      { types: ['application/x-opencloud-resources', 'Files'], emits: true },
+      { types: ['text/plain'], emits: false },
       { types: ['Files'], emits: false }
-    ])('emits the drop target only for drops without files ($types)', async ({ types, emits }) => {
+    ])('emits the drop target only for drags inside the app ($types)', async ({ types, emits }) => {
       const { wrapper } = getWrapper({ items: dropItems })
       await wrapper.find('.oc-breadcrumb-list-item').trigger('drop', { dataTransfer: { types } })
       expect(!!wrapper.emitted('itemDroppedBreadcrumb')).toBe(emits)
@@ -134,6 +136,41 @@ describe('OcBreadcrumb', () => {
         Object.defineProperty(event, 'dataTransfer', { value: { types } })
         wrapper.findAll('.oc-breadcrumb-list-item').at(item).element.dispatchEvent(event)
         expect(event.defaultPrevented).toBe(accepts)
+        wrapper.unmount()
+      }
+    )
+    it.each([
+      { types: ['application/x-accepted'], emits: true },
+      { types: ['text/plain'], emits: false }
+    ])(
+      'emits the drop target only for drags its owner accepts ($types)',
+      async ({ types, emits }) => {
+        const { wrapper } = getWrapper({
+          items: dropItems,
+          isDropAccepted: (event: DragEvent) =>
+            event.dataTransfer.types.includes('application/x-accepted')
+        })
+        await wrapper.find('.oc-breadcrumb-list-item').trigger('drop', { dataTransfer: { types } })
+        expect(!!wrapper.emitted('itemDroppedBreadcrumb')).toBe(emits)
+      }
+    )
+    it.each(['dragenter', 'dragover'])(
+      'accepts no drags inside the app on %s that its owner does not accept',
+      (type) => {
+        const { wrapper } = getWrapper(
+          {
+            items: dropItems,
+            isDropAccepted: (event: DragEvent) =>
+              event.dataTransfer.types.includes('application/x-opencloud-resources')
+          },
+          { attachTo: document.body }
+        )
+        const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent
+        Object.defineProperty(event, 'dataTransfer', {
+          value: { types: ['application/x-opencloud-other'] }
+        })
+        wrapper.find('.oc-breadcrumb-list-item').element.dispatchEvent(event)
+        expect(event.defaultPrevented).toBe(false)
         wrapper.unmount()
       }
     )
