@@ -29,15 +29,8 @@ function createMockWindow(readyState: DocumentReadyState = 'complete') {
       append: vi.fn()
     },
     close: vi.fn(),
-    createElement: vi.fn((tag: string) => {
-      if (tag === 'style') {
-        return { textContent: '' }
-      }
-      if (tag === 'div') {
-        return { innerHTML: '' }
-      }
-      return {}
-    })
+    createElement: (tag: string) => document.createElement(tag),
+    importNode: (node: Node, deep: boolean) => document.importNode(node, deep)
   }
 
   return {
@@ -177,6 +170,22 @@ describe('printEditorContent', () => {
 
     const { innerHTML } = mockWindow.document.body.append.mock.calls[0][0]
     expect(innerHTML).toContain('<code class="language-mermaid">invalid</code>')
+  })
+
+  it('passes rendered diagrams on as nodes instead of parsing their html again', async () => {
+    const mockWindow = createMockWindow()
+    windowOpenSpy.mockReturnValue(mockWindow as any)
+    renderMermaidMock.mockResolvedValue('<svg id="diagram"></svg>')
+    const innerHTMLSetter = vi.spyOn(Element.prototype, 'innerHTML', 'set')
+
+    await printEditorContent(
+      createEditor('<p>text</p><pre><code class="language-mermaid">pie</code></pre>'),
+      'My document'
+    )
+
+    // only the diagram itself gets parsed, once
+    expect(innerHTMLSetter.mock.calls).toEqual([['<svg id="diagram"></svg>']])
+    innerHTMLSetter.mockRestore()
   })
 
   it('returns early when window.open fails', async () => {
