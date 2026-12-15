@@ -3,11 +3,9 @@ import { mockDeep } from 'vitest-mock-extended'
 import {
   AppLoadingSpinner,
   ClientService,
-  getSpaceVaultClaim,
   hasVaultExtension,
   queryItemAsString,
   useAppDefaults,
-  VaultClaim,
   useMessages,
   useSpacesStore,
   ViewOptions,
@@ -32,8 +30,7 @@ vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   queryItemAsString: vi.fn(),
   useAppDefaults: vi.fn(),
-  hasVaultExtension: vi.fn(),
-  getSpaceVaultClaim: vi.fn()
+  hasVaultExtension: vi.fn()
 }))
 vi.mocked(useAppDefaults).mockImplementation(() => useAppDefaultsMock({}))
 
@@ -211,7 +208,6 @@ describe('Spaces view', () => {
   describe('filter for end-to-end encrypted spaces', () => {
     afterEach(() => {
       vi.mocked(hasVaultExtension).mockReset()
-      vi.mocked(getSpaceVaultClaim).mockReset()
       vi.mocked(queryItemAsString).mockReset()
     })
 
@@ -233,11 +229,13 @@ describe('Spaces view', () => {
 
     it('drops the selected spaces it hides, so batch actions do not act on them', async () => {
       vi.mocked(hasVaultExtension).mockReturnValue(true)
-      vi.mocked(getSpaceVaultClaim).mockImplementation((_registry, space) =>
-        space?.id === 'vault' ? ({ vaultRoot: '/' } as VaultClaim) : null
-      )
-      const vault = { id: 'vault', name: 'vault' } as SpaceResource
-      const plain = { id: 'plain', name: 'plain' } as SpaceResource
+      const vault = {
+        id: 'vault',
+        name: 'vault',
+        driveType: 'project',
+        isInVault: true
+      } as SpaceResource
+      const plain = { id: 'plain', name: 'plain', driveType: 'project' } as SpaceResource
       vi.mocked(queryItemAsString).mockImplementation((value) => value as string)
       const currentRoute = reactive({ name: 'spaces', path: '/', query: {}, meta: {} })
       getWrapper({
@@ -254,8 +252,7 @@ describe('Spaces view', () => {
       expect(useSpaceSettingsStore().selectedSpaces.map(({ id }) => id)).toEqual(['vault'])
 
       // a selected space that stops being encrypted gets hidden as well
-      vi.mocked(getSpaceVaultClaim).mockReturnValue(null)
-      useSpaceSettingsStore().setSelectedSpaces([{ ...vault }])
+      useSpaceSettingsStore().setSelectedSpaces([{ ...vault, isInVault: false }])
       await flushPromises()
       expect(useSpaceSettingsStore().selectedSpaces).toEqual([])
     })

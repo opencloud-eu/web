@@ -87,8 +87,8 @@ import {
   useSideBar,
   useSpacesStore,
   AppLoadingSpinner,
-  getSpaceVaultClaim,
   hasVaultExtension,
+  isVaultSpaceResource,
   ItemFilterToggle,
   queryItemAsString,
   useExtensionRegistry,
@@ -281,15 +281,14 @@ watch(
 
 // batch actions act on the selection, so it must not keep spaces the filter hides,
 // also when a selected space stops being end-to-end encrypted while the filter is on
-const isEncrypted = (space: SpaceResource) => !!getSpaceVaultClaim(extensionRegistry, space)
 watch(
   () =>
     unref(isEncryptionAvailable) &&
     unref(encryptedOnly) &&
-    unref(selectedSpaces).some((space) => !isEncrypted(space)),
+    unref(selectedSpaces).some((space) => !isVaultSpaceResource(space)),
   (hidesSelectedSpaces) => {
     if (hidesSelectedSpaces) {
-      spaceSettingsStore.setSelectedSpaces(unref(selectedSpaces).filter(isEncrypted))
+      spaceSettingsStore.setSelectedSpaces(unref(selectedSpaces).filter(isVaultSpaceResource))
     }
   },
   { immediate: true }

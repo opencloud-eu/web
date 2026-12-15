@@ -129,11 +129,10 @@ import {
   useSideBar,
   NoContentMessage,
   createVirtualCursorElement,
-  getSpaceVaultClaim,
+  isVaultSpaceResource,
   ProcessorType,
   ResourceIndicator,
   SpaceImage,
-  useExtensionRegistry,
   useLoadPreview,
   useResourceIndicators,
   VAULT_LOCKED_INDICATOR_TYPE,
@@ -208,12 +207,9 @@ function filter(spaces: SpaceResource[], filterTerm: string) {
   return searchEngine.search(escapeFuseQuery(filterTerm)).map((r) => r.item)
 }
 
-const extensionRegistry = useExtensionRegistry()
-const isEncrypted = (space: SpaceResource) => !!getSpaceVaultClaim(extensionRegistry, space)
-
 const filteredSpaces = computed(() => {
   const spacesMatchingTerm = filter(unref(spaces), filterTerm)
-  return encryptedOnly ? spacesMatchingTerm.filter(isEncrypted) : spacesMatchingTerm
+  return encryptedOnly ? spacesMatchingTerm.filter(isVaultSpaceResource) : spacesMatchingTerm
 })
 
 function sortableMembers(permissions: unknown[]) {
@@ -307,7 +303,7 @@ function getStatusIndicators(space: SpaceResource): ResourceIndicator[] {
   const indicators = getIndicators({ space, resource: space }).filter(
     ({ type }) => !vaultSessionIndicatorTypes.includes(type)
   )
-  if (isEncrypted(space)) {
+  if (isVaultSpaceResource(space)) {
     // next to the enabled or disabled tag, the other tag of a space, or at the end without one
     const stateIndex = indicators.findIndex(({ type }) => spaceStateIndicatorTypes.includes(type))
     const position = stateIndex === -1 ? indicators.length : stateIndex + 1

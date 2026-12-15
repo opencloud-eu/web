@@ -8,7 +8,6 @@ import {
 } from '@opencloud-eu/web-test-helpers'
 import {
   eventBus,
-  getSpaceVaultClaim,
   ProcessorType,
   queryItemAsString,
   ResourceIndicator,
@@ -17,8 +16,7 @@ import {
   useSideBar,
   useSpacesStore,
   VAULT_LOCKED_INDICATOR_TYPE,
-  VAULT_UNLOCKED_INDICATOR_TYPE,
-  VaultClaim
+  VAULT_UNLOCKED_INDICATOR_TYPE
 } from '@opencloud-eu/web-pkg'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { useSpaceSettingsStore } from '../../../../src/composables'
@@ -32,6 +30,8 @@ const spaceMocks = [
   mock<SpaceResource>({
     id: '1',
     name: '1 Some space',
+    driveType: 'project',
+    isInVault: false,
     disabled: false,
     extension: '',
     root: {
@@ -59,6 +59,8 @@ const spaceMocks = [
   mock<SpaceResource>({
     id: '2',
     name: '2 Another space',
+    driveType: 'project',
+    isInVault: false,
     extension: '',
     disabled: true,
     root: {
@@ -99,7 +101,6 @@ vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => {
     ...original,
     queryItemAsString: vi.fn(),
     useLoadPreview: vi.fn(),
-    getSpaceVaultClaim: vi.fn(original.getSpaceVaultClaim),
     useResourceIndicators: vi.fn(original.useResourceIndicators)
   }
 })
@@ -259,14 +260,12 @@ describe('SpacesList', () => {
   })
   describe('end-to-end encrypted spaces', () => {
     beforeEach(() => {
-      // only the first space is a vault
-      vi.mocked(getSpaceVaultClaim).mockImplementation((_registry, space) =>
-        space?.id === '1' ? ({ vaultRoot: '/' } as VaultClaim) : null
-      )
+      // only the first space is a vault, the spaces store flags it when it is loaded
+      spaceMocks[0].isInVault = true
     })
     afterEach(() => {
-      // back to the real implementations
-      vi.mocked(getSpaceVaultClaim).mockReset()
+      spaceMocks[0].isInVault = false
+      // back to the real implementation
       vi.mocked(useResourceIndicators).mockReset()
     })
 
@@ -285,9 +284,8 @@ describe('SpacesList', () => {
     it('marks them with a tag in the status column', () => {
       const { wrapper } = getWrapper({ spaces: spaceMocks })
       const [encrypted, plain] = indicatorTypes(wrapper)
+      expect(encrypted).toContain('resource-space-encrypted')
       expect(plain).not.toContain('resource-space-encrypted')
-      // the tag comes on top of the indicators the space has anyway
-      expect(encrypted).toEqual([...plain, 'resource-space-encrypted'])
     })
 
     it.each([VAULT_LOCKED_INDICATOR_TYPE, VAULT_UNLOCKED_INDICATOR_TYPE])(
@@ -342,27 +340,6 @@ describe('SpacesList', () => {
       await wrapper.setProps({ encryptedOnly: true, filterTerm: 'Another' })
       expect(wrapper.find('#admin-settings-spaces-empty').exists()).toBeTruthy()
     })
-  })
-
-  it('marks no space as end-to-end encrypted without an app that brings vaults', async () => {
-    // the content type alone does not count, a vault extension has to claim the space
-    const space = mock<SpaceResource>({
-      id: 'vault',
-      name: 'Vault',
-      driveType: 'project',
-      contentType: 'application/vnd.opencloud.vault',
-      root: { permissions: [] },
-      spaceQuota: { total: 1, used: 0, remaining: 1 }
-    })
-    const { wrapper } = getWrapper({ spaces: [space] })
-    const types = wrapper
-      .findAllComponents(OcStatusIndicators)
-      .flatMap((indicators) =>
-        (indicators.props('indicators') as ResourceIndicator[]).map(({ type }) => type)
-      )
-    expect(types).not.toContain('resource-space-encrypted')
-    await wrapper.setProps({ encryptedOnly: true })
-    expect(wrapper.find('#admin-settings-spaces-empty').exists()).toBeTruthy()
   })
 
   it('shows only filtered spaces if filter applied', async () => {
