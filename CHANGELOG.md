@@ -4,7 +4,31 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @mammuth, @tammi-23, @treee111, @v-scharf
+@AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @mammuth, @nikof7, @tammi-23, @treee111, @v-scharf
+
+### 📈 Enhancement
+
+- feat(preview): open camera raws that have a server preview [[#4837](https://github.com/opencloud-eu/web/pull/4837)]
+- perf(design-system): render only the tree nodes a change concerns [[#4817](https://github.com/opencloud-eu/web/pull/4817)]
+- feat(design-system): make OcSelect generic [[#4809](https://github.com/opencloud-eu/web/pull/4809)]
+- feat(design-system): make OcTree generic [[#4804](https://github.com/opencloud-eu/web/pull/4804)]
+- feat(yjs): let only one writer per room autosave [[#4773](https://github.com/opencloud-eu/web/pull/4773)]
+- feat: improve OCM invitations and show the instance of external users [[#4736](https://github.com/opencloud-eu/web/pull/4736)]
+- feat(design-system): render an OcTree from data [[#4800](https://github.com/opencloud-eu/web/pull/4800)]
+- feat: show an error screen when the user context can't be initialized [[#4763](https://github.com/opencloud-eu/web/pull/4763)]
+- feat(design-system): add OcTree [[#4764](https://github.com/opencloud-eu/web/pull/4764)]
+- feat: tag length limit, colored tags and an overflow popover for tags [[#4692](https://github.com/opencloud-eu/web/pull/4692)]
+- feat: show in the app store if an app requires additional setup [[#4793](https://github.com/opencloud-eu/web/pull/4793)]
+- feat: close the right sidebar when switching apps [[#4792](https://github.com/opencloud-eu/web/pull/4792)]
+- feat: show the App Store to every signed-in user [[#4791](https://github.com/opencloud-eu/web/pull/4791)]
+- feat: report own resource changes and finished transfers on the event bus [[#4779](https://github.com/opencloud-eu/web/pull/4779)]
+- feat: make the top bar logo link configurable via theme [[#4787](https://github.com/opencloud-eu/web/pull/4787)]
+- feat: set browser theme-color from the active theme [[#4785](https://github.com/opencloud-eu/web/pull/4785)]
+- feat: show error on login page when login fails [[#4783](https://github.com/opencloud-eu/web/pull/4783)]
+- feat: show the login state of users as a status badge [[#4776](https://github.com/opencloud-eu/web/pull/4776)]
+- feat: let the sidebar get wider by dragging its edge [[#4743](https://github.com/opencloud-eu/web/pull/4743)]
+- feat: add undo to the move action and name the target folder in copy and move toasts [[#4739](https://github.com/opencloud-eu/web/pull/4739)]
+- feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
 
 ### 🐛 Bug Fixes
 
@@ -28,29 +52,6 @@
 ### 📚 Documentation
 
 - docs(design-system): render the API tables with the page [[#4830](https://github.com/opencloud-eu/web/pull/4830)]
-
-### 📈 Enhancement
-
-- perf(design-system): render only the tree nodes a change concerns [[#4817](https://github.com/opencloud-eu/web/pull/4817)]
-- feat(design-system): make OcSelect generic [[#4809](https://github.com/opencloud-eu/web/pull/4809)]
-- feat(design-system): make OcTree generic [[#4804](https://github.com/opencloud-eu/web/pull/4804)]
-- feat(yjs): let only one writer per room autosave [[#4773](https://github.com/opencloud-eu/web/pull/4773)]
-- feat: improve OCM invitations and show the instance of external users [[#4736](https://github.com/opencloud-eu/web/pull/4736)]
-- feat(design-system): render an OcTree from data [[#4800](https://github.com/opencloud-eu/web/pull/4800)]
-- feat: show an error screen when the user context can't be initialized [[#4763](https://github.com/opencloud-eu/web/pull/4763)]
-- feat(design-system): add OcTree [[#4764](https://github.com/opencloud-eu/web/pull/4764)]
-- feat: tag length limit, colored tags and an overflow popover for tags [[#4692](https://github.com/opencloud-eu/web/pull/4692)]
-- feat: show in the app store if an app requires additional setup [[#4793](https://github.com/opencloud-eu/web/pull/4793)]
-- feat: close the right sidebar when switching apps [[#4792](https://github.com/opencloud-eu/web/pull/4792)]
-- feat: show the App Store to every signed-in user [[#4791](https://github.com/opencloud-eu/web/pull/4791)]
-- feat: report own resource changes and finished transfers on the event bus [[#4779](https://github.com/opencloud-eu/web/pull/4779)]
-- feat: make the top bar logo link configurable via theme [[#4787](https://github.com/opencloud-eu/web/pull/4787)]
-- feat: set browser theme-color from the active theme [[#4785](https://github.com/opencloud-eu/web/pull/4785)]
-- feat: show error on login page when login fails [[#4783](https://github.com/opencloud-eu/web/pull/4783)]
-- feat: show the login state of users as a status badge [[#4776](https://github.com/opencloud-eu/web/pull/4776)]
-- feat: let the sidebar get wider by dragging its edge [[#4743](https://github.com/opencloud-eu/web/pull/4743)]
-- feat: add undo to the move action and name the target folder in copy and move toasts [[#4739](https://github.com/opencloud-eu/web/pull/4739)]
-- feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
 
 ### 📦️ Dependencies
 
