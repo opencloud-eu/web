@@ -1,6 +1,5 @@
 import { computed, ComputedRef } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { isProjectSpaceResource, Resource } from '@opencloud-eu/web-client'
 import {
   AppNavigationItemDrop,
   FileActionOptions,
@@ -11,7 +10,7 @@ import {
   useSpacesStore
 } from '@opencloud-eu/web-pkg'
 import { canRunFileAction, getRegisteredFileAction } from '../../helpers/fileActionExtensions'
-import { getNavTreeDropRefusalMessage, isNavTreeDrag } from '../../helpers/sidebarNavTreeDrop'
+import { isNavTreeDrag } from '../../helpers/sidebarNavTreeDrop'
 import { deleteFileActionExtensionId } from '../extensions/useFileActions'
 import { useNavTreeDrop } from './useNavTreeDrop'
 
@@ -32,46 +31,17 @@ export function usePersonalNavItemDrop(): ComputedRef<AppNavigationItemDrop | un
 }
 
 /**
- * The Spaces nav item is no drop target, but explains that items not all of one project space
- * can't go into it. It expands while a drag that could go into their space rests on it, or files
- * of the operating system, which could go into any space.
+ * The Spaces nav item is no drop target and shows no hint. It expands while a drag the trees accept
+ * rests on it, so the spaces below it can take the drop.
  */
 export function useSpacesNavItemDrop(): AppNavigationItemDrop {
-  const { $gettext } = useGettext()
-  const spacesStore = useSpacesStore()
-  const { getDropTarget, getDraggedResources } = useNavTreeDrop()
-
-  // items can only be moved within their space, so they all have to be of the same project space
-  function getSourceProjectSpace(resources: Resource[]) {
-    const spaceIds = new Set(resources.map(({ storageId }) => storageId))
-    if (spaceIds.size !== 1) {
-      return undefined
-    }
-    const space = spacesStore.spaces.find(({ id }) => spaceIds.has(id))
-    return isProjectSpaceResource(space) ? space : undefined
-  }
+  const { getDraggedResources } = useNavTreeDrop()
 
   function expandsOnDragOver(event: DragEvent) {
-    if (isOsFileDrag(event)) {
-      return true
-    }
-    const source = getDraggedResources(event)
-    const space = source && getSourceProjectSpace(source)
-    if (!space) {
-      return false
-    }
-    return getDropTarget({ space, resource: space }).expandsOnDragOver(event)
+    return !!getDraggedResources(event) || isOsFileDrag(event)
   }
 
-  function notAllowedMessage(event: DragEvent) {
-    const source = getDraggedResources(event)
-    if (!source || getSourceProjectSpace(source)) {
-      return ''
-    }
-    return getNavTreeDropRefusalMessage('otherSpace', $gettext)
-  }
-
-  return { isAllowed: () => false, handler: () => undefined, notAllowedMessage, expandsOnDragOver }
+  return { isAllowed: () => false, handler: () => undefined, expandsOnDragOver }
 }
 
 /**
