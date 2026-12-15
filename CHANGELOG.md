@@ -4,10 +4,11 @@
 
 ### ❤️ Thanks to all contributors! ❤️
 
-@AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @mammuth, @nikof7, @tammi-23, @treee111, @v-scharf
+@AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @mammuth, @nikof7, @suse-coder, @tammi-23, @treee111, @v-scharf
 
 ### 📈 Enhancement
 
+- feat(admin-settings): show which spaces are end-to-end encrypted [[#4772](https://github.com/opencloud-eu/web/pull/4772)]
 - feat(design-system): load the nodes of a tree with a function [[#4838](https://github.com/opencloud-eu/web/pull/4838)]
 - feat: add an expandable folder tree to the sidebar nav [[#4662](https://github.com/opencloud-eu/web/pull/4662)]
 - feat(preview): open camera raws that have a server preview [[#4837](https://github.com/opencloud-eu/web/pull/4837)]
