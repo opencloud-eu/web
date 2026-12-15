@@ -8,6 +8,7 @@
 
 ### 📈 Enhancement
 
+- feat: add an expandable folder tree to the sidebar nav [[#4662](https://github.com/opencloud-eu/web/pull/4662)]
 - feat(preview): open camera raws that have a server preview [[#4837](https://github.com/opencloud-eu/web/pull/4837)]
 - perf(design-system): render only the tree nodes a change concerns [[#4817](https://github.com/opencloud-eu/web/pull/4817)]
 - feat(design-system): make OcSelect generic [[#4809](https://github.com/opencloud-eu/web/pull/4809)]
