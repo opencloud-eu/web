@@ -9,7 +9,7 @@ import {
   useExtensionRegistry
 } from '../../../src'
 import { mock } from 'vitest-mock-extended'
-import { h } from 'vue'
+import { h, SetupContext } from 'vue'
 
 const selectors = {
   target: '[data-testid="custom-component-target"]'
@@ -73,6 +73,42 @@ describe('CustomComponentTarget', () => {
     expect(JSON.parse(wrapper.get(selectors.target).text())).toEqual({ own: 'value', progress: 40 })
   })
 
+  it('passes its slots on to the components', () => {
+    const extension = mock<CustomComponentExtension>({
+      id: 'custom-1',
+      type: 'customComponent',
+      extensionPointIds: [mockExtensionPointSingle.id],
+      content: (_: unknown, { slots }: SetupContext) => [
+        h('p', { 'data-testid': 'custom-component-target' }, slots.label?.({ percent: 40 }))
+      ]
+    })
+    const { wrapper } = getWrapper({
+      extensionPoint: mockExtensionPointSingle,
+      extensions: [extension],
+      slots: { label: ({ percent }: { percent: number }) => `${percent} %` }
+    })
+
+    expect(wrapper.get(selectors.target).text()).toBe('40 %')
+  })
+
+  it('passes its attributes on to the components', () => {
+    const extensionMocks = ['custom-1', 'custom-2'].map((id) =>
+      mock<CustomComponentExtension>({
+        id,
+        type: 'customComponent',
+        extensionPointIds: [mockExtensionPointMulti.id],
+        content: () => h('p', { 'data-testid': 'custom-component-target' })
+      })
+    )
+    const { wrapper } = getWrapper({
+      extensionPoint: mockExtensionPointMulti,
+      extensions: extensionMocks,
+      attrs: { class: 'from-the-place' }
+    })
+
+    expect(wrapper.findAll(`${selectors.target}.from-the-place`).length).toBe(2)
+  })
+
   describe('multiple extensions match the extension point', () => {
     describe('extension point allows only 1 extension', () => {
       it('renders 1 component, respecting the user preference', () => {
@@ -110,12 +146,16 @@ function getWrapper({
   extensionPoint,
   extensions,
   preference,
-  componentProps
+  componentProps,
+  slots,
+  attrs
 }: {
   extensionPoint: ExtensionPoint<Extension>
   extensions: Extension[]
   preference?: ExtensionPreferenceItem
   componentProps?: Record<string, unknown>
+  slots?: Record<string, (props: any) => string>
+  attrs?: Record<string, unknown>
 }) {
   const plugins = defaultPlugins()
 
@@ -134,6 +174,8 @@ function getWrapper({
         extensionPoint,
         componentProps
       },
+      slots,
+      attrs,
       global: {
         plugins,
         mocks,
