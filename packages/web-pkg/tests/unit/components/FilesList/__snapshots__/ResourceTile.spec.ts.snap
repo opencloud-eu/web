@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`OcTile component > renders default space correctly 1`] = `
-"<oc-card-stub tag="div" titletag="h2" headerclass="" bodyclass="p-0 flex flex-col" footerclass="" class="oc-tile-card flex flex-col h-full shadow-none [&amp;.item-accentuated]:bg-role-secondary-container bg-role-surface-container hover:bg-role-surface-container-highest outline outline-role-surface-container-highest" data-item-id="1">
+"<oc-card-stub tag="div" titletag="h2" headerclass="" bodyclass="p-0 flex flex-col" footerclass="" class="oc-tile-card flex flex-col h-full shadow-none bg-role-surface-container hover:bg-role-surface-container-highest [&amp;.item-accentuated]:bg-role-surface-container-highest outline outline-role-surface-container-highest" data-item-id="1">
   <div class="relative flex w-full">
     <!-- a sibling of the link, interactive elements must not be nested inside it -->
     <div class="z-10 absolute top-0 inset-s-0 [&amp;_input]:not-[.oc-checkbox-checked]:bg-role-surface"></div>
@@ -30,7 +30,7 @@ exports[`OcTile component > renders default space correctly 1`] = `
 `;
 
 exports[`OcTile component > renders disabled space correctly 1`] = `
-"<oc-card-stub tag="div" titletag="h2" headerclass="" bodyclass="p-0 flex flex-col" footerclass="" class="oc-tile-card flex flex-col h-full shadow-none [&amp;.item-accentuated]:bg-role-secondary-container bg-role-surface-container hover:bg-role-surface-container-highest outline outline-role-surface-container-highest oc-tile-card-disabled opacity-70 grayscale-60 pointer-events-none" data-item-id="1">
+"<oc-card-stub tag="div" titletag="h2" headerclass="" bodyclass="p-0 flex flex-col" footerclass="" class="oc-tile-card flex flex-col h-full shadow-none bg-role-surface-container hover:bg-role-surface-container-highest [&amp;.item-accentuated]:bg-role-surface-container-highest outline outline-role-surface-container-highest oc-tile-card-disabled opacity-70 grayscale-60 pointer-events-none" data-item-id="1">
   <div class="relative flex w-full">
     <!-- a sibling of the link, interactive elements must not be nested inside it -->
     <div class="z-10 absolute top-0 inset-s-0 [&amp;_input]:not-[.oc-checkbox-checked]:bg-role-surface"></div>

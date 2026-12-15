@@ -461,7 +461,9 @@ const handleSort = (field: FieldType) => {
   .oc-table-hover tr {
     @apply transition-colors duration-200 ease-in-out;
   }
-  .item-accentuated,
+  .item-accentuated {
+    @apply bg-role-surface-container;
+  }
   .oc-table-highlighted,
   .oc-table .highlightedDropTarget {
     @apply bg-role-secondary-container;

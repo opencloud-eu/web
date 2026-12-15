@@ -2,12 +2,12 @@
   <oc-card
     ref="observerTarget"
     body-class="p-0 flex flex-col"
-    class="oc-tile-card flex flex-col h-full shadow-none [&.item-accentuated]:bg-role-secondary-container"
+    class="oc-tile-card flex flex-col h-full shadow-none"
     :data-item-id="resource.id"
     :class="{
       'oc-tile-card-selected bg-role-secondary-container outline-2 outline-role-outline':
         isResourceSelected,
-      'bg-role-surface-container hover:bg-role-surface-container-highest outline outline-role-surface-container-highest':
+      'bg-role-surface-container hover:bg-role-surface-container-highest [&.item-accentuated]:bg-role-surface-container-highest outline outline-role-surface-container-highest':
         !isResourceSelected,
       'oc-tile-card-disabled opacity-70 grayscale-60 pointer-events-none': isResourceDisabled,
       'state-trashed [&_.tile-preview]:opacity-80 [&_.tile-default-image_svg]:opacity-80 [&_.tile-preview]:grayscale [&_.tile-default-image_svg]:grayscale':
