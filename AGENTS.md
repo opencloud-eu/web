@@ -90,7 +90,12 @@ Enforced via ESLint (`packages/eslint-config`). Run `pnpm lint` to check.
 
 #### Accessibility
 
-Whenever you add or change markup, always verify that the result is accessible, since no lint rule checks this. Interactive elements must be real buttons, links or form controls, or have the matching ARIA role, be focusable and handle the keyboard. Form controls need a label, images an `alt` text, and headings and links accessible text. Dialogs, drawers and drops must be closable with Escape. Don't put click or hover handlers on plain elements unless a nested or parent element already provides the same function by keyboard.
+Whenever you add or change markup, verify that the result is accessible. No lint rule checks this.
+
+- **Interactive elements** – use real buttons, links or form controls. Otherwise add the matching ARIA role, make the element focusable and handle the keyboard.
+- **Text alternatives** – form controls need a label, images an `alt` text, headings and links accessible text.
+- **Escape** – dialogs, drawers and drops must close on Escape.
+- **Click and hover handlers** – don't put them on plain elements, unless a nested or parent element already offers the same function by keyboard.
 
 ## Testing
 
