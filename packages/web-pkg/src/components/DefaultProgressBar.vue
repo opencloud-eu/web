@@ -13,15 +13,9 @@
 </template>
 
 <script setup lang="ts">
-const {
-  progress = null,
-  active = false,
-  updateInterval = undefined
-} = defineProps<{
-  progress?: number | null
-  active?: boolean
-  updateInterval?: number
-}>()
+import { ProgressBarProps } from '../extensionPoints'
+
+const { progress, active, updateInterval = undefined } = defineProps<ProgressBarProps>()
 </script>
 <style>
 #oc-default-progress-bar .oc-progress-indeterminate-first {

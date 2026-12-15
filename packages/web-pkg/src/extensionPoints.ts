@@ -14,11 +14,18 @@ export const resourceIndicatorExtensionPoint: ExtensionPoint<ResourceIndicatorEx
   multiple: true
 }
 
+export type ProgressBarProps = {
+  /** 0 to 100, `null` while there is no progress to tell */
+  progress: number | null
+  active: boolean
+  /** how often the progress is told, in milliseconds, when it is told at a steady pace */
+  updateInterval?: number
+}
+
 /**
- * The progress bar the user picked. Its component gets `progress` (0 to 100, `null` while there is
- * no progress to tell) and `active` as props, and `updateInterval` (milliseconds) when the progress
- * is told at a steady pace. Apps show it for a progress of their own with `CustomComponentTarget`
- * and hand these over as its `componentProps`.
+ * The progress bar the user picked. Its component gets `ProgressBarProps` as props. Apps show it
+ * for a progress of their own with `CustomComponentTarget` and hand the props over as its
+ * `componentProps`.
  *
  * A place that puts the bar on top of a top bar, like the one at the upper edge of the window does
  * with the header, sets the CSS variable `--oc-progress-bar-topbar-offset-y` to the height of that

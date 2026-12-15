@@ -1,6 +1,7 @@
 import DefaultProgressBar from '../../../src/components/DefaultProgressBar.vue'
 import { defaultPlugins, shallowMount } from '@opencloud-eu/web-test-helpers'
 import { OcProgress } from '@opencloud-eu/design-system/components'
+import { ProgressBarProps } from '../../../src'
 
 const selectors = {
   defaultProgressBar: '#oc-default-progress-bar',
@@ -9,16 +10,16 @@ const selectors = {
 
 describe('DefaultProgressBar', () => {
   it('should not render when not active', () => {
-    const { wrapper } = getWrapper()
+    const { wrapper } = getWrapper({ active: false, progress: null })
     expect(wrapper.find(selectors.defaultProgressBar).exists()).toBeFalsy()
   })
   it('should render when active', () => {
-    const { wrapper } = getWrapper({ active: true })
+    const { wrapper } = getWrapper({ active: true, progress: null })
     expect(wrapper.find(selectors.defaultProgressBar).exists()).toBeTruthy()
   })
   describe('indeterminate', () => {
     it('progress bar should be in indeterminate when no progress given', () => {
-      const { wrapper } = getWrapper({ active: true })
+      const { wrapper } = getWrapper({ active: true, progress: null })
       expect(
         wrapper.findComponent<typeof OcProgress>(selectors.progressStub).props('indeterminate')
       ).toBeTruthy()
@@ -47,9 +48,7 @@ describe('DefaultProgressBar', () => {
   })
 })
 
-function getWrapper(
-  props: { active?: boolean; progress?: number | null; updateInterval?: number } = {}
-) {
+function getWrapper(props: ProgressBarProps) {
   return {
     wrapper: shallowMount(DefaultProgressBar, {
       props,
