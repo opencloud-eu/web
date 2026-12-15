@@ -46,7 +46,8 @@ import {
   toRef,
   onMounted,
   useTemplateRef,
-  onBeforeUnmount
+  onBeforeUnmount,
+  watch
 } from 'vue'
 import { useTask } from 'vue-concurrency'
 import { useGettext } from 'vue3-gettext'
@@ -81,8 +82,8 @@ import { useCollaboraPostMessages } from './composables'
 
 const iframeAllow = 'camera *; clipboard-read *; clipboard-write *'
 
-const { space, resource, isReadOnly } =
-  defineProps<Pick<AppWrapperSlotProps, 'space' | 'resource' | 'isReadOnly'>>()
+const { space, resource, isReadOnly, isProcessing } =
+  defineProps<Pick<AppWrapperSlotProps, 'space' | 'resource' | 'isReadOnly' | 'isProcessing'>>()
 
 const emit = defineEmits<{
   (e: 'save'): void
@@ -255,6 +256,10 @@ const catchClickMicrosoftEdit = (event: MessageEvent) => {
   if (!isMessageFromIframe(event, unref(appIframeRef))) {
     return
   }
+  // switches to editing once the processing finished
+  if (isProcessing) {
+    return
+  }
 
   try {
     if (JSON.parse(event.data)?.MessageId === 'UI_Edit') {
@@ -297,7 +302,7 @@ onBeforeUnmount(() => {
   }
 })
 
-async function loadApp() {
+async function getViewMode() {
   let viewMode = 'read'
 
   if (isShareSpaceResource(space)) {
@@ -328,8 +333,25 @@ async function loadApp() {
   ) {
     viewMode = 'view'
   }
-  loadAppUrl.perform(viewMode)
+  return viewMode
+}
+
+async function loadApp() {
+  loadAppUrl.perform(await getViewMode())
 }
 
 loadApp()
+
+// the file was opened read-only while it was being processed
+watch(
+  () => isProcessing,
+  async (processing, wasProcessing) => {
+    if (processing || !wasProcessing) {
+      return
+    }
+    if ((await getViewMode()) === 'write') {
+      loadAppUrl.perform('write')
+    }
+  }
+)
 </script>
