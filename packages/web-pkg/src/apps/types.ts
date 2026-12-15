@@ -142,6 +142,7 @@ export interface ApplicationInformation {
   extensions?: ApplicationFileExtension[]
   defaultExtension?: string
   translations?: Translations | ApplicationTranslationLoaders
+  sidebarNavHeading?: boolean
 }
 
 /**

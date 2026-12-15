@@ -1,4 +1,5 @@
 import {
+  ApplicationInformation,
   useExtensionRegistry,
   CustomComponentExtension,
   Extension,
@@ -95,6 +96,31 @@ describe('OcSidebarNav', () => {
       })
       expect(wrapper.find('[data-testid="extension-main"]').exists()).toBeFalsy()
       expect(wrapper.find('[data-testid="extension-bottom"]').exists()).toBeFalsy()
+    })
+  })
+
+  describe('heading', () => {
+    const photos = { id: 'photos', name: 'Photos', icon: 'image', sidebarNavHeading: true }
+
+    it('shows the icon and the name of an app that asks for it', () => {
+      const { wrapper } = getWrapper({ route: '/photos/timeline', apps: { photos } })
+      expect(wrapper.find('h2').text()).toBe('Photos')
+    })
+    it('leaves it out for apps that do not ask for it', () => {
+      const { wrapper } = getWrapper({
+        route: '/photos/timeline',
+        apps: { photos: { ...photos, sidebarNavHeading: undefined } }
+      })
+      expect(wrapper.find('h2').exists()).toBe(false)
+    })
+    it('gives way to an extension of the top extension point', () => {
+      const { wrapper } = getWrapper({
+        route: '/photos/timeline',
+        apps: { photos },
+        extensions: [createExtensionMock('test-top-extension', 'app.photos.sidebar-nav.top')]
+      })
+      expect(wrapper.find('[data-testid="extension-top"]').exists()).toBe(true)
+      expect(wrapper.find('h2').exists()).toBe(false)
     })
   })
 
@@ -219,7 +245,8 @@ function getWrapper({
   backendStatus = { productversion: '3.5.0' },
   navItems = sidebarNavItemFixtures as NavItem[],
   floatingActionButton = undefined as FloatingActionButtonExtension,
-  stubItems = true
+  stubItems = true,
+  apps = {} as Record<string, ApplicationInformation>
 } = {}) {
   const mocks = defaultComponentMocks({ currentRoute: mock({ path: route }) })
 
@@ -235,7 +262,8 @@ function getWrapper({
       },
       configState: {
         options: configOptions
-      }
+      },
+      appsState: { apps }
     }
   })
 

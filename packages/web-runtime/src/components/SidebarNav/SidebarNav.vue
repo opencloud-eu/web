@@ -5,7 +5,8 @@
     class="bg-role-surface-container z-40 flex flex-col rounded-s-xl overflow-hidden max-w-[230px] min-w-[230px]"
     :style="draggedWidth"
   >
-    <custom-component-target :extension-point="dynamicExtensionPointTop" />
+    <custom-component-target v-if="hasTopExtension" :extension-point="dynamicExtensionPointTop" />
+    <sidebar-nav-heading v-else-if="headingApp" :app="headingApp" />
     <div v-if="floatingActionButton && !isTablet" class="shrink-0 px-3 pt-3">
       <oc-button
         :id="getButtonId(floatingActionButton.id)"
@@ -67,6 +68,7 @@ import { storeToRefs } from 'pinia'
 import { computed, ref, unref, useTemplateRef } from 'vue'
 import { watchDebounced } from '@vueuse/core'
 import SidebarNavItem from './SidebarNavItem.vue'
+import SidebarNavHeading from './SidebarNavHeading.vue'
 import SupportCard from './SupportCard.vue'
 import {
   useCapabilityStore,
@@ -77,6 +79,7 @@ import {
   ExtensionPoint,
   CustomComponentExtension,
   useActiveApp,
+  useAppsStore,
   useExtensionRegistry,
   FloatingActionButtonExtension,
   useConfigStore,
@@ -104,6 +107,14 @@ const dynamicExtensionPointTop = computed<ExtensionPoint<CustomComponentExtensio
   id: `app.${unref(activeApp)}.sidebar-nav.top`,
   extensionType: 'customComponent'
 }))
+const hasTopExtension = computed(
+  () => requestExtensions<CustomComponentExtension>(unref(dynamicExtensionPointTop)).length > 0
+)
+const appsStore = useAppsStore()
+const headingApp = computed(() => {
+  const app = appsStore.apps[unref(activeApp)]
+  return app?.sidebarNavHeading ? app : undefined
+})
 const dynamicExtensionPointMain = computed<ExtensionPoint<CustomComponentExtension>>(() => ({
   id: `app.${unref(activeApp)}.sidebar-nav.main`,
   extensionType: 'customComponent'
