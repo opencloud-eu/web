@@ -22,6 +22,10 @@ export interface FileActionOptionsWithEvent extends FileActionOptions<Resource> 
   event?: MouseEvent
 }
 
+function getEditorActionName({ app }: ApplicationFileExtension) {
+  return `editor-${app}`
+}
+
 export const useFileActions = () => {
   const appsStore = useAppsStore()
   const router = useRouter()
@@ -65,7 +69,7 @@ export const useFileActions = () => {
         const appInfo = appsStore.apps[fileExtension.app]
 
         return {
-          name: `editor-${fileExtension.app}`,
+          name: getEditorActionName(fileExtension),
           label: () => {
             if (fileExtension.label) {
               if (typeof fileExtension.label === 'function') {
@@ -232,10 +236,28 @@ export const useFileActions = () => {
       .sort((a, b) => Number(b.hasPriority) - Number(a.hasPriority))
   }
 
+  /**
+   * Whether the default action opens the resource in an app that can open it while it is being
+   * processed, see `ApplicationFileExtension.canOpenWhileProcessing`.
+   */
+  const canOpenWhileProcessing = (options: GetFileActionsOptions) => {
+    const action = getDefaultAction(options)
+    if (!action) {
+      return false
+    }
+    return appsStore.fileExtensions.some(
+      (fileExtension) =>
+        fileExtension.canOpenWhileProcessing &&
+        getEditorActionName(fileExtension) === action.name &&
+        isResourceSupportedByFileExtension(options.resources[0], fileExtension)
+    )
+  }
+
   return {
     getExtensionActions,
     getDefaultAction,
     getAllOpenWithActions,
+    canOpenWhileProcessing,
     getEditorRouteOpts,
     openEditor,
     triggerDefaultAction

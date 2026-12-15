@@ -495,6 +495,57 @@ describe('ResourceTable', () => {
       expect(wrapper.emitted().fileClick).toBeUndefined()
     })
 
+    describe('of a file being processed whose default app can open it', () => {
+      it('emits fileClick upon clicking on its name', async () => {
+        const { wrapper } = getMountedWrapper({
+          addProcessingResources: true,
+          canOpenWhileProcessing: true
+        })
+        await wrapper.find('.oc-tbody-tr-rainforest .oc-resource-name').trigger('click')
+
+        expect(
+          wrapper.emitted<{ resources: Resource[] }[]>('fileClick')[0][0].resources[0].id
+        ).toBe('rainforest')
+      })
+
+      it('lets the name take clicks within the disabled row', () => {
+        const { wrapper } = getMountedWrapper({
+          addProcessingResources: true,
+          canOpenWhileProcessing: true
+        })
+        const row = wrapper.find('.oc-tbody-tr-rainforest')
+
+        expect(row.classes()).toContain('oc-table-disabled')
+        expect(row.classes()).toContain('pointer-events-none')
+        expect(row.find('.oc-resource-link').classes()).toContain('pointer-events-auto')
+        expect(wrapper.find('.oc-tbody-tr-forest .oc-resource-link').classes()).not.toContain(
+          'pointer-events-auto'
+        )
+      })
+
+      it('keeps the row disabled for the selection and the context menu', async () => {
+        const { wrapper } = getMountedWrapper({
+          addProcessingResources: true,
+          canOpenWhileProcessing: true
+        })
+        await wrapper.find('.oc-tbody-tr-rainforest .oc-table-data-cell-size').trigger('click')
+        await wrapper.find('.oc-tbody-tr-rainforest').trigger('contextmenu')
+
+        expect(wrapper.emitted('update:selectedIds')).toBeUndefined()
+      })
+    })
+
+    it('does not emit fileClick upon clicking on the name of a file being processed in a deletion', async () => {
+      const { wrapper } = getMountedWrapper({
+        addProcessingResources: true,
+        canOpenWhileProcessing: true,
+        deleteQueue: ['rainforest']
+      })
+      await wrapper.find('.oc-tbody-tr-rainforest .oc-resource-name').trigger('click')
+
+      expect(wrapper.emitted().fileClick).toBeUndefined()
+    })
+
     it('does not emit fileClick upon clicking on a resource when embed mode is enabled', async () => {
       mockUseEmbedMode.mockReturnValue({
         isEnabled: computed(() => true)
@@ -707,6 +758,25 @@ describe('ResourceTable', () => {
         wrapper.unmount()
       }
     )
+
+    // its name still takes the pointer, a drag from it starts at the row
+    it('cancels a drag of a disabled file that can be opened while being processed', async () => {
+      const { wrapper } = getMountedWrapper({
+        addProcessingResources: true,
+        canOpenWhileProcessing: true,
+        props: { isDraggable: true }
+      })
+      const { event, dataTransfer } = dispatchDragStart(
+        wrapper.find('.oc-tbody-tr-rainforest').element
+      )
+      await nextTick()
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(dataTransfer.setData).not.toHaveBeenCalled()
+      expect(wrapper.emitted('update:selectedIds')).toBeUndefined()
+      expect(useResourcesStore().setDraggedResources).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
 
     it('cancels native drags of child elements when dragging is enabled', async () => {
       const { wrapper } = getMountedWrapper({ props: { isDraggable: true } })
@@ -1008,6 +1078,7 @@ function getMountedWrapper({
   guestContextReady = false,
   addProcessingResources = false,
   canBeOpenedWithSecureView = true,
+  canOpenWhileProcessing = false,
   hasRenameAction = true,
   resources = resourcesWithAllFields,
   deleteQueue = ['in-delete-queue=='],
@@ -1019,6 +1090,7 @@ function getMountedWrapper({
   guestContextReady?: boolean
   addProcessingResources?: boolean
   canBeOpenedWithSecureView?: boolean
+  canOpenWhileProcessing?: boolean
   hasRenameAction?: boolean
   resources?: Resource[]
   deleteQueue?: string[]
@@ -1048,6 +1120,7 @@ function getMountedWrapper({
   vi.mocked(useFileActions).mockReturnValue(
     mock<ReturnType<typeof useFileActions>>({
       getDefaultAction: vi.fn().mockReturnValue({ handler: vi.fn() }),
+      canOpenWhileProcessing: vi.fn().mockReturnValue(canOpenWhileProcessing),
       getExtensionActions: vi.fn((extensionPoint) =>
         hasRenameAction && extensionPoint === 'global.files.resource-table-actions'
           ? [renameAction]

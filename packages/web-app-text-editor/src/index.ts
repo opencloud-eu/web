@@ -245,6 +245,7 @@ export default defineWebApplication({
       extensions: fileExtensions().map((extensionItem) => {
         return {
           extension: extensionItem.extension,
+          canOpenWhileProcessing: true,
           ...(Object.hasOwn(extensionItem, 'newFileMenu') && {
             newFileMenu: extensionItem.newFileMenu
           })
