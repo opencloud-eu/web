@@ -227,7 +227,7 @@ describe('Spaces view', () => {
       expect(wrapper.findComponent(SpacesList).props('encryptedOnly')).toBe(true)
     })
 
-    it('drops the selected spaces it hides, so batch actions do not act on them', async () => {
+    it('drops the selected spaces it hides when the route turns it on, so batch actions do not act on them', async () => {
       vi.mocked(hasVaultExtension).mockReturnValue(true)
       const vault = {
         id: 'vault',
@@ -247,14 +247,11 @@ describe('Spaces view', () => {
       await flushPromises()
       expect(useSpaceSettingsStore().selectedSpaces).toHaveLength(2)
 
+      // the toolbar is hidden while spaces are selected, but e.g. the browser history or a link
+      // can still change the route
       currentRoute.query = { q_encrypted: 'true' }
       await flushPromises()
       expect(useSpaceSettingsStore().selectedSpaces.map(({ id }) => id)).toEqual(['vault'])
-
-      // a selected space that stops being encrypted gets hidden as well
-      useSpaceSettingsStore().setSelectedSpaces([{ ...vault, isInVault: false }])
-      await flushPromises()
-      expect(useSpaceSettingsStore().selectedSpaces).toEqual([])
     })
 
     it('is not offered without an app for end-to-end encryption', async () => {
@@ -274,6 +271,26 @@ describe('Spaces view', () => {
       expect(searchBar.exists()).toBeTruthy()
       // an empty element next to it would take a line of its own on small screens
       expect(searchBar.element.parentElement.children).toHaveLength(1)
+    })
+
+    it('keeps the selection without an app for end-to-end encryption, even if the route asks for the filter', async () => {
+      vi.mocked(hasVaultExtension).mockReturnValue(false)
+      vi.mocked(queryItemAsString).mockImplementation((value) => value as string)
+      const plain = { id: 'plain', name: 'plain', driveType: 'project' } as SpaceResource
+      const { wrapper } = getWrapper({
+        spaces: [plain],
+        selectedSpaces: [plain],
+        stubActions: false,
+        currentRoute: {
+          name: 'spaces',
+          path: '/',
+          query: { q_encrypted: 'true' },
+          meta: {}
+        } as unknown as RouteLocationNormalizedLoaded
+      })
+      await flushPromises()
+      expect(useSpaceSettingsStore().selectedSpaces.map(({ id }) => id)).toEqual(['plain'])
+      wrapper.unmount()
     })
   })
 

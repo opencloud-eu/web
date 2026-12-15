@@ -278,8 +278,9 @@ watch(
   }
 )
 
-// batch actions act on the selection, so it must not keep spaces the filter hides,
-// also when a selected space stops being end-to-end encrypted while the filter is on
+// batch actions act on the selection, so it must not keep spaces the filter hides. The toolbar
+// is hidden while spaces are selected, but the route can still turn the filter on then, e.g.
+// via the browser history or a link
 watch(
   () =>
     unref(isEncryptionAvailable) &&
