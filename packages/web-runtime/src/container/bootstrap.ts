@@ -100,10 +100,23 @@ import { injectGeneratorMeta } from '../helpers/meta'
 // which strips the original query string before the second config load).
 let cachedEmbedConfig: RawConfig['options']['embed'] | undefined
 let cachedHideLogo: boolean | undefined
+// the fingerprint of the server state the page was loaded with, see getLoadedFingerprint
+let loadedFingerprint: string | undefined
+
+/** Header of config.json with the fingerprint of the configuration and version of the server. */
+export const FINGERPRINT_HEADER = 'X-Web-Fingerprint'
+
+/**
+ * Returns the fingerprint of the configuration and version of the server the page was loaded
+ * with: the one of the first config.json. Later checks don't change it, the page keeps running
+ * the code and configuration it loaded.
+ */
+export const getLoadedFingerprint = () => loadedFingerprint
 
 export const _resetEmbedConfigCache = () => {
   cachedEmbedConfig = undefined
   cachedHideLogo = undefined
+  loadedFingerprint = undefined
 }
 
 const getEmbedConfigFromQuery = (
@@ -195,6 +208,7 @@ export const fetchConfiguration = async ({
   if (request.status !== 200) {
     throw new Error(`config could not be loaded. HTTP status-code ${request.status}`)
   }
+  loadedFingerprint ??= request.headers.get(FINGERPRINT_HEADER) || undefined
   return parseConfiguration(request)
 }
 

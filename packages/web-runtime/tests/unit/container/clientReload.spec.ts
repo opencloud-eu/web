@@ -36,7 +36,10 @@ const mockFetch = (config: unknown, options?: { status?: number; etag?: string }
   return vi.spyOn(global, 'fetch').mockResolvedValue(configResponse(config, options))
 }
 
-const getWrapper = ({ isUploadInProgress = false }: { isUploadInProgress?: boolean } = {}) => {
+const getWrapper = ({
+  isUploadInProgress = false,
+  loadedFingerprint
+}: { isUploadInProgress?: boolean; loadedFingerprint?: string } = {}) => {
   const configStore = useConfigStore()
   configStore.loadConfig(baseConfig())
   const messageStore = useMessages()
@@ -49,6 +52,7 @@ const getWrapper = ({ isUploadInProgress = false }: { isUploadInProgress?: boole
     messageStore,
     themeStore,
     uppyService,
+    loadedFingerprint,
     language
   })
   return { clientReload, configStore, messageStore, themeStore, uppyService }
@@ -206,6 +210,55 @@ describe('clientReload', () => {
   })
 
   describe('handleClientReloadEvent', () => {
+    describe('page event with a fingerprint', () => {
+      it('is ignored when the page was loaded with that state', () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0)
+        const { clientReload, messageStore } = getWrapper({ loadedFingerprint: 'new' })
+
+        clientReload.handleClientReloadEvent({ id: '1', mode: 'page', fingerprint: 'new' })
+        vi.advanceTimersByTime(60 * 1000)
+
+        expect(messageStore.messages).toHaveLength(0)
+      })
+
+      it("doesn't force a reload when the page was loaded with that state", () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0)
+        const { clientReload, messageStore } = getWrapper({ loadedFingerprint: 'new' })
+
+        clientReload.handleClientReloadEvent({
+          id: '1',
+          mode: 'page',
+          force: true,
+          countdown: 3,
+          fingerprint: 'new'
+        })
+        vi.advanceTimersByTime(10 * 1000)
+
+        expect(messageStore.messages).toHaveLength(0)
+        expect(reloadMock).not.toHaveBeenCalled()
+      })
+
+      it('asks for a reload when the page was loaded with another state', () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0)
+        const { clientReload, messageStore } = getWrapper({ loadedFingerprint: 'old' })
+
+        clientReload.handleClientReloadEvent({ id: '1', mode: 'page', fingerprint: 'new' })
+        vi.advanceTimersByTime(0)
+
+        expect(messageStore.messages).toHaveLength(1)
+      })
+
+      it('asks for a reload for an event without fingerprint, e.g. from the command', () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0)
+        const { clientReload, messageStore } = getWrapper({ loadedFingerprint: 'new' })
+
+        clientReload.handleClientReloadEvent({ id: '1', mode: 'page' })
+        vi.advanceTimersByTime(0)
+
+        expect(messageStore.messages).toHaveLength(1)
+      })
+    })
+
     it('loads the theme again and applies it within the spread', async () => {
       const theme = { common: { name: 'OpenCloud' } }
       vi.mocked(loadTheme).mockResolvedValue(theme as any)
