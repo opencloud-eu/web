@@ -15,13 +15,15 @@
       <space-info v-if="selectedSpaces.length === 1" :space-resource="selectedSpaces[0]" />
     </template>
     <template #actions>
-      <div class="flex justify-end w-full my-2 items-center gap-2">
-        <item-filter-toggle
-          v-if="isEncryptionAvailable"
-          :filter-label="$gettext('Encrypted')"
-          filter-name="encrypted"
-          class="admin-settings-spaces-filter-encrypted"
-        />
+      <div class="flex flex-wrap gap-2 justify-between w-full my-2 items-center">
+        <div class="flex items-center">
+          <item-filter-toggle
+            v-if="isEncryptionAvailable"
+            :filter-label="$gettext('Encrypted only')"
+            filter-name="encrypted"
+            class="admin-settings-spaces-filter-encrypted"
+          />
+        </div>
         <oc-search-bar
           v-model="filterTerm"
           is-filter
