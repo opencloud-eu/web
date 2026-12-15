@@ -32,4 +32,17 @@ describe('canOpen', () => {
     expect(canOpen(resource('image/jpeg', { isInVault: true }))).toBe(true)
     expect(canOpen(resource('image/heic', { isInVault: true }))).toBe(true)
   })
+
+  it('takes camera raws only with a preview the server renders', () => {
+    expect(canOpen(resource('image/x-sony-arw'))).toBe(false)
+    expect(canOpen(resource('image/x-sony-arw', { hasPreview: () => true }))).toBe(true)
+    expect(canOpen(resource('IMAGE/X-NIKON-NEF', { hasPreview: () => true }))).toBe(true)
+  })
+
+  it('never takes a vault raw, no browser decodes the original', () => {
+    expect(canOpen(resource('image/x-adobe-dng', { isInVault: true }))).toBe(false)
+    expect(
+      canOpen(resource('image/x-adobe-dng', { isInVault: true, hasPreview: () => true }))
+    ).toBe(false)
+  })
 })
