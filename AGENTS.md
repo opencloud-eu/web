@@ -88,6 +88,15 @@ Enforced via ESLint (`packages/eslint-config`). Run `pnpm lint` to check.
 - **Props** – define props with explicit types and default values. Avoid using `any` or `unknown`.
 - **Emits** – define emitted events with explicit types.
 
+#### Accessibility
+
+Whenever you add or change markup, verify that the result is accessible. No lint rule checks this.
+
+- **Interactive elements** – use real buttons, links or form controls. Otherwise add the matching ARIA role, make the element focusable and handle the keyboard.
+- **Text alternatives** – form controls need a label, images an `alt` text, headings and links accessible text.
+- **Escape** – dialogs, drawers and drops must close on Escape.
+- **Click and hover handlers** – don't put them on plain elements, unless a nested or parent element already offers the same function by keyboard.
+
 ## Testing
 
 ### Unit Tests

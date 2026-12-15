@@ -8,7 +8,7 @@
     <div
       class="oc-progress-pie-container absolute inset-s-0 top-0 after:absolute after:inset-s-0 after:top-0 before:block after:block size-full after:size-full after:content-[''] before:content-['']"
     />
-    <label
+    <span
       v-if="showLabel"
       class="oc-progress-pie-label absolute top-[50%] left-[50%] text-role-on-surface-variant transform-[translate(-50%, -50%)]"
       v-text="label"
