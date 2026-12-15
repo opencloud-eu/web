@@ -25,16 +25,13 @@ describe('useUserActionsCreateUser', () => {
       await unref(instance.actions)[0].handler()
       expect(dispatchModal).toHaveBeenCalled()
     })
-    it('focuses the user name input initially', () => {
-      getWrapper({
-        setup: ({ actions }) => {
-          const { dispatchModal } = useModals()
-          unref(actions)[0].handler()
-          expect(dispatchModal).toHaveBeenCalledWith(
-            expect.objectContaining({ focusTrapInitial: '#create-user-input-user-name' })
-          )
-        }
-      })
+    it('focuses the user name input initially', async () => {
+      const { instance } = getWrapper()
+      const { dispatchModal } = useModals()
+      await unref(instance.actions)[0].handler()
+      expect(dispatchModal).toHaveBeenCalledWith(
+        expect.objectContaining({ focusTrapInitial: '#create-user-input-user-name' })
+      )
     })
   })
 })

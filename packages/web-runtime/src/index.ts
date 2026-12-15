@@ -1,6 +1,7 @@
 import { loadDesignSystem, pages, supportedLanguages } from './defaults'
 import { router } from './router'
 import { setupVaultUnlockGuard } from './router/setupVaultUnlockGuard'
+import { setupLazyRouteLoading } from './router/setupLazyRouteLoading'
 import { abilitiesPlugin } from '@casl/vue'
 import { createMongoAbility } from '@casl/ability'
 
@@ -100,7 +101,9 @@ export const bootstrapApp = async (configurationPath: string, appsReadyCallback:
     clientService
   })
 
-  announceLoadingService({ app })
+  const loadingService = announceLoadingService({ app })
+  // Apps load their views on demand, see `setupLazyRouteLoading`.
+  setupLazyRouteLoading(router, loadingService, gettext)
   announceArchiverService({ app, configStore, userStore, authStore, capabilityStore })
   announcePreviewService({
     app,

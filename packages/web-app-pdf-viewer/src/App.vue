@@ -13,17 +13,13 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent } from 'vue'
-import { AppLoadingSpinner } from '@opencloud-eu/web-pkg'
+import { defineLazyComponent } from '@opencloud-eu/web-pkg'
 
 // AppWrapper inspects the props and emits of this component to decide what to load and
 // whether the app is an editor, so it has to be available synchronously. PDF.js and its
 // stylesheet are big though, and are only pulled in once a PDF actually gets opened.
 // Defined once for the module: inside setup, the loader would keep the first file in memory.
-const PdfViewer = defineAsyncComponent({
-  loader: () => import('./components/PdfViewer.vue'),
-  loadingComponent: AppLoadingSpinner
-})
+const PdfViewer = defineLazyComponent(() => import('./components/PdfViewer.vue'))
 </script>
 
 <script setup lang="ts">
