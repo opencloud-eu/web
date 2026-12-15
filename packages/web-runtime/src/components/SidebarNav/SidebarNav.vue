@@ -5,6 +5,7 @@
     class="bg-role-surface-container z-40 flex flex-col rounded-s-xl overflow-hidden max-w-[230px] min-w-[230px]"
     :style="draggedWidth"
   >
+    <current-app place="sidebar" />
     <div v-if="floatingActionButton && !isTablet" class="shrink-0 px-3 pt-3">
       <oc-button
         :id="getButtonId(floatingActionButton.id)"
@@ -62,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import CurrentApp from '../Topbar/CurrentApp.vue'
 import { storeToRefs } from 'pinia'
 import { computed, ref, unref, useTemplateRef } from 'vue'
 import { watchDebounced } from '@vueuse/core'

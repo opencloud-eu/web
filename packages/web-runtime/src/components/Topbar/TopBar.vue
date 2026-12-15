@@ -17,6 +17,7 @@
           />
         </picture>
       </component>
+      <current-app place="topbar" />
     </div>
     <div class="topbar-center flex justify-end sm:justify-center col-2">
       <custom-component-target :extension-point="topBarCenterExtensionPoint" />
@@ -74,6 +75,7 @@ import {
 import { RouteRecordNormalized } from 'vue-router'
 import { useGettext } from 'vue3-gettext'
 import ApplicationsMenu from './ApplicationsMenu.vue'
+import CurrentApp from './CurrentApp.vue'
 
 const { $gettext } = useGettext()
 const capabilityStore = useCapabilityStore()
