@@ -10,9 +10,13 @@ import {
   eventBus,
   ProcessorType,
   queryItemAsString,
+  ResourceIndicator,
   useLoadPreview,
+  useResourceIndicators,
   useSideBar,
-  useSpacesStore
+  useSpacesStore,
+  VAULT_LOCKED_INDICATOR_TYPE,
+  VAULT_UNLOCKED_INDICATOR_TYPE
 } from '@opencloud-eu/web-pkg'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { useSpaceSettingsStore } from '../../../../src/composables'
@@ -26,6 +30,8 @@ const spaceMocks = [
   mock<SpaceResource>({
     id: '1',
     name: '1 Some space',
+    driveType: 'project',
+    isInVault: false,
     disabled: false,
     extension: '',
     root: {
@@ -53,6 +59,8 @@ const spaceMocks = [
   mock<SpaceResource>({
     id: '2',
     name: '2 Another space',
+    driveType: 'project',
+    isInVault: false,
     extension: '',
     disabled: true,
     root: {
@@ -87,11 +95,15 @@ const spaceMocks = [
   })
 ]
 
-vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
-  queryItemAsString: vi.fn(),
-  useLoadPreview: vi.fn()
-}))
+vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => {
+  const original = await importOriginal<any>()
+  return {
+    ...original,
+    queryItemAsString: vi.fn(),
+    useLoadPreview: vi.fn(),
+    useResourceIndicators: vi.fn(original.useResourceIndicators)
+  }
+})
 
 // unmount after each test, otherwise stale lists react to the global click events and key presses
 enableAutoUnmount(afterEach)
@@ -246,6 +258,90 @@ describe('SpacesList', () => {
       expect(table.props('data').map(({ id }: SpaceResource) => id)).toEqual(['2', '1'])
     })
   })
+  describe('end-to-end encrypted spaces', () => {
+    beforeEach(() => {
+      // only the first space is a vault, the spaces store flags it when it is loaded
+      spaceMocks[0].isInVault = true
+    })
+    afterEach(() => {
+      spaceMocks[0].isInVault = false
+      // back to the real implementation
+      vi.mocked(useResourceIndicators).mockReset()
+    })
+
+    const mockIndicators = (...types: string[]) =>
+      vi.mocked(useResourceIndicators).mockImplementation(() => ({
+        getIndicators: () => types.map((type) => ({ id: type, type }) as ResourceIndicator)
+      }))
+
+    const indicatorTypes = (wrapper: ReturnType<typeof getWrapper>['wrapper']) =>
+      wrapper
+        .findAllComponents(OcStatusIndicators)
+        .map((indicators) =>
+          (indicators.props('indicators') as ResourceIndicator[]).map(({ type }) => type)
+        )
+
+    it('marks them with a tag in the status column', () => {
+      const { wrapper } = getWrapper({ spaces: spaceMocks })
+      const [encrypted, plain] = indicatorTypes(wrapper)
+      expect(encrypted).toContain('resource-space-encrypted')
+      expect(plain).not.toContain('resource-space-encrypted')
+    })
+
+    it.each([VAULT_LOCKED_INDICATOR_TYPE, VAULT_UNLOCKED_INDICATOR_TYPE])(
+      'replaces the padlock "%s", which tells whether a vault is unlocked in the session',
+      (padlock) => {
+        mockIndicators('resource-space-enabled', padlock)
+        const { wrapper } = getWrapper({ spaces: [spaceMocks[0]] })
+        expect(indicatorTypes(wrapper)).toEqual([
+          ['resource-space-enabled', 'resource-space-encrypted']
+        ])
+      }
+    )
+
+    it('puts the tag next to the enabled or disabled tag', () => {
+      mockIndicators('resource-space-has-trashed-items', 'resource-space-disabled', 'user-direct')
+      const { wrapper } = getWrapper({ spaces: [spaceMocks[0]] })
+      expect(indicatorTypes(wrapper)).toEqual([
+        [
+          'resource-space-has-trashed-items',
+          'resource-space-disabled',
+          'resource-space-encrypted',
+          'user-direct'
+        ]
+      ])
+    })
+
+    it('puts the tag at the end when the space has no enabled or disabled tag', () => {
+      mockIndicators('resource-space-has-trashed-items', 'user-direct')
+      const { wrapper } = getWrapper({ spaces: [spaceMocks[0]] })
+      expect(indicatorTypes(wrapper)).toEqual([
+        ['resource-space-has-trashed-items', 'user-direct', 'resource-space-encrypted']
+      ])
+    })
+
+    it('lists every space again when the filter is turned off', async () => {
+      const { wrapper } = getWrapper({ spaces: spaceMocks })
+      await wrapper.setProps({ encryptedOnly: true })
+      await wrapper.setProps({ encryptedOnly: false })
+      expect(wrapper.findComponent(OcTable).props('data')).toEqual(spaceMocks)
+      expect(wrapper.find('.oc-table-footer').text()).not.toContain('matching spaces')
+    })
+
+    it('lists only them when asked to', async () => {
+      const { wrapper } = getWrapper({ spaces: spaceMocks })
+      await wrapper.setProps({ encryptedOnly: true })
+      expect(wrapper.findComponent(OcTable).props('data')).toEqual([spaceMocks[0]])
+      expect(wrapper.find('.oc-table-footer').text()).toContain('1 matching spaces')
+    })
+
+    it('applies the search term on top', async () => {
+      const { wrapper } = getWrapper({ spaces: spaceMocks })
+      await wrapper.setProps({ encryptedOnly: true, filterTerm: 'Another' })
+      expect(wrapper.find('#admin-settings-spaces-empty').exists()).toBeTruthy()
+    })
+  })
+
   it('shows only filtered spaces if filter applied', async () => {
     const { wrapper } = getWrapper({ spaces: spaceMocks })
     await wrapper.setProps({ filterTerm: 'Another' })

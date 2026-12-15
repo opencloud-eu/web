@@ -6,6 +6,7 @@ import {
   encryptResourcePathsForServer,
   getSpaceVaultClaim,
   getVaultCreator,
+  hasVaultExtension,
   isVaultSpaceResource,
   markSpaceVaultStatus,
   markVaultStatus
@@ -222,6 +223,20 @@ describe('getSpaceVaultClaim', () => {
     const registry = { extensions: [] } as unknown as ExtensionRegistry
 
     expect(getSpaceVaultClaim(registry, space)).toBeNull()
+  })
+})
+
+describe('hasVaultExtension', () => {
+  const registry = (extensions: unknown[]) => ({ extensions }) as unknown as ExtensionRegistry
+
+  it('is true for a scheme that can only open vaults', () => {
+    expect(hasVaultExtension(registry([{ id: 'other' }, { id: 'read-only', type: 'vault' }]))).toBe(
+      true
+    )
+  })
+
+  it('is false without any vault scheme', () => {
+    expect(hasVaultExtension(registry([{ id: 'other', type: 'resourceIndicator' }]))).toBe(false)
   })
 })
 
