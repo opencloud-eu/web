@@ -72,6 +72,34 @@ describe('useNavTreeLoader', () => {
 
     expect(store.getFolders(key).map(({ name }) => name)).toEqual(['new'])
   })
+  it.each([
+    { name: 'gone', children: [] },
+    { name: 'replaced by another folder', children: [{ ...folder('/a/b'), id: 'other' }] }
+  ])(
+    'forgets what it knew below a folder that is $name, a new one at its path starts unknown',
+    async ({ children }) => {
+      const { loadFolders, mocks, store } = getWrapper()
+      const keyOf = (path: string) => getNavTreeNodeKey(space.id, path)
+      store.setFolders(key, [folder('/a/b'), folder('/a/bc')])
+      store.setFolders(keyOf('/a/b'), [folder('/a/b/c')])
+      store.setFolders(keyOf('/a/b/c'), [])
+      store.setFolders(keyOf('/a/bc'), [])
+      ;['/a/b', '/a/b/c', '/a/bc'].forEach((path) => store.setExpanded(keyOf(path), true))
+      mocks.$clientService.webdav.listFiles.mockResolvedValue({
+        resource: mock<Resource>(),
+        children: [...children, folder('/a/bc')]
+      })
+
+      await loadFolders(space, '/a')
+
+      for (const path of ['/a/b', '/a/b/c']) {
+        expect(store.areFoldersKnown(keyOf(path))).toBe(false)
+        expect(store.isExpanded(keyOf(path))).toBe(false)
+      }
+      expect(store.areFoldersKnown(keyOf('/a/bc'))).toBe(true)
+      expect(store.isExpanded(keyOf('/a/bc'))).toBe(true)
+    }
+  )
   describe('queue', () => {
     function pendingListings(mocks: ReturnType<typeof getWrapper>['mocks']) {
       const listings: ((result: ListFilesResult) => void)[] = []

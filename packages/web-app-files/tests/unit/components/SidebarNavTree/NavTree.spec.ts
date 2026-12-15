@@ -331,11 +331,12 @@ describe('NavTree', () => {
       const { wrapper, mocks } = getWrapper({ resource: folder('/target') })
       const navTreeStore = useSidebarNavTreeStore()
       const moved = folder('/target/src/k1')
-      navTreeStore.setFolders(key('/target'), [folder('/target/src'), folder('/target/dst')])
+      const subfolders = [folder('/target/src'), folder('/target/dst')]
+      navTreeStore.setFolders(key('/target'), subfolders)
       navTreeStore.setFolders(key('/target/src'), [moved])
       navTreeStore.setFolders(key('/target/dst'), [])
       navTreeStore.setExpanded(key('/target'), true)
-      mockListing(mocks, [])
+      mockListing(mocks, subfolders)
       mockMove([moved])
       prepareDrag([moved])
       // the tree shows the state before the drag starts, and loaded what it shows expanded

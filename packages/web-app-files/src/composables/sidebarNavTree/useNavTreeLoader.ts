@@ -87,6 +87,7 @@ export function useNavTreeLoader() {
       )
       // a newer load replaced this one
       if (navTreeStore.isLatestLoad(key, loadId)) {
+        forgetGoneFolders(space, key, folders)
         navTreeStore.setFolders(key, folders)
       }
     } catch (error) {
@@ -99,6 +100,16 @@ export function useNavTreeLoader() {
       }
       onLoadFailed(space, path, error, notifyOnFailure)
     }
+  }
+
+  // folders that are gone since the last load, e.g. deleted, renamed or replaced: what was known
+  // below them doesn't apply to another folder that shows up at their path later
+  function forgetGoneFolders(space: SpaceResource, key: string, folders: Resource[]) {
+    const listed = new Set(folders.map(({ id, path }) => `${id}:${path}`))
+    navTreeStore
+      .getLoadedFolders(key)
+      ?.filter(({ id, path }) => !listed.has(`${id}:${path}`))
+      .forEach(({ path }) => navTreeStore.forgetFolder(getNavTreeNodeKey(space.id, path)))
   }
 
   // a folder that is gone, e.g. moved or renamed in another tab, collapses and its parent shows

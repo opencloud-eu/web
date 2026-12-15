@@ -138,6 +138,22 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     nodes.value[key] = { folders }
   }
 
+  /** the loaded subfolders as they are, also hidden ones, undefined until they got loaded */
+  function getLoadedFolders(key: string) {
+    return getNode(key)?.folders
+  }
+
+  /** forgets the loaded subfolders and expanded state of a folder and of all folders below it */
+  function forgetFolder(key: string) {
+    const isAtOrBelow = (k: string) => k === key || k.startsWith(`${key}/`)
+    for (const k of Object.keys(unref(nodes)).filter(isAtOrBelow)) {
+      delete nodes.value[k]
+    }
+    for (const k of [...unref(expandedKeys)].filter(isAtOrBelow)) {
+      expandedKeys.value.delete(k)
+    }
+  }
+
   /** ends the load of the node, e.g. an aborted one, it keeps the folders it knows */
   function stopLoading(key: string) {
     nodes.value[key] = { folders: getNode(key)?.folders }
@@ -174,6 +190,8 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     setLoading,
     isLatestLoad,
     setFolders,
+    getLoadedFolders,
+    forgetFolder,
     stopLoading,
     setFailed,
     isExpanded,
