@@ -31,6 +31,9 @@ describe('SpacesNavTree', () => {
   beforeEach(() => {
     vi.mocked(getVaultClaim).mockReturnValue(null)
   })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it('leaves spaces that are vaults out', () => {
     vi.mocked(getVaultClaim).mockImplementation((_registry, { name }) => {
@@ -101,6 +104,31 @@ describe('SpacesNavTree', () => {
 
     const listedPaths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
     expect(listedPaths).toEqual(['/'])
+  })
+  it('expands a space with unknown permissions when a drag rests on it, which loads them', async () => {
+    vi.useFakeTimers()
+    const marketing = space('Marketing')
+    const { wrapper, spacesStore } = getWrapper({ spaces: [marketing] })
+    const loadGraphPermissions = vi
+      .spyOn(spacesStore, 'loadGraphPermissions')
+      .mockResolvedValue(undefined)
+    // Vue ignores a bubbled event in listeners attached in the same millisecond
+    vi.advanceTimersByTime(1)
+
+    const event = new Event('dragover', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], items: [] } })
+    wrapper.find('.oc-tree-item-row').element.dispatchEvent(event)
+    await flushPromises()
+    expect(event.defaultPrevented).toBe(false)
+    expect(loadGraphPermissions).not.toHaveBeenCalled()
+
+    vi.runOnlyPendingTimers()
+    await flushPromises()
+
+    expect(wrapper.find('[role="treeitem"]').attributes('aria-expanded')).toBe('true')
+    expect(loadGraphPermissions).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ids: [marketing.id] })
+    )
   })
   it('does not reveal the location again when another space gets added', async () => {
     const marketing = space('Marketing')

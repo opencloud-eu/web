@@ -53,8 +53,7 @@ export function useNavTreeLoader() {
   }
 
   // the root of a project space tells via the permissions of its space whether resources can be
-  // dropped into it. those only come with opening the space, with listing its root here, or with
-  // a drag onto it.
+  // dropped into it. those only come with opening the space or with listing its root here.
   function loadSpacePermissions(space: SpaceResource) {
     if (!isProjectSpaceResource(space)) {
       return
@@ -126,5 +125,5 @@ export function useNavTreeLoader() {
     }
   }
 
-  return { loadFolders, refreshFolder, loadSpacePermissions }
+  return { loadFolders, refreshFolder }
 }

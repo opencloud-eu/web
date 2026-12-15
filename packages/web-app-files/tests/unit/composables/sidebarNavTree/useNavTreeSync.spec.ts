@@ -290,8 +290,7 @@ function getWrapper({
   const refreshFolder = vi.fn()
   vi.mocked(useNavTreeLoader).mockReturnValue({
     loadFolders: vi.fn(),
-    refreshFolder,
-    loadSpacePermissions: vi.fn()
+    refreshFolder
   })
   const mocks = defaultComponentMocks({
     currentRoute: mock<RouteLocationNormalizedLoaded>({ name: routeName })

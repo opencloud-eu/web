@@ -1,13 +1,11 @@
 import { unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { useEventListener } from '@vueuse/core'
 import {
   dirname,
   HttpError,
   isPersonalSpaceResource,
   isProjectSpaceResource,
-  Resource,
-  SpaceResource
+  Resource
 } from '@opencloud-eu/web-client'
 import type { DragDropContext, DragDropTarget } from '@opencloud-eu/design-system/composables'
 import {
@@ -60,15 +58,7 @@ export function useNavTreeDrop() {
   const routeName = useRouteName()
   const extensionRegistry = useExtensionRegistry()
   const { moveResources } = useResourcesMove()
-  const { refreshFolder, loadSpacePermissions } = useNavTreeLoader()
-
-  // once per drag and space, a failed request gets retried with the next one. reloaded spaces are
-  // new objects without permissions, they get requested again. drags of files of the operating
-  // system start no drag on the page.
-  let requestedPermissions = new WeakSet<SpaceResource>()
-  useEventListener(document, 'dragstart', () => {
-    requestedPermissions = new WeakSet()
-  })
+  const { refreshFolder } = useNavTreeLoader()
 
   /**
    * The resources of a drag the trees accept: folders dragged out of the trees, and resources
@@ -112,25 +102,13 @@ export function useNavTreeDrop() {
     } else if (isOsFileDrag(event)) {
       result = { refusal: getUploadRefusal(target) }
     }
-    if (result?.refusal === 'permissionsPending') {
-      requestPermissions(target.space)
-    }
     return result
-  }
-
-  // a drag onto a root without known permissions asks for them
-  function requestPermissions(space: SpaceResource) {
-    if (requestedPermissions.has(space)) {
-      return
-    }
-    requestedPermissions.add(space)
-    loadSpacePermissions(space)
   }
 
   /**
    * null while the permissions of the target aren't known: the root of a project space only knows
    * them once the permissions of the space got loaded, e.g. not yet after a fresh load into the
-   * favorites
+   * favorites. loading its root loads them, e.g. when a drag rests on it and expands it.
    */
   function canUploadInto({ resource }: NavTreeNode) {
     if (isProjectSpaceResource(resource) && resource.graphPermissions === undefined) {
@@ -227,8 +205,9 @@ export function useNavTreeDrop() {
         return refusal ? getNavTreeDropRefusalMessage(refusal, $gettext) : ''
       },
       // when the drop is allowed, or only refused because the items already are in the folder, as
-      // they can still be dropped into a subfolder, or because its permissions are still loading,
-      // the folders below know theirs. for every other reason nothing below could accept them.
+      // they can still be dropped into a subfolder, or because its permissions are unknown: the
+      // folders below know theirs, and expanding a root loads its permissions. for every other
+      // reason nothing below could accept them.
       expandsOnDragOver: (event) => {
         // undefined for drags the trees ignore
         const refusal = evaluate(event, target)?.refusal
