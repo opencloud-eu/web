@@ -21,13 +21,23 @@
       </template>
     </no-content-message>
     <error-screen v-else-if="error" :message="error.message" />
-    <div v-else class="flex size-full">
-      <slot
-        class="app-wrapper-content size-full"
-        :class="{ 'w-[calc(100%-360px)]': isSideBarOpen && !isMobile }"
-        v-bind="slotAttrs"
-      />
-      <file-side-bar :space="space" />
+    <div v-else class="flex size-full flex-col">
+      <div class="flex min-h-0 flex-1">
+        <slot
+          class="app-wrapper-content size-full"
+          :class="{ 'w-[calc(100%-360px)]': isSideBarOpen && !isMobile }"
+          v-bind="slotAttrs"
+        />
+        <file-side-bar :space="space" />
+      </div>
+      <p
+        v-if="isProcessing"
+        class="app-wrapper-processing-notice flex items-center gap-2 m-0 px-4 py-2 text-sm bg-role-surface-container text-role-on-surface-variant border-t border-role-outline-variant"
+        role="status"
+      >
+        <oc-icon name="information" fill-type="line" size-class="size-4" class="shrink-0" />
+        <span v-text="processingNotice" />
+      </p>
     </div>
   </main>
 </template>
@@ -94,6 +104,7 @@ import {
 import { AppWrapperSlotHandlers, AppWrapperSlotProps, YjsOptions } from './types'
 import { isResourceSupportedByFileExtension } from '../../apps'
 import { useAppWrapperYjs } from './useAppWrapperYjs'
+import { isWritable, useAppWrapperProcessing } from './useAppWrapperProcessing'
 import {
   Resource,
   SpaceResource,
@@ -108,7 +119,6 @@ import {
   basename,
   dirname
 } from '@opencloud-eu/web-client'
-import { DavPermission } from '@opencloud-eu/web-client/webdav'
 import { HttpError } from '@opencloud-eu/web-client'
 import { useFileActionsOpenWithApp } from '../../composables'
 import { ResourceNotFoundError } from '../../errors'
@@ -316,6 +326,26 @@ async function getFileContentsAsText(
   return { ...response, body: text, isLossless }
 }
 
+/** The loaded file as the resources store knows it. Renames from this or other tabs land there. */
+const storedResource = computed(() =>
+  resourcesStore.resources.find(({ id }) => id === unref(loadedResourceId))
+)
+
+const { isProcessing, processingNotice, getEarlierVersionContents } = useAppWrapperProcessing({
+  resource,
+  space,
+  storedResource,
+  isEnabled: !unref(noResourceLoading),
+  hasContent: unref(hasProp('currentContent')),
+  fileContentOptions,
+  getUrlForResource,
+  onFinished: onProcessingFinished,
+  onFailed: (error) => {
+    loadingError.value = error
+    loading.value = false
+  }
+})
+
 const isDirty = computed(() => {
   if (unref(isReadOnly)) {
     return false
@@ -335,6 +365,7 @@ const {
   resource,
   isReadOnly,
   isLossyContent,
+  isProcessing,
   isDirty,
   loading,
   loadingError,
@@ -639,17 +670,18 @@ const loadFileTask = useTask(function* (signal) {
       return
     }
 
-    isReadOnly.value = ![DavPermission.Updateable, DavPermission.FileUpdateable].some(
-      (p) => (unref(resource).permissions || '').indexOf(p) > -1
-    )
+    // applied along with the content, after processing the earlier version must not become writable
+    let readOnly = unref(isProcessing) || !isWritable(unref(resource))
 
     if (unref(hasProp('currentContent'))) {
-      const fileContentsResponse = yield* call(
-        getFileContentsAsText(unref(currentFileContext), { ...fileContentOptions, signal })
-      )
+      const fileContentsResponse = unref(isProcessing)
+        ? yield* call(getEarlierVersionContents(signal))
+        : yield* call(
+            getFileContentsAsText(unref(currentFileContext), { ...fileContentOptions, signal })
+          )
       isLossyContent.value = fileContentsResponse.isLossless === false
-      if (unref(isLossyContent) && !unref(isReadOnly)) {
-        isReadOnly.value = true
+      if (unref(isLossyContent) && !readOnly) {
+        readOnly = true
         if (unref(isEditor)) {
           showMessage({
             title: $gettext('File opened read-only'),
@@ -661,9 +693,10 @@ const loadFileTask = useTask(function* (signal) {
         }
       }
       serverContent.value = currentContent.value = fileContentsResponse.body
-      currentETag.value = fileContentsResponse.headers['OC-ETag']
+      currentETag.value = fileContentsResponse.headers?.['OC-ETag']
       contentResourceId.value = unref(resource).id
     }
+    isReadOnly.value = readOnly
 
     if (unref(hasProp('url'))) {
       url.value = yield getUrlForResource(unref(space), unref(resource), {
@@ -680,6 +713,42 @@ const loadFileTask = useTask(function* (signal) {
     loading.value = false
   }
 }).restartable()
+
+/**
+ * The file got processed. Apps that got an earlier version or a URL load the current version,
+ * others (e.g. office apps) switch to editing themselves.
+ */
+async function onProcessingFinished() {
+  if (!unref(hasProp('currentContent')) && !unref(hasProp('url'))) {
+    isReadOnly.value = !isWritable(unref(resource))
+    announceProcessed()
+    return
+  }
+  loading.value = true
+  loadingError.value = undefined
+  // the app registers it again once it is mounted with the current version
+  appOnFlushContentCallback = null
+  if (unref(hasProp('url'))) {
+    revokeUrl(unref(url))
+  }
+  try {
+    await loadFileTask.perform()
+  } catch {
+    // cancelled by a newer load, e.g. of another file
+    return
+  }
+  if (!unref(loadingError)) {
+    announceProcessed()
+  }
+}
+
+function announceProcessed() {
+  unref(savingAnnouncer)?.announce(
+    unref(isReadOnly)
+      ? $gettext('This file has been processed.')
+      : $gettext('This file has been processed and can be edited now.')
+  )
+}
 
 watch(
   () => {
@@ -756,11 +825,6 @@ function pointsToLoadedResource() {
     urlJoin(unref(item)) === urlJoin(current.path)
   )
 }
-
-/** The loaded file as the resources store knows it. Renames from this or other tabs land there. */
-const storedResource = computed(() =>
-  resourcesStore.resources.find(({ id }) => id === unref(loadedResourceId))
-)
 
 /**
  * Follows a rename of the loaded file to its new path, which saves go to. Moves and extension
@@ -964,6 +1028,7 @@ const { saveAction, saveAsAction } = useFileActionsSave({
   isDirty,
   isEditor,
   isReadOnly,
+  isProcessing,
   onSave: async () => {
     await save()
   },
@@ -1257,6 +1322,7 @@ const slotAttrs = computed<AppWrapperSlotProps & AppWrapperSlotHandlers & { key:
   activeFiles: unref(activeFiles),
   isDirty: unref(isDirty),
   isReadOnly: unref(effectiveReadOnly),
+  isProcessing: unref(isProcessing),
   applicationConfig: unref(applicationConfig),
   currentFileContext: unref(currentFileContext),
   currentContent: unref(currentContent) as string,

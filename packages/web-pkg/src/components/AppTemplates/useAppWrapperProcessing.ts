@@ -1,0 +1,161 @@
+import { computed, ref, toValue, unref } from 'vue'
+import type { MaybeRefOrGetter, Ref } from 'vue'
+import { useGettext } from 'vue3-gettext'
+import orderBy from 'lodash-es/orderBy'
+import type { Resource, SpaceResource } from '@opencloud-eu/web-client'
+import { DavPermission } from '@opencloud-eu/web-client/webdav'
+import { useClientService, useProcessingFinished, useResourcesStore } from '../../composables'
+import type { AppFileHandlingResult, FileContentOptions } from '../../composables'
+import { decodeTextContent } from '../../helpers'
+
+/** Earlier versions may be processed themselves, but not many. */
+const MAX_EARLIER_VERSIONS = 3
+
+/** Whether the permissions allow to change the file. */
+export function isWritable({ permissions }: Resource) {
+  return [DavPermission.Updateable, DavPermission.FileUpdateable].some((p) =>
+    (permissions || '').includes(p)
+  )
+}
+
+export interface AppWrapperProcessingOptions {
+  resource: Ref<Resource>
+  space: Ref<SpaceResource>
+  /** The entry of the file in the resources store, which file actions get. */
+  storedResource: MaybeRefOrGetter<Resource | undefined>
+  /** False for apps that load their files themselves, e.g. the preview. */
+  isEnabled: boolean
+  /** Whether the app gets the content of the file. */
+  hasContent: boolean
+  fileContentOptions: FileContentOptions | null
+  getUrlForResource: AppFileHandlingResult['getUrlForResource']
+  /** The processing finished, `resource` holds the loaded file info already. */
+  onFinished: () => void
+  /** The file can't be loaded anymore, e.g. it got deleted as infected. */
+  onFailed: (error: Error) => void
+}
+
+/**
+ * Everything AppWrapper does for a file that is being processed (e.g. scanned for viruses after a
+ * save): it is read-only until that finished, and the server holds its content back meanwhile.
+ */
+export function useAppWrapperProcessing({
+  resource,
+  space,
+  storedResource,
+  isEnabled,
+  hasContent,
+  fileContentOptions,
+  getUrlForResource,
+  onFinished,
+  onFailed
+}: AppWrapperProcessingOptions) {
+  const { $gettext } = useGettext()
+  const clientService = useClientService()
+  const resourcesStore = useResourcesStore()
+
+  const isProcessing = computed(() => isEnabled && unref(resource)?.processing === true)
+  const isEarlierVersionShown = ref(false)
+
+  async function loadVersionContents(version: Resource, signal: AbortSignal) {
+    // like a version download
+    const versionUrl = await getUrlForResource(unref(space), unref(resource), {
+      version: version.name,
+      signal
+    })
+    const responseType = fileContentOptions?.responseType ?? 'text'
+    const { data } = await clientService.httpAuthenticated.get(versionUrl, {
+      responseType: responseType === 'text' ? 'arraybuffer' : responseType,
+      signal
+    })
+    if (responseType !== 'text') {
+      return { body: data }
+    }
+    const { text, isLossless } = decodeTextContent(data as ArrayBuffer)
+    return { body: text, isLossless }
+  }
+
+  /**
+   * The server holds the content of a file back while it is being processed, but serves its
+   * earlier versions. Loads the newest one that isn't being processed itself, like
+   * `getFileContents`, without the headers of the file. The content stays empty if there is none
+   * or it can't be loaded, e.g. in public links.
+   */
+  async function getEarlierVersionContents(signal: AbortSignal) {
+    isEarlierVersionShown.value = false
+    try {
+      const versions = await clientService.webdav.listFileVersions(unref(resource).fileId, {
+        signal
+      })
+      const newestVersions = orderBy(versions, ({ mdate }) => Date.parse(mdate), 'desc')
+      for (const version of newestVersions.slice(0, MAX_EARLIER_VERSIONS)) {
+        try {
+          const contents = await loadVersionContents(version, signal)
+          isEarlierVersionShown.value = true
+          return contents
+        } catch (e) {
+          if (e?.response?.status !== 425) {
+            throw e
+          }
+        }
+      }
+    } catch (e) {
+      if (signal.aborted) {
+        throw e
+      }
+      console.error(e)
+    }
+    return { body: undefined }
+  }
+
+  /** The processing state of the store entry may differ, e.g. after an own save. */
+  const watchedResource = computed(() => {
+    if (unref(isProcessing)) {
+      return unref(resource)
+    }
+    const stored = toValue(storedResource)
+    return stored?.processing === true ? stored : undefined
+  })
+
+  useProcessingFinished({
+    resource: watchedResource,
+    loadResource: ({ path, fileId }, signal) =>
+      clientService.webdav.getFileInfo(unref(space), { path, fileId }, { signal }),
+    onFinished: ({ etag, size, mdate, permissions }) => {
+      resourcesStore.updateResourceField({
+        id: unref(resource).id,
+        field: 'processing',
+        value: false
+      })
+      if (!unref(isProcessing)) {
+        return
+      }
+      resource.value = { ...unref(resource), etag, size, mdate, permissions, processing: false }
+      onFinished()
+    },
+    onFailed
+  })
+
+  const processingNotice = computed(() => {
+    const canEdit = isWritable(unref(resource))
+    if (!hasContent) {
+      return canEdit
+        ? $gettext('This file is being processed. You can edit it once that is finished.')
+        : $gettext('This file is being processed.')
+    }
+    if (unref(isEarlierVersionShown)) {
+      return canEdit
+        ? $gettext(
+            'This file is being processed, an earlier version is shown until then. You can edit it once that is finished.'
+          )
+        : $gettext('This file is being processed, an earlier version is shown until then.')
+    }
+    return canEdit
+      ? $gettext(
+          'This file is being processed, its content is shown once that is finished. You can edit it then.'
+        )
+      : $gettext('This file is being processed, its content is shown once that is finished.')
+  })
+
+  return { isProcessing, processingNotice, getEarlierVersionContents }
+}

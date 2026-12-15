@@ -52,6 +52,12 @@ export interface AppWrapperSlotProps {
   url: string
   isDirty: boolean
   isReadOnly: boolean
+  /**
+   * The file is being processed (e.g. scanned for viruses), so it is read-only until that is
+   * finished. Apps that get `currentContent` meanwhile get the content of its newest earlier
+   * version, or none.
+   */
+  isProcessing: boolean
   activeFiles: Resource[]
   isFolderLoading: boolean
   /** Set once the Yjs session is synced and hydrated, else null. */

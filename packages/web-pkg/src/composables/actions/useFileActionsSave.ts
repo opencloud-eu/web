@@ -1,4 +1,4 @@
-import { computed, markRaw, unref, Ref } from 'vue'
+import { computed, markRaw, ref, unref, Ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { isPublicSpaceResource, SharePermissionBit } from '@opencloud-eu/web-client'
 import { FileAction, FileActionOptions } from './types'
@@ -11,6 +11,7 @@ export function useFileActionsSave({
   isDirty,
   isEditor,
   isReadOnly,
+  isProcessing = ref(false),
   onSave,
   flushContent
 }: {
@@ -18,6 +19,11 @@ export function useFileActionsSave({
   isDirty: Ref<boolean>
   isEditor: Ref<boolean>
   isReadOnly: Ref<boolean>
+  /**
+   * The file is being processed, so `content` is that of an earlier version or empty. A copy of
+   * it would not be the file the user expects.
+   */
+  isProcessing?: Ref<boolean>
   onSave: () => Promise<void>
   /** Brings `content` up to date before "Save as". Resolving to false cancels it. */
   flushContent?: () => Promise<boolean>
@@ -60,7 +66,7 @@ export function useFileActionsSave({
     label: () => $gettext('Save as'),
     handler: saveAsHandler,
     isVisible: ({ space }) => {
-      if (!unref(isEditor)) {
+      if (!unref(isEditor) || unref(isProcessing)) {
         return false
       }
       if (!isPublicSpaceResource(space)) {

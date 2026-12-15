@@ -1,5 +1,5 @@
 import { mock } from 'vitest-mock-extended'
-import { ref, unref } from 'vue'
+import { ref, unref, type Ref } from 'vue'
 import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { useFileActionsSave } from '../../../../src/composables/actions/useFileActionsSave'
 import { useModals } from '../../../../src/composables/piniaStores'
@@ -35,6 +35,20 @@ describe('useFileActionsSave', () => {
           ).toBe(visible)
         }
       })
+    })
+
+    it('is hidden while the file is being processed', () => {
+      const isProcessing = ref(true)
+      const { saveAsAction } = getWrapper({ isProcessing })
+      const options = {
+        space: mock<SpaceResource>({ id: '1', driveType: 'personal' }),
+        resources: [mock<Resource>()]
+      }
+      expect(unref(saveAsAction).isVisible(options)).toBe(false)
+
+      isProcessing.value = false
+
+      expect(unref(saveAsAction).isVisible(options)).toBe(true)
     })
   })
 
@@ -74,10 +88,12 @@ describe('useFileActionsSave', () => {
 
 function getWrapper({
   setup = () => undefined,
-  flushContent
+  flushContent,
+  isProcessing
 }: {
   setup?: (instance: ReturnType<typeof useFileActionsSave>) => void
   flushContent?: () => Promise<boolean>
+  isProcessing?: Ref<boolean>
 } = {}) {
   const mocks = defaultComponentMocks()
   let result: ReturnType<typeof useFileActionsSave>
@@ -88,6 +104,7 @@ function getWrapper({
         isDirty: ref(false),
         isEditor: ref(true),
         isReadOnly: ref(false),
+        isProcessing,
         onSave: vi.fn(),
         flushContent
       })
