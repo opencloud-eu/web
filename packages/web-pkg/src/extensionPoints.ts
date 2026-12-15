@@ -19,6 +19,12 @@ export const resourceIndicatorExtensionPoint: ExtensionPoint<ResourceIndicatorEx
  * no progress to tell) and `active` as props, and `updateInterval` (milliseconds) when the progress
  * is told at a steady pace. Apps show it for a progress of their own with `CustomComponentTarget`
  * and hand these over as its `componentProps`.
+ *
+ * A place that puts the bar on top of a top bar, like the one at the upper edge of the window does
+ * with the header, sets the CSS variable `--oc-progress-bar-topbar-offset-y` to the height of that
+ * top bar. A bar that is too tall to sit on the edge moves itself down by it and shows below the
+ * top bar. A bar is free to ignore it. A place that keeps room of its own for the bar does not set
+ * it.
  */
 export const progressBarExtensionPoint: ExtensionPoint<CustomComponentExtension> = {
   id: 'app.runtime.global-progress-bar',

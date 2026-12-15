@@ -1,12 +1,16 @@
 <template>
   <div id="web-content" class="flex flex-col flex-nowrap h-dvh">
-    <div id="global-progress-bar" class="w-full absolute top-0 z-100">
+    <div
+      id="global-progress-bar"
+      class="w-full absolute top-0 z-100"
+      :style="{ '--oc-progress-bar-topbar-offset-y': `${headerHeight}px` }"
+    >
       <custom-component-target
         :extension-point="progressBarExtensionPoint"
         :component-props="{ progress: globalProgress, active: isGlobalProgressActive }"
       />
     </div>
-    <div id="web-content-header" class="shrink basis-auto grow-0">
+    <div id="web-content-header" ref="header" class="shrink basis-auto grow-0">
       <announcement />
       <div v-if="isIE11" class="bg-role-surface-container text-center py-4">
         <p class="m-0" v-text="ieDeprecationWarning" />
@@ -69,7 +73,8 @@ import SidebarNav from '../components/SidebarNav/SidebarNav.vue'
 import SidebarNavResizeHandle from '../components/SidebarNav/SidebarNavResizeHandle.vue'
 import UploadInfo from '../components/UploadInfo.vue'
 import { useRouteMeta, useSpacesLoading, useNavItems } from '@opencloud-eu/web-pkg'
-import { computed, nextTick, onMounted, unref } from 'vue'
+import { computed, nextTick, onMounted, unref, useTemplateRef } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import { useGettext } from 'vue3-gettext'
 import { snackbarExtensionPoint } from '../extensionPoints'
 import { useLoadingState } from '../composables/loadingState'
@@ -80,6 +85,8 @@ const { navItems } = useNavItems()
 const { requestExtensions } = useExtensionRegistry()
 const activeApp = useActiveApp()
 const { isLoading: isGlobalProgressActive, currentProgress: globalProgress } = useLoadingState()
+
+const { height: headerHeight } = useElementSize(useTemplateRef<HTMLElement>('header'))
 const { isEnabled: isEmbedModeEnabled } = useEmbedMode()
 
 const requiredAuthContext = useRouteMeta('authContext')

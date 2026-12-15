@@ -31,6 +31,15 @@ vi.mock('@opencloud-eu/web-pkg', async () => {
   }
 })
 
+vi.mock('@vueuse/core', async (importOriginal) => {
+  const { ref } = await import('vue')
+
+  return {
+    ...(await importOriginal<typeof import('@vueuse/core')>()),
+    useElementSize: () => ({ height: ref(60) })
+  }
+})
+
 vi.mock('@opencloud-eu/design-system/composables', async () => {
   const { ref } = await import('vue')
 
@@ -98,6 +107,14 @@ describe('Application layout', () => {
       .find((target) => target.props('extensionPoint').id === 'progress-bar')
 
     expect(progressBar.props('componentProps')).toEqual({ progress: 40, active: true })
+  })
+
+  it('tells progress bars the height of the header', () => {
+    const wrapper = mountApplication()
+
+    expect(wrapper.get('#global-progress-bar').attributes('style')).toContain(
+      '--oc-progress-bar-topbar-offset-y: 60px'
+    )
   })
 
   it('keeps snackbars near the viewport bottom outside embed mode', () => {
