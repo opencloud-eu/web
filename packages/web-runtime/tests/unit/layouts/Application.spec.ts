@@ -12,6 +12,7 @@ vi.mock('@opencloud-eu/web-pkg', async () => {
   return {
     AppLoadingSpinner: defineComponent({ template: '<div />' }),
     CustomComponentTarget: defineComponent({ template: '<div />' }),
+    progressBarExtensionPoint: { id: 'progress-bar', extensionType: 'customComponent' },
     useActiveApp: () => ref('files'),
     useEmbedMode: () => ({ isEnabled: computed(() => mockState.embedModeEnabled) }),
     useExtensionRegistry: () => ({ requestExtensions: vi.fn(() => []) }),
@@ -49,7 +50,6 @@ vi.mock('../../../src/components/AppFloatingActionButton.vue', () => ({
   default: { template: '<div />' }
 }))
 vi.mock('../../../src/extensionPoints', () => ({
-  progressBarExtensionPoint: { id: 'progress-bar', extensionType: 'customComponent' },
   snackbarExtensionPoint: { id: 'snackbar', extensionType: 'customComponent' }
 }))
 

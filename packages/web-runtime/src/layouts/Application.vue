@@ -53,6 +53,7 @@ import {
   CustomComponentExtension,
   CustomComponentTarget,
   FloatingActionButtonExtension,
+  progressBarExtensionPoint,
   useActiveApp,
   useEmbedMode,
   useExtensionRegistry
@@ -67,7 +68,7 @@ import UploadInfo from '../components/UploadInfo.vue'
 import { useRouteMeta, useSpacesLoading, useNavItems } from '@opencloud-eu/web-pkg'
 import { computed, nextTick, onMounted, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { progressBarExtensionPoint, snackbarExtensionPoint } from '../extensionPoints'
+import { snackbarExtensionPoint } from '../extensionPoints'
 import AppFloatingActionButton from '../components/AppFloatingActionButton.vue'
 
 const { $gettext } = useGettext()

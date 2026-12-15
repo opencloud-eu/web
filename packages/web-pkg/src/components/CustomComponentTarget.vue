@@ -3,7 +3,7 @@
     :is="extension.content"
     v-for="extension in extensions"
     :key="`custom-component-${extension.id}`"
-    v-bind="extension.componentProps ? extension.componentProps() : undefined"
+    v-bind="{ ...extension.componentProps?.(), ...componentProps }"
   />
 </template>
 
@@ -18,6 +18,7 @@ import {
 
 const props = defineProps<{
   extensionPoint: ExtensionPoint<CustomComponentExtension>
+  componentProps?: Record<string, unknown>
 }>()
 
 const extensionRegistry = useExtensionRegistry()

@@ -1,11 +1,12 @@
 import { computed, markRaw, unref } from 'vue'
-import { preferencesPanelExtensionPoint, progressBarExtensionPoint } from './extensionPoints'
+import { preferencesPanelExtensionPoint } from './extensionPoints'
 import AppTokens from './components/Account/AppTokens.vue'
 import {
   AccountExtension,
   AppMenuItemExtension,
   CustomComponentExtension,
   LoadingIndicator,
+  progressBarExtensionPoint,
   useCapabilityStore,
   useUserStore,
   $gettext
