@@ -1,7 +1,10 @@
 <template>
   <div id="web-content" class="flex flex-col flex-nowrap h-dvh">
     <div id="global-progress-bar" class="w-full absolute top-0 z-100">
-      <custom-component-target :extension-point="progressBarExtensionPoint" />
+      <custom-component-target
+        :extension-point="progressBarExtensionPoint"
+        :component-props="{ progress: globalProgress, active: isGlobalProgressActive }"
+      />
     </div>
     <div id="web-content-header" class="shrink basis-auto grow-0">
       <announcement />
@@ -69,12 +72,14 @@ import { useRouteMeta, useSpacesLoading, useNavItems } from '@opencloud-eu/web-p
 import { computed, nextTick, onMounted, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { snackbarExtensionPoint } from '../extensionPoints'
+import { useLoadingState } from '../composables/loadingState'
 import AppFloatingActionButton from '../components/AppFloatingActionButton.vue'
 
 const { $gettext } = useGettext()
 const { navItems } = useNavItems()
 const { requestExtensions } = useExtensionRegistry()
 const activeApp = useActiveApp()
+const { isLoading: isGlobalProgressActive, currentProgress: globalProgress } = useLoadingState()
 const { isEnabled: isEmbedModeEnabled } = useEmbedMode()
 
 const requiredAuthContext = useRouteMeta('authContext')

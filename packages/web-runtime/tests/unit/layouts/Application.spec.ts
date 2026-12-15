@@ -3,7 +3,9 @@ import { defineComponent } from 'vue'
 import Application from '../../../src/layouts/Application.vue'
 
 const mockState = vi.hoisted(() => ({
-  embedModeEnabled: false
+  embedModeEnabled: false,
+  isLoading: false,
+  currentProgress: null as number | null
 }))
 
 vi.mock('@opencloud-eu/web-pkg', async () => {
@@ -11,7 +13,14 @@ vi.mock('@opencloud-eu/web-pkg', async () => {
 
   return {
     AppLoadingSpinner: defineComponent({ template: '<div />' }),
-    CustomComponentTarget: defineComponent({ template: '<div />' }),
+    CustomComponentTarget: defineComponent({
+      name: 'CustomComponentTarget',
+      props: {
+        extensionPoint: { type: Object, default: undefined },
+        componentProps: { type: Object, default: undefined }
+      },
+      template: '<div />'
+    }),
     progressBarExtensionPoint: { id: 'progress-bar', extensionType: 'customComponent' },
     useActiveApp: () => ref('files'),
     useEmbedMode: () => ({ isEnabled: computed(() => mockState.embedModeEnabled) }),
@@ -49,6 +58,16 @@ vi.mock('../../../src/components/UploadInfo.vue', () => ({
 vi.mock('../../../src/components/AppFloatingActionButton.vue', () => ({
   default: { template: '<div />' }
 }))
+vi.mock('../../../src/composables/loadingState', async () => {
+  const { ref } = await import('vue')
+
+  return {
+    useLoadingState: () => ({
+      isLoading: ref(mockState.isLoading),
+      currentProgress: ref(mockState.currentProgress)
+    })
+  }
+})
 vi.mock('../../../src/extensionPoints', () => ({
   snackbarExtensionPoint: { id: 'snackbar', extensionType: 'customComponent' }
 }))
@@ -64,6 +83,21 @@ function mountApplication() {
 describe('Application layout', () => {
   afterEach(() => {
     mockState.embedModeEnabled = false
+    mockState.isLoading = false
+    mockState.currentProgress = null
+  })
+
+  it('hands the loading state to the progress bar', () => {
+    mockState.isLoading = true
+    mockState.currentProgress = 40
+
+    const wrapper = mountApplication()
+
+    const progressBar = wrapper
+      .findAllComponents({ name: 'CustomComponentTarget' })
+      .find((target) => target.props('extensionPoint').id === 'progress-bar')
+
+    expect(progressBar.props('componentProps')).toEqual({ progress: 40, active: true })
   })
 
   it('keeps snackbars near the viewport bottom outside embed mode', () => {

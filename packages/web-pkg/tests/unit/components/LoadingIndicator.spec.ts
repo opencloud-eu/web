@@ -1,7 +1,5 @@
 import LoadingIndicator from '../../../src/components/LoadingIndicator.vue'
 import { defaultPlugins, shallowMount } from '@opencloud-eu/web-test-helpers'
-import { mock } from 'vitest-mock-extended'
-import { LoadingService } from '../../../src/services'
 import { OcProgress } from '@opencloud-eu/design-system/components'
 
 const selectors = {
@@ -10,41 +8,53 @@ const selectors = {
 }
 
 describe('LoadingIndicator', () => {
-  it('should not render when not loading', () => {
+  it('should not render when not active', () => {
     const { wrapper } = getWrapper()
     expect(wrapper.find(selectors.loadingIndicator).exists()).toBeFalsy()
   })
-  it('should render when loading', () => {
-    const { wrapper } = getWrapper({ isLoading: true })
+  it('should render when active', () => {
+    const { wrapper } = getWrapper({ active: true })
     expect(wrapper.find(selectors.loadingIndicator).exists()).toBeTruthy()
   })
   describe('indeterminate', () => {
     it('progress bar should be in indeterminate when no progress given', () => {
-      const { wrapper } = getWrapper({ isLoading: true })
+      const { wrapper } = getWrapper({ active: true })
       expect(
         wrapper.findComponent<typeof OcProgress>(selectors.progressStub).props('indeterminate')
       ).toBeTruthy()
     })
     it('progress bar should not be in indeterminate when progress given', () => {
-      const { wrapper } = getWrapper({ isLoading: true, currentProgress: 50 })
-      expect(
-        wrapper.findComponent<typeof OcProgress>(selectors.progressStub).props('indeterminate')
-      ).toBeFalsy()
+      const { wrapper } = getWrapper({ active: true, progress: 50 })
+      const progress = wrapper.findComponent<typeof OcProgress>(selectors.progressStub)
+
+      expect(progress.props('indeterminate')).toBeFalsy()
+      expect(progress.props('value')).toBe(50)
     })
+  })
+  it('moves evenly from value to value when it is told how often they come', () => {
+    const { wrapper } = getWrapper({ active: true, progress: 40, updateInterval: 100 })
+    const progress = wrapper.findComponent<typeof OcProgress>(selectors.progressStub)
+
+    expect(progress.props('transitionDuration')).toBe(100)
+    expect(progress.props('transitionTimingFunction')).toBe('linear')
+  })
+  it('leaves the pace to the progress bar when it is not told how often they come', () => {
+    const { wrapper } = getWrapper({ active: true, progress: 40 })
+    const progress = wrapper.findComponent<typeof OcProgress>(selectors.progressStub)
+
+    expect(progress.props('transitionDuration')).toBeUndefined()
+    expect(progress.props('transitionTimingFunction')).toBeUndefined()
   })
 })
 
-function getWrapper({
-  isLoading = false,
-  currentProgress = null
-}: { isLoading?: boolean; currentProgress?: number } = {}) {
-  const mocks = { $loadingService: mock<LoadingService>({ isLoading, currentProgress }) }
+function getWrapper(
+  props: { active?: boolean; progress?: number | null; updateInterval?: number } = {}
+) {
   return {
     wrapper: shallowMount(LoadingIndicator, {
+      props,
       global: {
-        plugins: [...defaultPlugins()],
-        mocks,
-        provide: mocks
+        plugins: [...defaultPlugins()]
       }
     })
   }
