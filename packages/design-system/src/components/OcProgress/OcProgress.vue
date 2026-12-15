@@ -11,8 +11,9 @@
   >
     <div
       v-if="!indeterminate"
-      class="absolute size-full transition-[width] duration-500"
-      :style="{ width: progressValue, backgroundColor: color }"
+      class="absolute size-full transition-[width]"
+      :class="{ 'duration-500': transitionDuration === undefined }"
+      :style="{ width: progressValue, backgroundColor: color, ...transition }"
     ></div>
     <div v-else class="oc-progress-indeterminate">
       <div
@@ -59,6 +60,14 @@ export interface Props {
    * @default 0
    */
   value?: number
+  /**
+   * @docs How long the progress bar takes to move to a new value, in milliseconds. 500 when not set.
+   */
+  transitionDuration?: number
+  /**
+   * @docs The CSS timing function the progress bar moves to a new value with, e.g. `linear`.
+   */
+  transitionTimingFunction?: string
 }
 
 const {
@@ -67,8 +76,15 @@ const {
   indeterminate = false,
   max,
   size = 'default',
-  value = 0
+  value = 0,
+  transitionDuration = undefined,
+  transitionTimingFunction = undefined
 } = defineProps<Props>()
+
+const transition = computed(() => ({
+  ...(transitionDuration !== undefined && { transitionDuration: `${transitionDuration}ms` }),
+  ...(transitionTimingFunction !== undefined && { transitionTimingFunction })
+}))
 
 const progressValue = computed(() => {
   if (!max) {
