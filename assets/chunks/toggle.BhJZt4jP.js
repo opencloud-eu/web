@@ -1,0 +1,1 @@
+import{Lt as e,Nt as t,dt as n,gn as r,sn as i,yt as a}from"./framework.BN6_geQ6.js";var o=a({__name:`toggle`,setup(a){let o=i(!1),s=()=>{o.value=!r(o)};return(r,i)=>{let a=e(`oc-filter-chip`);return t(),n(a,{"filter-label":`Toggle filter`,"is-toggle":!0,"is-toggle-active":o.value,onToggleFilter:s,onClearFilter:s},null,8,[`is-toggle-active`])}}});export{o as default};
