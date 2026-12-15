@@ -1381,6 +1381,26 @@ describe('useYjsSession — Yjs server version', () => {
       expect(unref(s.session.error)).toBeNull()
     })
 
+    it('carries on without collaboration once the socket closes while waiting and no reconnect follows', async () => {
+      silenceConsoleError()
+      const s = await connect(setupSession({ yjsServerUrl, currentContent: 'the file body' }))
+      providerInstances[0].triggerStatus('disconnected')
+      vi.advanceTimersByTime(9_000)
+      await flushPromises()
+
+      expect(unref(s.session.isReady)).toBe(false)
+
+      vi.advanceTimersByTime(2_000)
+      await flushPromises()
+
+      expect(unref(s.session.isReady)).toBe(true)
+      expect(s.ydoc!.getText(SHARED_TEXT_KEY).toString()).toBe('the file body')
+      expect(unref(s.session.error)?.message).toContain(
+        'The collaboration server could not be reached'
+      )
+      expect(providerInstances[0].disconnect).toHaveBeenCalled()
+    })
+
     it('checks the version of the server again after a reconnect', async () => {
       silenceConsoleError()
       const s = await connect(setupSession({ yjsServerUrl, currentContent: 'the file body' }))

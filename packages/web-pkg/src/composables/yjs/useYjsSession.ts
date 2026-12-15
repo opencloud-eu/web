@@ -1211,8 +1211,13 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
           // The next socket may reach another server, which announces itself
           // anew, after its own sync.
           serverVersion = null
-          if (serverVersionTimer !== undefined) window.clearTimeout(serverVersionTimer)
-          serverVersionTimer = undefined
+          if (serverVersionTimer !== undefined) {
+            window.clearTimeout(serverVersionTimer)
+            serverVersionTimer = undefined
+            // The sync cleared the connect timeout already: bound the wait for
+            // the next socket anew.
+            armConnectTimer()
+          }
         }
         trackDisconnect(socketStatus === YjsStatus.Connected)
       },
@@ -1266,12 +1271,19 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
       }
     })
 
-    // A server that never answers produces neither `onSynced` nor
-    // `onAuthenticationFailed` - the provider just keeps retrying, and the
-    // loading screen would stay up forever. Give up after a bounded wait and
-    // carry on locally: the file stays editable and saveable, it just does
-    // not sync.
-    connectTimer = window.setTimeout(() => {
+    /**
+     * A server that never answers produces neither `onSynced` nor
+     * `onAuthenticationFailed` - the provider just keeps retrying, and the
+     * loading screen would stay up forever. Give up after a bounded wait and
+     * carry on locally: the file stays editable and saveable, it just does
+     * not sync.
+     */
+    function armConnectTimer() {
+      if (connectTimer !== undefined) window.clearTimeout(connectTimer)
+      connectTimer = window.setTimeout(onConnectTimeout, CONNECT_TIMEOUT_MS)
+    }
+
+    function onConnectTimeout() {
       connectTimer = undefined
       if (doc.isDestroyed || unref(ydoc) !== doc || unref(isReady)) return
 
@@ -1286,7 +1298,9 @@ export function useYjsSession(options: YjsSessionOptions): YjsSession {
       stopProvider(prov)
       // `runInitialHydration` bails if content synced in after all.
       void onProviderSynced(doc, null)
-    }, CONNECT_TIMEOUT_MS)
+    }
+
+    armConnectTimer()
 
     // Announce ourselves before the editor binding emits its first cursor
     // update. The server's beforeHandleAwareness hook overwrites `user` with
