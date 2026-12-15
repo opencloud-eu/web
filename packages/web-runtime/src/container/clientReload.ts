@@ -24,6 +24,7 @@ const clientReloadEventSchema = z.object({
   force: z.boolean().optional(),
   countdown: z.number().nonnegative().optional(),
   spread: z.number().nonnegative().optional(),
+  fingerprint: z.string().optional(),
   announcement: z
     .object({
       bannerText: z.string().optional(),
@@ -98,6 +99,7 @@ export function createClientReload({
   messageStore,
   themeStore,
   uppyService,
+  loadedFingerprint,
   language
 }: {
   configurationPath: string
@@ -105,6 +107,8 @@ export function createClientReload({
   messageStore: MessageStore
   themeStore: ThemeStore
   uppyService: UppyService
+  /** fingerprint of the server state the page was loaded with */
+  loadedFingerprint?: string
   language: Language
 }) {
   const { $gettext, $ngettext } = language
@@ -278,6 +282,10 @@ export function createClientReload({
         setTimeout(refreshTheme, getRandomDelay(event.spread ?? defaultConfigSpread))
         return
       case 'page': {
+        // the page was loaded after the change: it already has this state
+        if (event.fingerprint && event.fingerprint === loadedFingerprint) {
+          return
+        }
         const spread = event.spread ?? defaultPageSpread
         if (event.force) {
           // the notice shows right away, the spread only extends the countdown

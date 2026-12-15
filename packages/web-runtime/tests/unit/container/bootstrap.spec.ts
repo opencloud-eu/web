@@ -25,6 +25,7 @@ import {
   announceUpdates,
   announceTranslations,
   announceGuestContext,
+  getLoadedFingerprint,
   _resetEmbedConfigCache
 } from '../../../src/container/bootstrap'
 import { buildApplication, loadApplication } from '../../../src/container/application'
@@ -268,6 +269,7 @@ describe('announceConfiguration', () => {
     vi.spyOn(global, 'fetch').mockResolvedValue(
       mock<Response>({
         status: 200,
+        headers: new Headers(),
         json: () => Promise.resolve({ theme: '', server: '', options: {} })
       })
     )
@@ -280,6 +282,7 @@ describe('announceConfiguration', () => {
     vi.spyOn(global, 'fetch').mockResolvedValue(
       mock<Response>({
         status: 200,
+        headers: new Headers(),
         json: () =>
           Promise.resolve({ theme: '', server: '', options: { embed: { enabled: true } } })
       })
@@ -299,6 +302,7 @@ describe('announceConfiguration', () => {
     vi.spyOn(global, 'fetch').mockResolvedValue(
       mock<Response>({
         status: 200,
+        headers: new Headers(),
         json: () => Promise.resolve({ theme: '', server: '', options: {} })
       })
     )
@@ -317,6 +321,7 @@ describe('announceConfiguration', () => {
     vi.spyOn(global, 'fetch').mockResolvedValue(
       mock<Response>({
         status: 200,
+        headers: new Headers(),
         json: () =>
           Promise.resolve({ theme: '', server: '', options: { embed: { enabled: false } } })
       })
@@ -336,6 +341,7 @@ describe('announceConfiguration', () => {
     vi.spyOn(global, 'fetch').mockResolvedValue(
       mock<Response>({
         status: 200,
+        headers: new Headers(),
         json: () => Promise.resolve({ theme: '', server: '', options: {} })
       })
     )
@@ -354,6 +360,7 @@ describe('announceConfiguration', () => {
     vi.spyOn(global, 'fetch').mockResolvedValue(
       mock<Response>({
         status: 200,
+        headers: new Headers(),
         json: () => Promise.resolve({ theme: '', server: '', options: {} })
       })
     )
@@ -372,6 +379,7 @@ describe('announceConfiguration', () => {
     vi.spyOn(global, 'fetch').mockResolvedValue(
       mock<Response>({
         status: 200,
+        headers: new Headers(),
         json: () => Promise.resolve({ theme: '', server: '', options: {} })
       })
     )
@@ -559,5 +567,38 @@ describe('announceGuestContext', () => {
     authStore.isGuestContext = false
     await flushPromises()
     expect(stopSSE).toHaveBeenCalledOnce()
+  })
+})
+
+describe('getLoadedFingerprint', () => {
+  beforeEach(() => {
+    createTestingPinia({ stubActions: false })
+    _resetEmbedConfigCache()
+  })
+
+  const configResponse = (fingerprint?: string) =>
+    mock<Response>({
+      status: 200,
+      headers: new Headers(fingerprint ? { 'X-Web-Fingerprint': fingerprint } : {}),
+      json: () => Promise.resolve({ theme: '', server: '', options: {} })
+    })
+
+  it('keeps the fingerprint of the first config.json', async () => {
+    const configStore = useConfigStore()
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(configResponse('first'))
+    await announceConfiguration({ path: '/config.json', configStore })
+
+    // e.g. the second load after the login, from a server that has changed meanwhile
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(configResponse('second'))
+    await announceConfiguration({ path: '/config.json', configStore, token: 'token' })
+
+    expect(getLoadedFingerprint()).toBe('first')
+  })
+
+  it('is undefined without the header', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(configResponse())
+    await announceConfiguration({ path: '/config.json', configStore: useConfigStore() })
+
+    expect(getLoadedFingerprint()).toBeUndefined()
   })
 })
