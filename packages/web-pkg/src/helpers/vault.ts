@@ -164,6 +164,16 @@ export function getSpaceVaultClaim(
   return claim?.vaultRoot === SPACE_VAULT_ROOT ? claim : null
 }
 
+/** Whether any app that brings vaults, e.g. end-to-end encrypted folders and spaces, is installed. */
+export function hasVaultExtension(extensionRegistry: ExtensionRegistry): boolean {
+  return vaultExtensions(extensionRegistry).length > 0
+}
+
+/** Type of the indicator that a vault is locked in this session. */
+export const VAULT_LOCKED_INDICATOR_TYPE = 'vault-locked'
+/** Type of the indicator that a vault, or a resource in it, is unlocked in this session. */
+export const VAULT_UNLOCKED_INDICATOR_TYPE = 'vault-unlocked'
+
 /**
  * First registered vault extension that can create vaults, i.e. one that brings
  * the `creation` bits needed to name and lock a fresh vault. Returns null

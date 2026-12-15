@@ -11,7 +11,9 @@ vi.mock('@opencloud-eu/web-pkg', () => ({
   useVaultStore: () => ({
     isUnlocked: (spaceId: string) => unlocked && spaceId === unlockedSpaceId
   }),
-  useGetMatchingSpace: () => ({ getMatchingSpace: () => matchedSpace })
+  useGetMatchingSpace: () => ({ getMatchingSpace: () => matchedSpace }),
+  VAULT_LOCKED_INDICATOR_TYPE: 'vault-locked',
+  VAULT_UNLOCKED_INDICATOR_TYPE: 'vault-unlocked'
 }))
 
 vi.mock('vue3-gettext', () => ({ useGettext: () => ({ $gettext: (s: string) => s }) }))
