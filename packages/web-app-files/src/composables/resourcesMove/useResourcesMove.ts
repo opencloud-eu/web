@@ -34,13 +34,9 @@ export interface MoveResourcesOptions {
   onMoved?: (successful: Resource[]) => void
   /**
    * gets called with the failures of the move, after telling the user. like onMoved, once per
-   * group of resources of the same space. a move that failed before it started (`started` is
-   * false) failed at the target, e.g. because it got deleted meanwhile.
+   * group of resources of the same space.
    */
-  onFailed?: (
-    failed: { resourceName: string; error: Error }[],
-    options: { started: boolean }
-  ) => void
+  onFailed?: (failed: { resourceName: string; error: Error }[]) => void
 }
 
 /**
@@ -223,7 +219,7 @@ export function useResourcesMove() {
       console.error(error)
       const failed = resources.map(({ name }) => ({ resourceName: name, error }))
       resourceTransfer.showResultMessage(failed, [], TransferType.MOVE)
-      onFailed?.(failed, { started: false })
+      onFailed?.(failed)
       return
     }
     if (!transferData.length) {
@@ -247,7 +243,7 @@ export function useResourcesMove() {
         failed
       })
       if (failed.length) {
-        onFailed?.(failed, { started: true })
+        onFailed?.(failed)
       }
 
       if (!successful.length) {

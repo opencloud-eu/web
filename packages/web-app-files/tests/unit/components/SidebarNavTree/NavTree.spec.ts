@@ -188,20 +188,6 @@ describe('NavTree', () => {
     expect(navTreeStore.isExpanded(key('/Documents/a'))).toBe(false)
     expect(useMessages().showErrorMessage).not.toHaveBeenCalled()
   })
-  it('does not load an expanded folder again that got renamed', async () => {
-    const { wrapper, mocks, roots } = getWrapper({ resource: folder('/Documents') })
-    mockListing(mocks, [folder('/Documents/a')])
-    await toggle(wrapper)
-    mocks.$clientService.webdav.listFiles.mockClear()
-
-    const renamed = folder('/Papers')
-    useSidebarNavTreeStore().renameFolder(space, '/Documents', renamed)
-    roots.value = [{ space, resource: renamed }]
-    await flushPromises()
-
-    expect(wrapper.findAll(selectors.item).map((item) => item.text())).toEqual(['Papers', 'a'])
-    expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
-  })
   it('keeps the link and drop target of the folders when the list of them gets replaced', async () => {
     const { wrapper, roots } = getWrapper({ resource: folder('/a'), siblings: [folder('/b')] })
     const before = wrapper
@@ -380,37 +366,26 @@ describe('NavTree', () => {
       expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe('true')
       expect(wrapper.findAll(selectors.item).map((item) => item.text())).toEqual(['target', 'a'])
     })
-    it.each([
-      { isTargetExpanded: true, loaded: ['/target'] },
-      { isTargetExpanded: false, loaded: ['/target', '/target/dst', '/target/src'] }
-    ])(
-      'loads $loaded after a drop (target expanded: $isTargetExpanded), no old paths of moved folders',
-      async ({ isTargetExpanded, loaded }) => {
-        const { wrapper, mocks } = getWrapper({ resource: folder('/target') })
-        const navTreeStore = useSidebarNavTreeStore()
-        const moved = folder('/target/src/k1')
-        const below = ['/target/src', moved.path, '/target/src/k1/sub', '/target/dst']
-        navTreeStore.setFolders(key('/target'), [folder('/target/src'), folder('/target/dst')])
-        navTreeStore.setFolders(key('/target/src'), [moved])
-        navTreeStore.setFolders(key(moved.path), [folder('/target/src/k1/sub')])
-        navTreeStore.setFolders(key('/target/dst'), [])
-        below.forEach((path) => navTreeStore.setExpanded(key(path), true))
-        navTreeStore.setExpanded(key('/target'), isTargetExpanded)
-        mockListing(mocks, [])
-        mockMove([moved])
-        prepareDrag([moved])
-        // the tree shows the state before the drag starts, and loaded what it shows expanded
-        await flushPromises()
-        mocks.$clientService.webdav.listFiles.mockClear()
+    it('reloads the target and the old parent of a moved folder after a drop', async () => {
+      const { wrapper, mocks } = getWrapper({ resource: folder('/target') })
+      const navTreeStore = useSidebarNavTreeStore()
+      const moved = folder('/target/src/k1')
+      navTreeStore.setFolders(key('/target'), [folder('/target/src'), folder('/target/dst')])
+      navTreeStore.setFolders(key('/target/src'), [moved])
+      navTreeStore.setFolders(key('/target/dst'), [])
+      navTreeStore.setExpanded(key('/target'), true)
+      mockListing(mocks, [])
+      mockMove([moved])
+      prepareDrag([moved])
+      // the tree shows the state before the drag starts, and loaded what it shows expanded
+      await flushPromises()
+      mocks.$clientService.webdav.listFiles.mockClear()
 
-        await drop(wrapper)
+      await drop(wrapper)
 
-        const paths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
-        expect(paths.sort()).toEqual(loaded)
-        const keys = [...Object.keys(navTreeStore.nodes), ...navTreeStore.expandedKeys]
-        expect(keys.filter((k) => k.includes('/k1'))).toEqual([])
-      }
-    )
+      const paths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
+      expect(paths.sort()).toEqual(['/target', '/target/src'])
+    })
     it('accepts resources that can be moved into the folder', async () => {
       const { wrapper } = getWrapper({ resource: folder('/target') })
       prepareDrag([folder('/source/a')])

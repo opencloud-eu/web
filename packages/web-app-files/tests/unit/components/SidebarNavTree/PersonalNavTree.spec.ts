@@ -12,7 +12,6 @@ import { mock } from 'vitest-mock-extended'
 import { defineComponent, h, reactive } from 'vue'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
 import PersonalNavTree from '../../../../src/components/SidebarNavTree/PersonalNavTree.vue'
-import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { folder, NavTreeSync, personalSpace } from '../../__fixtures__/sidebarNavTree'
 
 describe('PersonalNavTree', () => {
@@ -46,42 +45,42 @@ describe('PersonalNavTree', () => {
       expect.objectContaining({ title: 'Failed to load folders' })
     )
   })
-  it('reveals the current location, loading the folders above it in parallel', async () => {
+  it('reveals the current location, the tree loads the folders above it level by level', async () => {
     const { wrapper, mocks } = getWrapper({
       driveAliasAndItem: 'personal/admin/a/b',
       folders: { '/': [folder('/a')], '/a': [folder('/a/b')] }
     })
     expect(mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)).toEqual([
-      '/',
-      '/a'
+      '/'
     ])
     await flushPromises()
 
     const current = wrapper.find('[aria-current="location"]')
     expect(current.text()).toBe('b')
-    expect(mocks.$clientService.webdav.listFiles).toHaveBeenCalledTimes(2)
+    expect(mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)).toEqual([
+      '/',
+      '/a'
+    ])
   })
-  it('keeps the subfolders of the folder open in the main view up to date', async () => {
+  it('reloads the folder open in the main view when its folders change there', async () => {
+    const folders = { '/': [folder('/a')], '/a': [folder('/a/existing')] }
     const { wrapper, resourcesStore } = getWrapper({
       driveAliasAndItem: 'personal/admin/a',
-      folders: { '/': [folder('/a')], '/a': [folder('/a/existing')] },
+      folders,
       currentFolder: folder('/a'),
-      resources: [folder('/a/existing')]
+      resources: [folder('/a/existing')],
+      followChanges: true
     })
     await flushPromises()
     await wrapper.find('.oc-tree-item-toggle').trigger('click')
     await flushPromises()
 
+    // like "New folder": the folder exists on the server and the list in the main view shows it
+    folders['/a'].push(folder('/a/created'))
     resourcesStore.resources.push(folder('/a/created'))
-    await wrapper.vm.$nextTick()
+    await flushPromises()
 
-    const children = wrapper
-      .findAllComponents(OcTreeItem)
-      .filter((node) => node.props('level') === 1)
-    expect(children.map((node) => node.find('[role="treeitem"]').text())).toEqual([
-      'created',
-      'existing'
-    ])
+    expect(linkNames(wrapper)).toEqual(['a', 'created', 'existing'])
   })
   it('keeps the subfolders of a folder expanded while open in the main view after leaving it', async () => {
     const { wrapper, route, resourcesStore } = getWrapper({
@@ -114,35 +113,17 @@ describe('PersonalNavTree', () => {
     expect(linkNames(wrapper)).toEqual(['a', 'sub'])
     expect(wrapper.find('[aria-current="location"]').text()).toBe('sub')
   })
-  it('keeps changes made in a folder after leaving it', async () => {
-    const sub1 = folder('/x/sub1')
+  it('shows a folder created at the top level, also after navigating into another folder', async () => {
+    const folders = { '/': [folder('/Photos')], '/Photos': [] as Resource[] }
     const { wrapper, route, resourcesStore } = getWrapper({
-      driveAliasAndItem: 'personal/admin/x',
-      folders: { '/': [folder('/x')], '/x': [folder('/x/sub1')] },
-      currentFolder: folder('/x'),
-      resources: [sub1]
-    })
-    await flushPromises()
-    await wrapper.find('.oc-tree-item-toggle').trigger('click')
-    await flushPromises()
-
-    resourcesStore.resources.push(folder('/x/sub0'))
-    resourcesStore.resources.splice(resourcesStore.resources.indexOf(sub1), 1, folder('/x/sub9'))
-    await flushPromises()
-    await navigate({ route, resourcesStore, path: '/x/sub9', resources: [] })
-    await flushPromises()
-
-    expect(linkNames(wrapper)).toEqual(['x', 'sub0', 'sub9'])
-    expect(wrapper.find('[aria-current="location"]').text()).toBe('sub9')
-  })
-  it('keeps a folder created at the top level after navigating into another folder', async () => {
-    const { wrapper, route, resourcesStore } = getWrapper({
-      folders: { '/': [folder('/Photos')], '/Photos': [] },
+      folders,
       currentFolder: folder('/'),
-      resources: [folder('/Photos')]
+      resources: [folder('/Photos')],
+      followChanges: true
     })
     await flushPromises()
 
+    folders['/'].push(folder('/New folder'))
     resourcesStore.resources.push(folder('/New folder'))
     await flushPromises()
     await navigate({ route, resourcesStore, path: '/Photos', resources: [] })
@@ -151,9 +132,10 @@ describe('PersonalNavTree', () => {
     expect(linkNames(wrapper)).toEqual(['New folder', 'Photos'])
   })
   it('shows the new name of the current folder renamed via the breadcrumb, still revealed', async () => {
+    const folders = { '/': [folder('/a')], '/a': [folder('/a/b')] }
     const { wrapper, route, resourcesStore } = getWrapper({
       driveAliasAndItem: 'personal/admin/a/b',
-      folders: { '/': [folder('/a')], '/a': [folder('/a/b')] },
+      folders,
       currentFolder: folder('/a/b'),
       followChanges: true
     })
@@ -162,6 +144,7 @@ describe('PersonalNavTree', () => {
 
     // like the rename action: the current folder gets its new name, then the route follows
     const renamed = { ...folder('/a/b'), name: 'c', path: '/a/c' } as Resource
+    folders['/a'] = [renamed]
     resourcesStore.setCurrentFolder(renamed)
     eventBus.publish(resourcesChangedEventTopic, {
       kind: 'renamed',
@@ -225,12 +208,11 @@ describe('PersonalNavTree', () => {
       expect(requestedPaths(mocks).sort()).toEqual(['/a', '/a/b'])
     })
     it('does not bring back a folder that got moved away meanwhile', async () => {
-      const { wrapper, mocks, navTreeStore, remount } = getWrapper({ folders: nested })
+      const { wrapper, mocks, remount } = getWrapper({ folders: nested })
       await flushPromises()
       await expandNested(wrapper)
       wrapper.unmount()
 
-      navTreeStore.removeFolder('space-1', '/a/b')
       mocks.$clientService.webdav.listFiles.mockImplementation((_space, { path }) =>
         Promise.resolve({
           resource: mock<Resource>(),
@@ -322,7 +304,6 @@ function getWrapper({
     remount: () => mount(PersonalNavTree, options),
     mocks,
     route,
-    navTreeStore: useSidebarNavTreeStore(),
     resourcesStore: useResourcesStore()
   }
 }

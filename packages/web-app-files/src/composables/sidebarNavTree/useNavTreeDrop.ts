@@ -35,7 +35,6 @@ import {
   NavTreeDropRefusal
 } from '../../helpers/sidebarNavTreeDrop'
 import { NavTreeNode } from '../../helpers/sidebarNavTree'
-import { useSidebarNavTreeStore } from '../piniaStores'
 import { useNavTreeLoader } from './useNavTreeLoader'
 
 interface DropEvaluation {
@@ -61,7 +60,6 @@ export function useNavTreeDrop() {
   const routeName = useRouteName()
   const extensionRegistry = useExtensionRegistry()
   const { moveResources } = useResourcesMove()
-  const navTreeStore = useSidebarNavTreeStore()
   const { refreshFolder, loadSpacePermissions } = useNavTreeLoader()
 
   // isAllowed, notAllowedMessage, expandsOnDragOver and the drop evaluate the same drag event
@@ -177,14 +175,10 @@ export function useNavTreeDrop() {
 
   // the target got moved, renamed or deleted elsewhere, its parent knows. other failures (e.g. a
   // network error or a locked file) leave the tree alone.
-  function onMoveFailed({ space, resource }: NavTreeNode, errors: unknown[], started: boolean) {
+  function onMoveFailed({ space, resource }: NavTreeNode, errors: unknown[]) {
     const statusCodes = errors.map((error) =>
       error instanceof HttpError ? error.statusCode : null
     )
-    // the move didn't start, the target is gone, e.g. deleted by someone else
-    if (!started && statusCodes.includes(404)) {
-      navTreeStore.removeFolder(space.id, resource.path)
-    }
     if (statusCodes.some((statusCode) => [404, 409].includes(statusCode))) {
       refreshFolder(space, dirname(resource.path))
     }
@@ -215,18 +209,17 @@ export function useNavTreeDrop() {
       resources: [...resources],
       targetSpace: target.space,
       targetFolder: target.resource,
-      // moved folders show up in the target, the target can't stay collapsed then. the tree forgot
-      // their old paths already, it follows the transfer before this gets called.
+      // moved folders show up in the target, the target can't stay collapsed then. the tree follows
+      // the transfer before this gets called.
       onMoved: (successful) => {
         if (successful.some(({ isFolder }) => isFolder)) {
           context.expand?.()
         }
       },
-      onFailed: (failed, { started }) => {
+      onFailed: (failed) => {
         onMoveFailed(
           target,
-          failed.map(({ error }) => error),
-          started
+          failed.map(({ error }) => error)
         )
       }
     })

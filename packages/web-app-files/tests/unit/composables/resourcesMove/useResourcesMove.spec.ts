@@ -53,7 +53,7 @@ describe('useResourcesMove', () => {
     const failed = [{ resourceName: 'a1', error: new HttpError('conflict', undefined, 409) }]
     await callback({ successful: [], failed })
 
-    expect(onFailed).toHaveBeenCalledExactlyOnceWith(failed, { started: true })
+    expect(onFailed).toHaveBeenCalledExactlyOnceWith(failed)
   })
   it('tells about a move that failed before it started, e.g. into a deleted folder', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -66,7 +66,7 @@ describe('useResourcesMove', () => {
 
     const failed = [{ resourceName: 'a1', error }]
     expect(showResultMessage).toHaveBeenCalledWith(failed, [], TransferType.MOVE)
-    expect(onFailed).toHaveBeenCalledExactlyOnceWith(failed, { started: false })
+    expect(onFailed).toHaveBeenCalledExactlyOnceWith(failed)
     expect(startWorker).not.toHaveBeenCalled()
   })
   it('moves the resources of each space in their own transfer', async () => {

@@ -9,7 +9,6 @@ import {
 import { useNavTreeDrop } from '../../../../src/composables/sidebarNavTree'
 import { useNavTreeLoader } from '../../../../src/composables/sidebarNavTree/useNavTreeLoader'
 import { useResourcesMove } from '../../../../src/composables/resourcesMove'
-import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { navTreeDragDataType } from '../../../../src/helpers/sidebarNavTreeDrop'
 import {
   folder,
@@ -148,40 +147,21 @@ describe('useNavTreeDrop', () => {
       return wrapper
     }
 
-    it('forgets the target when it is gone, e.g. deleted by someone else', async () => {
-      const { navTreeStore, refreshFolder } = await dropAndFail(404, false)
-
-      expect(navTreeStore.removeFolder).toHaveBeenCalledWith('space-1', '/target')
-      expect(refreshFolder).toHaveBeenCalledExactlyOnceWith(personalSpace, '/')
-    })
     it.each([
-      { status: 409, refreshes: true },
-      { status: 403, refreshes: false },
-      { status: 423, refreshes: false },
-      { status: undefined, refreshes: false }
+      { status: 404, started: false, refreshes: true },
+      { status: 409, started: false, refreshes: true },
+      { status: 403, started: false, refreshes: false },
+      { status: 423, started: false, refreshes: false },
+      { status: undefined, started: false, refreshes: false },
+      { status: 409, started: true, refreshes: true },
+      { status: 404, started: true, refreshes: true },
+      { status: 507, started: true, refreshes: false }
     ])(
-      'keeps the target when the move failed otherwise ($status), refreshing its parent: $refreshes',
-      async ({ status, refreshes }) => {
-        const { navTreeStore, refreshFolder } = await dropAndFail(status, false)
+      'refreshes the parent of the target after the move failed with $status (started: $started): $refreshes',
+      async ({ status, started, refreshes }) => {
+        const { refreshFolder } = await dropAndFail(status, started)
 
-        expect(navTreeStore.removeFolder).not.toHaveBeenCalled()
-        expect(refreshFolder).toHaveBeenCalledTimes(refreshes ? 1 : 0)
-      }
-    )
-    it.each([
-      { status: 409, refreshes: true },
-      { status: 404, refreshes: true },
-      { status: 507, refreshes: false }
-    ])(
-      'keeps the target when the move itself failed with $status, refreshing its parent: $refreshes',
-      async ({ status, refreshes }) => {
-        const { navTreeStore, refreshFolder } = await dropAndFail(status, true)
-
-        expect(navTreeStore.removeFolder).not.toHaveBeenCalled()
-        expect(refreshFolder).toHaveBeenCalledTimes(refreshes ? 1 : 0)
-        if (refreshes) {
-          expect(refreshFolder).toHaveBeenCalledWith(personalSpace, '/')
-        }
+        expect(refreshFolder.mock.calls).toEqual(refreshes ? [[personalSpace, '/']] : [])
       }
     )
     describe('after the move', () => {
@@ -404,12 +384,10 @@ function getWrapper({
 
   const mocks = defaultComponentMocks({ currentRoute: mock<RouteLocation>({ name: routeName }) })
   let result: ReturnType<typeof useNavTreeDrop>
-  let navTreeStore: ReturnType<typeof useSidebarNavTreeStore>
   getComposableWrapper(
     () => {
       registerMoveAction(isMoveRegistered ? moveAction : null)
       useResourcesStore().draggedResources = draggedResources
-      navTreeStore = useSidebarNavTreeStore()
       result = useNavTreeDrop()
     },
     {
@@ -427,7 +405,6 @@ function getWrapper({
     moveResources,
     refreshFolder,
     loadSpacePermissions,
-    navTreeStore,
     uppyService: mocks.$uppyService
   }
 }
