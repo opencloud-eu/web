@@ -1,20 +1,20 @@
-import LoadingIndicator from '../../../src/components/LoadingIndicator.vue'
+import DefaultProgressBar from '../../../src/components/DefaultProgressBar.vue'
 import { defaultPlugins, shallowMount } from '@opencloud-eu/web-test-helpers'
 import { OcProgress } from '@opencloud-eu/design-system/components'
 
 const selectors = {
-  loadingIndicator: '#oc-loading-indicator',
+  defaultProgressBar: '#oc-default-progress-bar',
   progressStub: 'oc-progress-stub'
 }
 
-describe('LoadingIndicator', () => {
+describe('DefaultProgressBar', () => {
   it('should not render when not active', () => {
     const { wrapper } = getWrapper()
-    expect(wrapper.find(selectors.loadingIndicator).exists()).toBeFalsy()
+    expect(wrapper.find(selectors.defaultProgressBar).exists()).toBeFalsy()
   })
   it('should render when active', () => {
     const { wrapper } = getWrapper({ active: true })
-    expect(wrapper.find(selectors.loadingIndicator).exists()).toBeTruthy()
+    expect(wrapper.find(selectors.defaultProgressBar).exists()).toBeTruthy()
   })
   describe('indeterminate', () => {
     it('progress bar should be in indeterminate when no progress given', () => {
@@ -51,7 +51,7 @@ function getWrapper(
   props: { active?: boolean; progress?: number | null; updateInterval?: number } = {}
 ) {
   return {
-    wrapper: shallowMount(LoadingIndicator, {
+    wrapper: shallowMount(DefaultProgressBar, {
       props,
       global: {
         plugins: [...defaultPlugins()]

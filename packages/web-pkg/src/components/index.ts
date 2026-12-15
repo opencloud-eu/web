@@ -1,3 +1,5 @@
+import DefaultProgressBar from './DefaultProgressBar.vue'
+
 export * from './AppBar'
 export * from './AppTemplates'
 export * from './ContextActions'
@@ -19,7 +21,6 @@ export { default as ImageCropper } from './ImageCropper.vue'
 export { default as ItemFilter } from './ItemFilter.vue'
 export { default as ItemFilterToggle } from './ItemFilterToggle.vue'
 export { default as LinkRoleDropdown } from './LinkRoleDropdown.vue'
-export { default as LoadingIndicator } from './LoadingIndicator.vue'
 export { default as MoreItemsSpacer } from './FilesList/MoreItemsSpacer.vue'
 export { default as NoContentMessage } from './NoContentMessage.vue'
 export { default as Pagination } from './Pagination.vue'
@@ -32,3 +33,8 @@ export { default as CreateLinkModal } from './CreateLinkModal.vue'
 export { default as VersionCheck } from './VersionCheck.vue'
 export { TextEditorViewer, preloadTextEditor } from './TextEditorViewer'
 export { defineLazyComponent } from './defineLazyComponent'
+
+export { DefaultProgressBar }
+
+/** @deprecated use `DefaultProgressBar` instead */
+export const LoadingIndicator = DefaultProgressBar

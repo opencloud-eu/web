@@ -1,5 +1,5 @@
 <template>
-  <div v-if="active" id="oc-loading-indicator" class="w-full">
+  <div v-if="active" id="oc-default-progress-bar" class="w-full">
     <oc-progress
       :aria-label="$gettext('Loading')"
       :max="100"
@@ -24,11 +24,11 @@ const {
 }>()
 </script>
 <style>
-#oc-loading-indicator .oc-progress-indeterminate-first {
+#oc-default-progress-bar .oc-progress-indeterminate-first {
   animation-duration: 4s;
 }
 
-#oc-loading-indicator .oc-progress-indeterminate-second {
+#oc-default-progress-bar .oc-progress-indeterminate-second {
   animation-duration: 4s;
   animation-delay: 1s;
 }

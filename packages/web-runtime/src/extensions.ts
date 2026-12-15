@@ -5,7 +5,7 @@ import {
   AccountExtension,
   AppMenuItemExtension,
   CustomComponentExtension,
-  LoadingIndicator,
+  DefaultProgressBar,
   progressBarExtensionPoint,
   useCapabilityStore,
   useUserStore,
@@ -34,7 +34,7 @@ export const extensions = () => {
       id: 'com.github.opencloud-eu.web.runtime.default-progress-bar',
       type: 'customComponent',
       extensionPointIds: [progressBarExtensionPoint.id],
-      content: markRaw(LoadingIndicator),
+      content: markRaw(DefaultProgressBar),
       userPreference: {
         optionLabel: $gettext('Default progress bar')
       }
