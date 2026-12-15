@@ -62,12 +62,6 @@ export function useNavTreeDrop() {
   const { moveResources } = useResourcesMove()
   const { refreshFolder, loadSpacePermissions } = useNavTreeLoader()
 
-  // isAllowed, notAllowedMessage, expandsOnDragOver and the drop evaluate the same drag event
-  let lastEvaluation: {
-    event: DragEvent
-    target: NavTreeNode
-    result: DropEvaluation | null
-  }
   // once per drag and space, a failed request gets retried with the next one. reloaded spaces are
   // new objects without permissions, they get requested again. drags of files of the operating
   // system start no drag on the page.
@@ -110,9 +104,6 @@ export function useNavTreeDrop() {
 
   /** null for drags the trees ignore */
   function evaluate(event: DragEvent, target: NavTreeNode): DropEvaluation | null {
-    if (lastEvaluation?.event === event && lastEvaluation.target === target) {
-      return lastEvaluation.result
-    }
     // drags inside the app never count as files of the operating system
     const resources = getDraggedResources(event)
     let result: DropEvaluation | null = null
@@ -124,7 +115,6 @@ export function useNavTreeDrop() {
     if (result?.refusal === 'permissionsPending') {
       requestPermissions(target.space)
     }
-    lastEvaluation = { event, target, result }
     return result
   }
 
@@ -184,7 +174,7 @@ export function useNavTreeDrop() {
     }
   }
 
-  // only gets called for allowed drops, isAllowed evaluated the drop event already
+  // only gets called for allowed drops
   function drop(event: DragEvent, target: NavTreeNode, context: DragDropContext = {}) {
     const { resources } = evaluate(event, target)
     if (!resources) {
