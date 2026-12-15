@@ -11,7 +11,7 @@ import {
   ViewOptions,
   SideBarPanel
 } from '@opencloud-eu/web-pkg'
-import { OcBreadcrumb } from '@opencloud-eu/design-system/components'
+import { OcBreadcrumb, OcSearchBar } from '@opencloud-eu/design-system/components'
 import {
   defaultComponentMocks,
   defaultPlugins,
@@ -264,6 +264,16 @@ describe('Spaces view', () => {
       await flushPromises()
       expect(wrapper.find('.admin-settings-spaces-filter-encrypted').exists()).toBeFalsy()
       expect(wrapper.findComponent(SpacesList).props('encryptedOnly')).toBe(false)
+    })
+
+    it('leaves the search bar alone in the toolbar without an app for end-to-end encryption', async () => {
+      vi.mocked(hasVaultExtension).mockReturnValue(false)
+      const { wrapper } = getWrapper()
+      await flushPromises()
+      const searchBar = wrapper.findComponent(OcSearchBar)
+      expect(searchBar.exists()).toBeTruthy()
+      // an empty element next to it would take a line of its own on small screens
+      expect(searchBar.element.parentElement.children).toHaveLength(1)
     })
   })
 

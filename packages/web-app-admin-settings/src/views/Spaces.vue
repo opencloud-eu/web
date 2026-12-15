@@ -16,9 +16,8 @@
     </template>
     <template #actions>
       <div class="flex flex-wrap gap-2 justify-between w-full my-2 items-center">
-        <div class="flex items-center">
+        <div v-if="isEncryptionAvailable" class="flex items-center">
           <item-filter-toggle
-            v-if="isEncryptionAvailable"
             :filter-label="$gettext('Encrypted only')"
             filter-name="encrypted"
             class="admin-settings-spaces-filter-encrypted"
@@ -27,7 +26,7 @@
         <oc-search-bar
           v-model="filterTerm"
           is-filter
-          class="w-full sm:w-3xs"
+          class="w-full sm:w-3xs ms-auto"
           :label="$gettext('Search')"
           :placeholder="$gettext('Search for spaces')"
           button-hidden
