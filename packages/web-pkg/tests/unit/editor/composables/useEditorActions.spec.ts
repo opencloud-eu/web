@@ -4,6 +4,7 @@ import type { Range } from '@tiptap/core'
 import { Editor } from '@tiptap/vue-3'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import StarterKit from '@tiptap/starter-kit'
+import Document from '@tiptap/extension-document'
 import { mock } from 'vitest-mock-extended'
 import { createMockEditor } from './helpers'
 
@@ -22,6 +23,8 @@ import type { Resource } from '@opencloud-eu/web-client'
 import { createTestingPinia } from '@opencloud-eu/web-test-helpers'
 import { useAuthStore, useModals } from '../../../../src/composables/piniaStores'
 import { createLinkExtension } from '../../../../src/editor/extensions/link'
+import { mermaidTemplates } from '../../../../src/editor/helpers/mermaidTemplates'
+import { Frontmatter } from '../../../../src/editor/extensions/frontmatter'
 
 function createState(): TextEditorState {
   return {
@@ -743,6 +746,67 @@ describe('useEditorActions', () => {
         actions.deleteTable().toolbarAction!(editor)
         expect(editor._chain.deleteTable).toHaveBeenCalled()
       })
+    })
+  })
+
+  describe('mermaidDiagram', () => {
+    function createDiagramEditor(content: string) {
+      return new Editor({ extensions: [StarterKit], content })
+    }
+
+    it('offers a template for every diagram type in the toolbar', () => {
+      const ids = actions.mermaidDiagram().childActions!.map(({ id }) => id)
+      expect(ids).toEqual(Object.keys(mermaidTemplates).map((type) => `mermaid-diagram-${type}`))
+    })
+
+    it('inserts the chosen template as mermaid code block', () => {
+      const editor = createDiagramEditor('<p></p>')
+      const sequence = actions
+        .mermaidDiagram()
+        .childActions!.find(({ id }) => id === 'mermaid-diagram-sequence')!
+
+      sequence.toolbarAction!(editor)
+
+      const block = editor.state.doc.firstChild!
+      expect(block.type.name).toBe('codeBlock')
+      expect(block.attrs.language).toBe('mermaid')
+      expect(block.textContent).toBe(mermaidTemplates.sequence)
+      editor.destroy()
+    })
+
+    it('slash command replaces the query with a flowchart', () => {
+      const editor = createDiagramEditor('<p>/diagram</p>')
+
+      actions.mermaidDiagram().slashCommandAction!({ editor, range: { from: 1, to: 9 } })
+
+      expect(editor.getJSON().content!.map(({ type }) => type)).toEqual(['codeBlock', 'paragraph'])
+      expect(editor.state.doc.firstChild!.attrs.language).toBe('mermaid')
+      expect(editor.state.doc.firstChild!.textContent).toBe(mermaidTemplates.flowchart)
+      editor.destroy()
+    })
+
+    it('is disabled inside frontmatter', () => {
+      const editor = new Editor({
+        extensions: [
+          StarterKit.configure({ document: false, codeBlock: false }),
+          Document.extend({ content: 'block+ | (frontmatter block*)' }),
+          Frontmatter
+        ],
+        content: '<pre data-frontmatter>title: x</pre><p></p>'
+      })
+      editor.commands.setTextSelection(2)
+
+      expect(editor.state.selection.$from.parent.type.name).toBe('frontmatter')
+      expect(actions.mermaidDiagram().isEnabled!(editor)).toBe(false)
+      editor.destroy()
+    })
+
+    it('is disabled inside a code block', () => {
+      const editor = createDiagramEditor('<pre><code>code</code></pre>')
+      editor.commands.setTextSelection(2)
+
+      expect(actions.mermaidDiagram().isEnabled!(editor)).toBe(false)
+      editor.destroy()
     })
   })
 

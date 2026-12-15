@@ -4,6 +4,12 @@ import { resolve } from 'node:path'
 import type { Editor } from '@tiptap/core'
 import { printEditorContent } from '../../../../src/editor/helpers/print'
 
+const renderMermaidMock = vi.fn()
+vi.mock('../../../../src/editor/helpers/mermaid', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../src/editor/helpers/mermaid')>()),
+  renderMermaid: (...args: unknown[]) => renderMermaidMock(...args)
+}))
+
 function createEditor(content: string): Editor {
   return {
     getHTML: () => content
@@ -55,9 +61,10 @@ describe('printEditorContent', () => {
 
   afterEach(() => {
     windowOpenSpy.mockRestore()
+    renderMermaidMock.mockReset()
   })
 
-  it('embeds editor html in the print document', () => {
+  it('embeds editor html in the print document', async () => {
     const mockWindow = createMockWindow()
     windowOpenSpy.mockReturnValue(mockWindow as any)
 
@@ -65,7 +72,7 @@ describe('printEditorContent', () => {
       '<p><span style="background-color: #ffffcc; color: #000000;">highlighted</span></p>'
     )
 
-    printEditorContent(editor, 'My document')
+    await printEditorContent(editor, 'My document')
 
     expect(mockWindow.document.title).toBe('My document')
     expect(mockWindow.document.head.append).toHaveBeenCalled()
@@ -79,7 +86,7 @@ describe('printEditorContent', () => {
     expect(contentCall.innerHTML).toContain('background-color: #ffffcc; color: #000000;')
   })
 
-  it('defines print color adjustment in the stylesheet', () => {
+  it('defines print color adjustment in the stylesheet', async () => {
     const stylesheetPath = resolve(
       process.cwd(),
       'packages/web-pkg/src/editor/styles/print-editor.css'
@@ -92,30 +99,30 @@ describe('printEditorContent', () => {
     expect(stylesheet).toContain('background: rgba(148, 163, 184, 0.08);')
   })
 
-  it('closes the print document stream so it can finish loading', () => {
+  it('closes the print document stream so it can finish loading', async () => {
     const mockWindow = createMockWindow()
     windowOpenSpy.mockReturnValue(mockWindow as any)
 
-    printEditorContent(createEditor('<p>content</p>'), 'My document')
+    await printEditorContent(createEditor('<p>content</p>'), 'My document')
 
     expect(mockWindow.document.close).toHaveBeenCalledOnce()
   })
 
-  it('focuses and prints the already loaded print document', () => {
+  it('focuses and prints the already loaded print document', async () => {
     const mockWindow = createMockWindow()
     windowOpenSpy.mockReturnValue(mockWindow as any)
 
-    printEditorContent(createEditor('<p>content</p>'), 'My document')
+    await printEditorContent(createEditor('<p>content</p>'), 'My document')
 
     expect(mockWindow.focus).toHaveBeenCalledOnce()
     expect(mockWindow.print).toHaveBeenCalledOnce()
   })
 
-  it('keeps the window open until printing finished', () => {
+  it('keeps the window open until printing finished', async () => {
     const mockWindow = createMockWindow()
     windowOpenSpy.mockReturnValue(mockWindow as any)
 
-    printEditorContent(createEditor('<p>content</p>'), 'My document')
+    await printEditorContent(createEditor('<p>content</p>'), 'My document')
 
     expect(mockWindow.close).not.toHaveBeenCalled()
 
@@ -124,11 +131,11 @@ describe('printEditorContent', () => {
     expect(mockWindow.close).toHaveBeenCalledOnce()
   })
 
-  it('defers printing until the print document finished loading', () => {
+  it('defers printing until the print document finished loading', async () => {
     const mockWindow = createMockWindow('loading')
     windowOpenSpy.mockReturnValue(mockWindow as any)
 
-    printEditorContent(createEditor('<p>content</p>'), 'My document')
+    await printEditorContent(createEditor('<p>content</p>'), 'My document')
 
     expect(mockWindow.print).not.toHaveBeenCalled()
 
@@ -139,11 +146,44 @@ describe('printEditorContent', () => {
     expect(mockWindow.close).not.toHaveBeenCalled()
   })
 
-  it('returns early when window.open fails', () => {
+  it('prints mermaid code blocks as rendered diagrams', async () => {
+    const mockWindow = createMockWindow()
+    windowOpenSpy.mockReturnValue(mockWindow as any)
+    renderMermaidMock.mockResolvedValue('<svg id="diagram"></svg>')
+
+    await printEditorContent(
+      createEditor(
+        '<pre><code class="language-mermaid">pie\n"A" : 1</code></pre><pre><code class="language-js">x</code></pre>'
+      ),
+      'My document'
+    )
+
+    expect(renderMermaidMock).toHaveBeenCalledWith('pie\n"A" : 1')
+    const { innerHTML } = mockWindow.document.body.append.mock.calls[0][0]
+    expect(innerHTML).toContain('<div class="mermaid-diagram"><svg id="diagram"></svg></div>')
+    expect(innerHTML).not.toContain('language-mermaid')
+    expect(innerHTML).toContain('<code class="language-js">x</code>')
+  })
+
+  it('prints the code of mermaid diagrams that fail to render', async () => {
+    const mockWindow = createMockWindow()
+    windowOpenSpy.mockReturnValue(mockWindow as any)
+    renderMermaidMock.mockRejectedValue(new Error('Parse error'))
+
+    await printEditorContent(
+      createEditor('<pre><code class="language-mermaid">invalid</code></pre>'),
+      'My document'
+    )
+
+    const { innerHTML } = mockWindow.document.body.append.mock.calls[0][0]
+    expect(innerHTML).toContain('<code class="language-mermaid">invalid</code>')
+  })
+
+  it('returns early when window.open fails', async () => {
     windowOpenSpy.mockReturnValue(null)
 
     const editor = createEditor('<p>content</p>')
-    printEditorContent(editor, 'My document')
+    await printEditorContent(editor, 'My document')
 
     expect(windowOpenSpy).toHaveBeenCalledWith('', '_blank')
   })
