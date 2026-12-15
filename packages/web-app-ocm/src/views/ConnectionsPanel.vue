@@ -8,7 +8,7 @@
           <oc-contextual-helper class="ps-1" v-bind="helperContent" />
         </div>
         <div id="shares-links" class="flex items-center flex-wrap me-4 invisible md:visible">
-          <label class="me-2" v-text="$gettext('Federated shares:')" />
+          <span class="me-2" v-text="$gettext('Federated shares:')" />
           <oc-button
             :aria-current="$gettext('Federated shares with me')"
             appearance="raw"
