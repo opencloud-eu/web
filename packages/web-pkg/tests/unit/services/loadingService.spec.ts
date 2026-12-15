@@ -133,6 +133,16 @@ describe('LoadingService', () => {
     await warning
     expect(removeSpy).toHaveBeenCalledWith('beforeunload', expect.any(Function))
   })
+  it('counts a task that has not told its total yet as not started', () => {
+    const service = new LoadingService()
+    service.addTask(() => new Promise<void>(() => undefined), {
+      indeterminate: false,
+      debounceTime: 0
+    })
+    vi.runAllTimers()
+
+    expect(service.currentProgress).toBe(0)
+  })
   it('returns the current progress of a running task', () => {
     const service = new LoadingService()
     const expectedResult = {
