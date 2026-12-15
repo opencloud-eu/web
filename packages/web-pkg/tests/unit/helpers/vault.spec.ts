@@ -24,6 +24,10 @@ function mockExtensionRegistry(
   } as unknown as ExtensionRegistry
 }
 
+function mockRegistry(extensions: unknown[]): ExtensionRegistry {
+  return { extensions } as unknown as ExtensionRegistry
+}
+
 describe('markVaultStatus', () => {
   const space = { id: 'space-1' } as SpaceResource
 
@@ -227,24 +231,20 @@ describe('getSpaceVaultClaim', () => {
 })
 
 describe('hasVaultExtension', () => {
-  const registry = (extensions: unknown[]) => ({ extensions }) as unknown as ExtensionRegistry
-
   it('is true for a scheme that can only open vaults', () => {
-    expect(hasVaultExtension(registry([{ id: 'other' }, { id: 'read-only', type: 'vault' }]))).toBe(
-      true
-    )
+    expect(
+      hasVaultExtension(mockRegistry([{ id: 'other' }, { id: 'read-only', type: 'vault' }]))
+    ).toBe(true)
   })
 
   it('is false without any vault scheme', () => {
-    expect(hasVaultExtension(registry([{ id: 'other', type: 'resourceIndicator' }]))).toBe(false)
+    expect(hasVaultExtension(mockRegistry([{ id: 'other', type: 'resourceIndicator' }]))).toBe(
+      false
+    )
   })
 })
 
 describe('getVaultCreator', () => {
-  function mockRegistry(extensions: unknown[]): ExtensionRegistry {
-    return { extensions } as unknown as ExtensionRegistry
-  }
-
   it('returns the first scheme that can create vaults', () => {
     const readOnly = { id: 'read-only', type: 'vault' }
     const creator = {

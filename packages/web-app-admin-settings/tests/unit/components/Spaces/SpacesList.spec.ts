@@ -269,17 +269,19 @@ describe('SpacesList', () => {
       vi.mocked(useResourceIndicators).mockReset()
     })
 
-    const mockIndicators = (...types: string[]) =>
+    function mockIndicators(...types: string[]) {
       vi.mocked(useResourceIndicators).mockImplementation(() => ({
         getIndicators: () => types.map((type) => ({ id: type, type }) as ResourceIndicator)
       }))
+    }
 
-    const indicatorTypes = (wrapper: ReturnType<typeof getWrapper>['wrapper']) =>
-      wrapper
+    function indicatorTypes(wrapper: Wrapper) {
+      return wrapper
         .findAllComponents(OcStatusIndicators)
         .map((indicators) =>
           (indicators.props('indicators') as ResourceIndicator[]).map(({ type }) => type)
         )
+    }
 
     it('marks them with a tag in the status column', () => {
       const { wrapper } = getWrapper({ spaces: spaceMocks })
