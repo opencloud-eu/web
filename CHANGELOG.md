@@ -55,6 +55,7 @@
 
 ### 📦️ Dependencies
 
+- chore(deps): update hocuspocus monorepo to v4.10.0 [[#4742](https://github.com/opencloud-eu/web/pull/4742)]
 - chore(deps): update pnpm to v12.29.0 [[#4699](https://github.com/opencloud-eu/web/pull/4699)]
 - chore(deps): update dependency typescript-eslint to v8.76.0 [[#4841](https://github.com/opencloud-eu/web/pull/4841)]
 - fix(deps): update dependency vue-router to v5.7.1 [[#4813](https://github.com/opencloud-eu/web/pull/4813)]
