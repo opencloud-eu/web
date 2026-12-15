@@ -1,7 +1,7 @@
 import {
   ApplicationInformation,
   Extension,
-  CustomComponentExtension,
+  defineExtension,
   FloatingActionButtonExtension,
   isLocationCommonActive,
   isLocationGuestActive,
@@ -64,12 +64,10 @@ export const extensions = (appInfo: ApplicationInformation) => {
     ...folderViewExtensions,
     ...sideBarPanelExtensions,
     vaultIndicator,
-    {
+    defineExtension(genericSpaceHeaderExtensionPoint, {
       id: 'com.github.opencloud-eu.web.files.default-space-header',
-      extensionPointIds: [genericSpaceHeaderExtensionPoint.id],
-      type: 'customComponent',
       content: markRaw(DefaultSpaceHeader)
-    } as CustomComponentExtension,
+    }),
     {
       id: 'com.github.opencloud-eu.web.files.search',
       extensionPointIds: ['app.search.provider'],
