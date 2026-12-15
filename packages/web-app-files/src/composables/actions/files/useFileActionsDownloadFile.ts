@@ -28,6 +28,10 @@ export const useFileActionsDownloadFile = () => {
         if (isTrashResource(resources[0])) {
           return false
         }
+        // the server holds the content back until the processing finished
+        if (resources[0].processing === true) {
+          return false
+        }
         return resources[0].canDownload()
       },
       class: 'oc-files-actions-download-file-trigger'
