@@ -118,6 +118,7 @@ import { computed, unref } from 'vue'
 import { useExtensionRegistry, useRouter } from '@opencloud-eu/web-pkg'
 import { useIsMobile } from '@opencloud-eu/design-system/composables'
 import { appMenuExtensionPoint } from '../../extensionPoints'
+import { routeNames } from '../../router/names'
 
 const { place } = defineProps<{ place: 'topbar' | 'sidebar' }>()
 
@@ -131,7 +132,14 @@ function select(option: Variant) {
 }
 
 const app = computed(() => {
-  const path = unref(router.currentRoute).path
+  const route = unref(router.currentRoute)
+  const isRuntimePage = route.matched.some((record) =>
+    Object.values(routeNames).includes(record.name?.toString())
+  )
+  if (isRuntimePage) {
+    return undefined
+  }
+  const path = route.path
   return extensionRegistry
     .requestExtensions(appMenuExtensionPoint)
     .filter((item) => item.path && path.startsWith(item.path) && item.id !== 'app.files.menuItem')
