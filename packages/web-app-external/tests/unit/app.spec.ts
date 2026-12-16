@@ -217,7 +217,7 @@ describe('The app provider extension', () => {
       expect(getViewModes(makeRequest)).toEqual(['read', 'write'])
     })
 
-    it('keeps it in read mode once the processing finished without write permissions', async () => {
+    it('reloads it in read mode once the processing finished without write permissions', async () => {
       const makeRequest = successfulRequest()
       const { wrapper } = createShallowMountWrapper({
         makeRequest,
@@ -229,10 +229,10 @@ describe('The app provider extension', () => {
       await wrapper.setProps({ isProcessing: false })
       await flushPromises()
 
-      expect(getViewModes(makeRequest)).toEqual(['read'])
+      expect(getViewModes(makeRequest)).toEqual(['read', 'read'])
     })
 
-    it('keeps it in view mode once the processing finished if it opens as preview', async () => {
+    it('reloads it in view mode once the processing finished if it opens as preview', async () => {
       const makeRequest = successfulRequest()
       const { wrapper } = createShallowMountWrapper({
         makeRequest,
@@ -245,7 +245,28 @@ describe('The app provider extension', () => {
       await wrapper.setProps({ isReadOnly: false, isProcessing: false })
       await flushPromises()
 
-      expect(getViewModes(makeRequest)).toEqual(['view'])
+      expect(getViewModes(makeRequest)).toEqual(['view', 'view'])
+    })
+
+    it('loads the app once the processing finished after the server refused the file', async () => {
+      const makeRequest = vi
+        .fn()
+        .mockResolvedValueOnce({ status: 425 })
+        .mockResolvedValue({ ok: true, status: 200, data: providerSuccessResponseGet })
+      const { wrapper } = createShallowMountWrapper({
+        makeRequest,
+        isReadOnly: true,
+        isProcessing: true
+      })
+      await flushPromises()
+      expect(useMessages().showErrorMessage).toHaveBeenCalledTimes(1)
+      expect(wrapper.find('iframe').exists()).toBe(false)
+
+      await wrapper.setProps({ isProcessing: false })
+      await flushPromises()
+
+      expect(getViewModes(makeRequest)).toEqual(['read', 'read'])
+      expect(wrapper.find('iframe').attributes('src')).toBe(appUrl)
     })
 
     it('ignores the edit button of the app while processing', async () => {

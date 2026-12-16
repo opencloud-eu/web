@@ -54,7 +54,8 @@ export default defineWebApplication({
 
     const { appName } = options
     const appId = `external-${appName.toLowerCase()}`
-    // the server opens files being processed read-only in Collabora, other apps refuse them
+    // only Collabora gets files being processed, read-only while someone edits them, else the
+    // app waits for the end of the processing
     const canOpenWhileProcessing = appName.toLowerCase().startsWith('collabora')
     const mimeTypes = appProviderService.getMimeTypesByAppName(appName)
     const appInfo: ApplicationInformation = {

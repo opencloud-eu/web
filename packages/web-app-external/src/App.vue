@@ -342,16 +342,15 @@ async function loadApp() {
 
 loadApp()
 
-// the file was opened read-only while it was being processed
+// While the file is being processed, the server opens it read-only if someone edits it, else it
+// refuses it. Either way, the app gets the processed file in the usual mode afterwards.
 watch(
   () => isProcessing,
-  async (processing, wasProcessing) => {
+  (processing, wasProcessing) => {
     if (processing || !wasProcessing) {
       return
     }
-    if ((await getViewMode()) === 'write') {
-      loadAppUrl.perform('write')
-    }
+    loadApp()
   }
 )
 </script>
