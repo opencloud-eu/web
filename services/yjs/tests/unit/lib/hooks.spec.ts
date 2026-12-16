@@ -18,7 +18,8 @@ function getHooks(lifecycle: { isReady?: boolean; isShuttingDown?: boolean } = {
     lifecycle: {
       isReady: () => lifecycle.isReady ?? true,
       isShuttingDown: () => lifecycle.isShuttingDown ?? false
-    }
+    },
+    version: '1.2.3'
   })
 }
 
@@ -361,6 +362,15 @@ describe('beforeHandleAwareness', () => {
 })
 
 describe('connected', () => {
+  it('announces the server version before the identity', async () => {
+    const conn = connection('a')
+    const user = { id: 'u1', displayName: 'Alice', color: '#123456' }
+
+    await getHooks().connected({ connection: conn, context: { readOnly: false, user } } as any)
+
+    expect(conn.sendStateless.mock.calls[0]).toEqual(['_oc_server_version:1.2.3'])
+  })
+
   it('sends the connection its own identity', async () => {
     const conn = connection('a')
     const user = { id: 'u1', displayName: 'Alice', color: '#123456' }
@@ -378,15 +388,17 @@ describe('connected', () => {
 
     await getHooks().connected({ connection: conn, context: undefined } as any)
 
-    expect(conn.sendStateless).toHaveBeenCalledOnce()
+    expect(conn.sendStateless).toHaveBeenCalledWith(
+      '_oc_identity:{"id":"u1","name":"Alice","color":"#123456"}'
+    )
   })
 
-  it('sends nothing when no user is known', async () => {
+  it('sends only the version when no user is known', async () => {
     const conn = connection('a')
 
     await getHooks().connected({ connection: conn, context: {} } as any)
 
-    expect(conn.sendStateless).not.toHaveBeenCalled()
+    expect(conn.sendStateless).toHaveBeenCalledExactlyOnceWith('_oc_server_version:1.2.3')
   })
 })
 
