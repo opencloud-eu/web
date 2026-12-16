@@ -275,7 +275,7 @@ function getWrapper({ concurrency = 4 }: { concurrency?: number } = {}) {
   let store: ReturnType<typeof useSidebarNavTreeStore>
   getComposableWrapper(
     () => {
-      useConfigStore().options.concurrentRequests.resourceBatchActions = concurrency
+      useConfigStore().options.concurrentRequests.folderTree = concurrency
       loader = useNavTreeLoader()
       store = useSidebarNavTreeStore()
     },

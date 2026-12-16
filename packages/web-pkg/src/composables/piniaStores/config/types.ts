@@ -43,7 +43,8 @@ const OptionsConfigSchema = z.object({
           list: z.number().optional()
         })
         .optional(),
-      avatars: z.number().optional()
+      avatars: z.number().optional(),
+      folderTree: z.number().optional()
     })
     .optional(),
   contextHelpers: z.boolean().optional(),

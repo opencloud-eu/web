@@ -46,7 +46,7 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
   let lastLoadId = 0
 
   const loadQueue = new PQueue({
-    concurrency: configStore.options.concurrentRequests.resourceBatchActions
+    concurrency: configStore.options.concurrentRequests.folderTree
   })
 
   /**
