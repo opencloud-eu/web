@@ -335,6 +335,7 @@ const { isProcessing, processingNotice, getContents } = useAppWrapperProcessing(
   resource,
   space,
   storedResource,
+  isLoading: loading,
   isEnabled: !unref(noResourceLoading),
   hasContent: unref(hasProp('currentContent')),
   fileContentOptions,

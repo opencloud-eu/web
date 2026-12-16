@@ -29,6 +29,11 @@ export interface AppWrapperProcessingOptions {
   space: Ref<SpaceResource>
   /** The entry of the file in the resources store, which file actions get. */
   storedResource: MaybeRefOrGetter<Resource | undefined>
+  /**
+   * The wrapper loads a file, e.g. another one after a route change. `resource` may still be the
+   * previous file then, which must not be checked anymore.
+   */
+  isLoading: Ref<boolean>
   /** False for apps that load their files themselves, e.g. the preview. */
   isEnabled: boolean
   /** Whether the app gets the content of the file. */
@@ -52,6 +57,7 @@ export function useAppWrapperProcessing({
   resource,
   space,
   storedResource,
+  isLoading,
   isEnabled,
   hasContent,
   fileContentOptions,
@@ -145,6 +151,9 @@ export function useAppWrapperProcessing({
 
   /** The processing state of the store entry may differ, e.g. after an own save. */
   const watchedResource = computed(() => {
+    if (unref(isLoading)) {
+      return undefined
+    }
     if (unref(isProcessing)) {
       return unref(resource)
     }

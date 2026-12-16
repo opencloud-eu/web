@@ -3448,6 +3448,41 @@ describe('AppWrapper — files being processed', () => {
     })
   })
 
+  describe('when another file gets opened during a check', () => {
+    async function openOtherFile(s: ReturnType<typeof setup>) {
+      s.currentFileContext.value = mock<FileContext>({ space: mock<any>(), path: '/b.md' })
+      await nextTick()
+    }
+
+    it('does not show a failure of the previous file', async () => {
+      const s = await openProcessingFile()
+      await openOtherFile(s)
+
+      await s.rejectCheck(new HttpError('Not found', undefined, 404))
+      await s.resolveResource(FILE_B)
+      await s.resolveContent('content of b')
+
+      expect(s.wrapper.find('#app-wrapper-not-found-message').exists()).toBe(false)
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+      expect(s.currentContent()).toBe('content of b')
+    })
+
+    it('does not switch the previous file to its processed version', async () => {
+      const s = await openProcessingFile()
+      await openOtherFile(s)
+
+      await s.resolveCheck(PROCESSED_FILE)
+      await s.resolveResource(FILE_B)
+      await s.resolveContent('content of b')
+
+      expect(s.getFileContents).toHaveBeenCalledTimes(1)
+      expect(s.currentContent()).toBe('content of b')
+      expect(useResourcesStore().updateResourceField).not.toHaveBeenCalledWith(
+        expect.objectContaining({ field: 'processing' })
+      )
+    })
+  })
+
   it('ignores the end of the processing of other files', async () => {
     const s = await openProcessingFile()
     await s.resolveCheck(PROCESSING_FILE)

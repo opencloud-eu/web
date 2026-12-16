@@ -37,6 +37,7 @@ function tooEarly() {
 function setup({
   resource = PROCESSING_FILE,
   storedResource = undefined as Resource | undefined,
+  isLoading = false,
   isEnabled = true,
   hasContent = true,
   fileContentOptions = null as FileContentOptions | null,
@@ -53,6 +54,7 @@ function setup({
       Promise.resolve(`url-${version}`)
   )
   const resourceRef = ref(resource)
+  const isLoadingRef = ref(isLoading)
   const onFinished = vi.fn()
   const onFailed = vi.fn()
   let instance: ReturnType<typeof useAppWrapperProcessing>
@@ -62,6 +64,7 @@ function setup({
         resource: resourceRef,
         space: ref(mock<SpaceResource>()),
         storedResource: ref(storedResource),
+        isLoading: isLoadingRef,
         isEnabled,
         hasContent,
         fileContentOptions,
@@ -84,6 +87,7 @@ function setup({
   return {
     ...instance,
     resourceRef,
+    isLoadingRef,
     onFinished,
     onFailed,
     getUrlForResource,
@@ -355,6 +359,18 @@ describe('useAppWrapperProcessing', () => {
 
       expect(s.clientService.webdav.getFileInfo).toHaveBeenCalledTimes(1)
       expect(s.onFailed).not.toHaveBeenCalled()
+    })
+
+    it('does not check while the wrapper loads a file, which may replace this one', async () => {
+      const s = setup({ isLoading: true, checkedResource: Promise.resolve(PROCESSED_FILE) })
+      await flushPromises()
+      expect(s.clientService.webdav.getFileInfo).not.toHaveBeenCalled()
+
+      s.isLoadingRef.value = false
+      await flushPromises()
+
+      expect(s.clientService.webdav.getFileInfo).toHaveBeenCalledTimes(1)
+      expect(s.onFinished).toHaveBeenCalledTimes(1)
     })
 
     it('reports a file that is gone', async () => {
