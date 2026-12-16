@@ -13,7 +13,6 @@
         :active-panel="activePanel"
         @select-panel="setSidebarPanel"
         @close="closeSideBar"
-        @close-panel="focusSidebar"
       >
         <template #body>
           <slot name="body" />
@@ -61,7 +60,6 @@ const attrs = useAttrs()
 const { $gettext } = useGettext()
 const { isMobile } = useIsMobile()
 const sidebarStore = useSideBar()
-const { focusSidebar } = sidebarStore
 const { sideBarActivePanel: activePanel } = storeToRefs(sidebarStore)
 
 const sidebarProps = computed(() => {
@@ -118,7 +116,16 @@ const setSidebarPanel = (panel: string) => {
   emit('selectPanel', panel)
 }
 
+// the element that opened the sidebar gets the focus back when it closes
+const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+
 onUnmounted(() => {
+  const activeElement = document.activeElement
+  const focusLost = !activeElement || activeElement === document.body
+  if (focusLost && opener?.isConnected) {
+    opener.focus({ preventScroll: true })
+  }
+
   if (unref(isMobile)) {
     // in mobile, when the sidebar is unmounted, we assume a route change > close bottom drawer
     closeSideBar()

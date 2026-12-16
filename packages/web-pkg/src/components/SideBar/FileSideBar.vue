@@ -157,6 +157,7 @@ const loadVersionsTask = useTask(function* (signal, resource: Resource) {
     versions.value = yield clientService.webdav.listFileVersions(resource.fileId, { signal })
     versionsError.value = false
   } catch (e) {
+    versions.value = []
     versionsError.value = true
     throw e
   }
@@ -175,12 +176,17 @@ function loadVersions(resource: Resource) {
     return
   }
 
-  versions.value = []
+  // a changed mdate of the same resource (e.g. a restored version) keeps the list until
+  // the new one arrives, so the rendered rows and their focus stay in place
+  if (resource.id !== unref(loadedVersionsResourceId)) {
+    versions.value = []
+  }
   versionsError.value = false
   loadedVersionsResourceId.value = resource.id
   currentResourceMtime.value = resource.mdate
 
   if (!canListVersions({ space, resource })) {
+    versions.value = []
     return
   }
 
