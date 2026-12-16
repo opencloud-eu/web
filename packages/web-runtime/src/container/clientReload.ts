@@ -281,22 +281,25 @@ export function createClientReload({
       case 'theme':
         setTimeout(refreshTheme, getRandomDelay(event.spread ?? defaultConfigSpread))
         return
-      case 'page': {
-        // the page was loaded after the change: it already has this state
-        if (event.fingerprint && event.fingerprint === loadedFingerprint) {
-          return
-        }
-        const spread = event.spread ?? defaultPageSpread
-        if (event.force) {
-          // the notice shows right away, the spread only extends the countdown
-          const delay = getRandomDelay(spread) / 1000
-          scheduleForcedReload(Math.min(event.countdown || defaultCountdown, maxCountdown) + delay)
-          return
-        }
-        setTimeout(showReloadNotice, getRandomDelay(spread))
+      case 'page':
+        handlePageEvent(event)
         return
-      }
     }
+  }
+
+  function handlePageEvent(event: ClientReloadEvent) {
+    // the page was loaded after the change: it already has this state
+    if (event.fingerprint && event.fingerprint === loadedFingerprint) {
+      return
+    }
+    const spread = event.spread ?? defaultPageSpread
+    if (event.force) {
+      // the notice shows right away, the spread only extends the countdown
+      const delay = getRandomDelay(spread) / 1000
+      scheduleForcedReload(Math.min(event.countdown || defaultCountdown, maxCountdown) + delay)
+      return
+    }
+    setTimeout(showReloadNotice, getRandomDelay(spread))
   }
 
   function onClientReloadEvent(msg: MessageEvent) {
