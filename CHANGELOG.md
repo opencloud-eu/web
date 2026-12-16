@@ -8,6 +8,7 @@
 
 ### 📈 Enhancement
 
+- feat: lazy load built-in app views and handle missing chunks [[#4846](https://github.com/opencloud-eu/web/pull/4846)]
 - feat(web-runtime): add an extension point at the top of the sidebar navigation [[#4856](https://github.com/opencloud-eu/web/pull/4856)]
 - feat(yjs): announce the server version and check it in the client [[#4834](https://github.com/opencloud-eu/web/pull/4834)]
 - feat(admin-settings): show which spaces are end-to-end encrypted [[#4772](https://github.com/opencloud-eu/web/pull/4772)]
