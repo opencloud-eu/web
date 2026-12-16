@@ -53,7 +53,7 @@ export function useProcessingFinished({
         return
       }
 
-      const watchedResource = unref(processingResource)
+      const initialResource = unref(processingResource)
       const abortController = new AbortController()
       const stream = sseEnabled ? clientService.sseAuthenticated : null
       let pollCount = 0
@@ -91,7 +91,9 @@ export function useProcessingFinished({
         let loadedResource: Resource | undefined
         let error: Error | undefined
         try {
-          loadedResource = await loadResource(watchedResource, abortController.signal)
+          // the current one, a rename changes its path
+          const currentResource = unref(processingResource) ?? initialResource
+          loadedResource = await loadResource(currentResource, abortController.signal)
         } catch (e) {
           error = e
         } finally {

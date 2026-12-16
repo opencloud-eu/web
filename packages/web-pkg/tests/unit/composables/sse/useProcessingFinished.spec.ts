@@ -167,6 +167,17 @@ describe('useProcessingFinished', () => {
       expect(s.onFinished).toHaveBeenCalledExactlyOnceWith(PROCESSED_FILE)
     })
 
+    it('checks the current resource, e.g. after a rename', async () => {
+      const s = setup({ loadResource: vi.fn().mockResolvedValue(FILE) })
+      await vi.advanceTimersByTimeAsync(0)
+
+      const renamedFile = { ...FILE, path: '/renamed.txt' } as Resource
+      s.resourceRef.value = renamedFile
+      await s.emit({ itemid: FILE.id })
+
+      expect(s.loadResource).toHaveBeenLastCalledWith(renamedFile, expect.any(AbortSignal))
+    })
+
     it('ignores events of other resources', async () => {
       const s = setup({ loadResource: vi.fn().mockResolvedValue(FILE) })
       await vi.advanceTimersByTimeAsync(0)

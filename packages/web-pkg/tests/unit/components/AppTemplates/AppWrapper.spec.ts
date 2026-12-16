@@ -3355,6 +3355,23 @@ describe('AppWrapper — files being processed', () => {
     })
   })
 
+  it('checks the file under its new path after a rename', async () => {
+    const s = await openProcessingFile({ realStoreActions: true })
+    await s.resolveCheck(PROCESSING_FILE)
+
+    const storedFile = useResourcesStore().resources.find(({ id }) => id === FILE_A.id)
+    storedFile.path = '/renamed.md'
+    storedFile.name = 'renamed.md'
+    await flushPromises()
+    await s.emitProcessingFinished()
+
+    expect(s.clientService.webdav.getFileInfo).toHaveBeenLastCalledWith(
+      expect.anything(),
+      { path: '/renamed.md', fileId: FILE_A.fileId },
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+  })
+
   it('ignores the end of the processing of other files', async () => {
     const s = await openProcessingFile()
     await s.resolveCheck(PROCESSING_FILE)
