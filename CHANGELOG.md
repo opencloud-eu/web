@@ -8,6 +8,7 @@
 
 ### 🐛 Bug Fixes
 
+- fix(admin-settings): polish the encrypted spaces filter [[#4847](https://github.com/opencloud-eu/web/pull/4847)]
 - fix(yjs): install corepack in the server image [[#4857](https://github.com/opencloud-eu/web/pull/4857)]
 - fix: accentuate only new or renamed items in the files list [[#4836](https://github.com/opencloud-eu/web/pull/4836)]
 - fix: correct a11y markup and add accessibility guidance for agents [[#4842](https://github.com/opencloud-eu/web/pull/4842)]
