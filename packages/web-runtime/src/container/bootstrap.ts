@@ -256,10 +256,12 @@ const parseConfiguration = async (request: Response): Promise<RawConfig> => {
     rawConfig.options?.embed && Object.hasOwn(rawConfig.options.embed, 'enabled')
   )
 
+  // read once: later loads may happen after a navigation that dropped the query string
+  cachedHideLogo ??= getQueryParam('hide-logo') === 'true'
   rawConfig.options = {
     ...rawConfig.options,
     embed: { ...rawConfig.options?.embed, ...embedConfigFromQuery },
-    hideLogo: (cachedHideLogo ??= getQueryParam('hide-logo') === 'true')
+    hideLogo: cachedHideLogo
   }
 
   return rawConfig
