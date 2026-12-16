@@ -331,7 +331,7 @@ const storedResource = computed(() =>
   resourcesStore.resources.find(({ id }) => id === unref(loadedResourceId))
 )
 
-const { isProcessing, processingNotice, getEarlierVersionContents } = useAppWrapperProcessing({
+const { isProcessing, processingNotice, getContents } = useAppWrapperProcessing({
   resource,
   space,
   storedResource,
@@ -670,15 +670,20 @@ const loadFileTask = useTask(function* (signal) {
       return
     }
 
+    const fileContentsResponse = unref(hasProp('currentContent'))
+      ? yield* call(
+          getContents(
+            () =>
+              getFileContentsAsText(unref(currentFileContext), { ...fileContentOptions, signal }),
+            signal
+          )
+        )
+      : null
+
     // applied along with the content, after processing the earlier version must not become writable
     let readOnly = unref(isProcessing) || !isWritable(unref(resource))
 
-    if (unref(hasProp('currentContent'))) {
-      const fileContentsResponse = unref(isProcessing)
-        ? yield* call(getEarlierVersionContents(signal))
-        : yield* call(
-            getFileContentsAsText(unref(currentFileContext), { ...fileContentOptions, signal })
-          )
+    if (fileContentsResponse) {
       isLossyContent.value = fileContentsResponse.isLossless === false
       if (unref(isLossyContent) && !readOnly) {
         readOnly = true
@@ -737,7 +742,8 @@ async function onProcessingFinished() {
     // cancelled by a newer load, e.g. of another file
     return
   }
-  if (!unref(loadingError)) {
+  // the file may be processed again already
+  if (!unref(loadingError) && !unref(isProcessing)) {
     announceProcessed()
   }
 }

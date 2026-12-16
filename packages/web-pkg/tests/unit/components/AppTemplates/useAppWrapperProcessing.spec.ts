@@ -204,6 +204,49 @@ describe('useAppWrapperProcessing', () => {
     })
   })
 
+  describe('getContents', () => {
+    const signal = new AbortController().signal
+
+    it('loads the current content of a file that is not being processed', async () => {
+      const s = setup({ resource: PROCESSED_FILE })
+      const getCurrentContents = vi.fn().mockResolvedValue({ body: 'current' })
+
+      expect(await s.getContents(getCurrentContents, signal)).toEqual({ body: 'current' })
+      expect(s.clientService.webdav.listFileVersions).not.toHaveBeenCalled()
+    })
+
+    it('loads an earlier version of a file being processed', async () => {
+      const s = setup()
+      const getCurrentContents = vi.fn()
+
+      expect(await s.getContents(getCurrentContents, signal)).toMatchObject({ body: 'earlier' })
+      expect(getCurrentContents).not.toHaveBeenCalled()
+    })
+
+    it('marks the file as processed again when the server answers with 425', async () => {
+      const s = setup({ resource: PROCESSED_FILE })
+      const getCurrentContents = vi
+        .fn()
+        .mockRejectedValue(new HttpError('Too early', undefined, 425))
+
+      expect(await s.getContents(getCurrentContents, signal)).toMatchObject({ body: 'earlier' })
+      expect(unref(s.isProcessing)).toBe(true)
+      expect(useResourcesStore().updateResourceField).toHaveBeenCalledWith({
+        id: fileFields.id,
+        field: 'processing',
+        value: true
+      })
+    })
+
+    it('rethrows other errors', async () => {
+      const s = setup({ resource: PROCESSED_FILE })
+      const error = new HttpError('Forbidden', undefined, 403)
+
+      await expect(s.getContents(vi.fn().mockRejectedValue(error), signal)).rejects.toBe(error)
+      expect(unref(s.isProcessing)).toBe(false)
+    })
+  })
+
   describe('processingNotice', () => {
     it.each([
       {

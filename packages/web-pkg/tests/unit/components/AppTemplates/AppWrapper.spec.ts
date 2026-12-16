@@ -3372,6 +3372,55 @@ describe('AppWrapper — files being processed', () => {
     )
   })
 
+  describe('when the file is processed again before its content is loaded', () => {
+    it('waits again for the end of the processing after it finished', async () => {
+      vi.useFakeTimers()
+      const s = await openProcessingFile()
+      await finishProcessing(s)
+
+      s.rejectContent(new HttpError('Too early', undefined, 425))
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(100)
+
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+      expect(s.isProcessing()).toBe(true)
+      expect(s.isReadOnly()).toBe(true)
+      expect(s.currentContent()).toBe('earlier content')
+      expect(notice(s).exists()).toBe(true)
+      expect(useResourcesStore().updateResourceField).toHaveBeenLastCalledWith({
+        id: FILE_A.id,
+        field: 'processing',
+        value: true
+      })
+      expect(announcerText(s)).toBe('')
+      expect(s.clientService.webdav.getFileInfo).toHaveBeenCalledTimes(2)
+
+      await s.resolveCheck(PROCESSED_FILE)
+      await s.resolveContent('current content')
+
+      expect(s.isProcessing()).toBe(false)
+      expect(s.currentContent()).toBe('current content')
+    })
+
+    it('opens it like a file being processed on the first load', async () => {
+      const s = setup()
+      vi.mocked(s.clientService.webdav.listFileVersions).mockResolvedValue(VERSIONS)
+      vi.mocked(s.clientService.httpAuthenticated.get).mockResolvedValue({
+        data: new TextEncoder().encode('earlier content').buffer
+      } as any)
+      await nextTick()
+      await s.resolveResource(PROCESSED_FILE)
+
+      s.rejectContent(new HttpError('Too early', undefined, 425))
+      await flushPromises()
+
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+      expect(s.isProcessing()).toBe(true)
+      expect(s.isReadOnly()).toBe(true)
+      expect(s.currentContent()).toBe('earlier content')
+    })
+  })
+
   describe('when a check gets a 401', () => {
     it('keeps waiting without an error, e.g. for an expired token', async () => {
       const handleAuthError = vi.fn().mockResolvedValue(false)

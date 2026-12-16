@@ -119,6 +119,30 @@ export function useAppWrapperProcessing({
     return { body: undefined }
   }
 
+  /**
+   * The content for the app: the current one, or that of an earlier version while the file is being
+   * processed. The file may get processed again after its info got loaded, e.g. after someone saved
+   * it, the server answers with 425 then.
+   */
+  async function getContents<T>(getCurrentContents: () => Promise<T>, signal: AbortSignal) {
+    if (!unref(isProcessing)) {
+      try {
+        return await getCurrentContents()
+      } catch (e) {
+        if ((e as HttpError)?.statusCode !== 425) {
+          throw e
+        }
+        resource.value = { ...unref(resource), processing: true }
+        resourcesStore.updateResourceField({
+          id: unref(resource).id,
+          field: 'processing',
+          value: true
+        })
+      }
+    }
+    return getEarlierVersionContents(signal)
+  }
+
   /** The processing state of the store entry may differ, e.g. after an own save. */
   const watchedResource = computed(() => {
     if (unref(isProcessing)) {
@@ -187,5 +211,5 @@ export function useAppWrapperProcessing({
       : $gettext('This file is being processed, its content is shown once that is finished.')
   })
 
-  return { isProcessing, processingNotice, getEarlierVersionContents }
+  return { isProcessing, processingNotice, getContents, getEarlierVersionContents }
 }
