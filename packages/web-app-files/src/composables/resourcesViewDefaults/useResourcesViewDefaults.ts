@@ -288,19 +288,39 @@ export const useResourcesViewDefaults = <T extends Resource, TT, TU extends any[
     )
   }
 
+  // names of the given resources in the list before an upsert. Only resources that are new in
+  // the list or got renamed get accentuated, an update in place (e.g. metadata changed in the
+  // background) would otherwise look like the item gets selected and deselected on its own.
+  function getListedNames(resources: Resource[]) {
+    const ids = new Set(resources.map(({ id }) => id))
+    return new Map(
+      resourcesStore.resources.filter(({ id }) => ids.has(id)).map(({ id, name }) => [id, name])
+    )
+  }
+
+  function accentuateNewOrRenamed(resources: Resource[], namesBefore: Map<string, string>) {
+    for (const { id, name } of resources) {
+      if (!namesBefore.has(id) || namesBefore.get(id) !== name) {
+        fileList.accentuateItem(id)
+      }
+    }
+  }
+
   resourcesStore.$onAction((action) => {
     const hadSelection = resourcesStore.selectedIds.length > 0
+    const upserted =
+      action.name === 'upsertResource'
+        ? [action.args[0]]
+        : action.name === 'upsertResources'
+          ? action.args[0]
+          : []
+    const namesBefore = upserted.length ? getListedNames(upserted) : new Map<string, string>()
     action.after(async () => {
       switch (action.name) {
         case 'upsertResource':
-          await nextTick()
-          fileList.accentuateItem(action.args[0].id)
-          break
         case 'upsertResources':
           await nextTick()
-          for (const resource of action.args[0]) {
-            fileList.accentuateItem(resource.id)
-          }
+          accentuateNewOrRenamed(upserted, namesBefore)
           break
         case 'toggleSelection':
           if (!resourcesStore.selectedIds.includes(action.args[0]) && unref(scrollToParam)) {
