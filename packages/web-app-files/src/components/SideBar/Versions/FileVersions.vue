@@ -26,7 +26,11 @@
                 v-oc-tooltip="$gettext('Restore')"
                 data-testid="file-versions-revert-button"
                 appearance="raw"
-                :aria-label="$gettext('Restore')"
+                class="aria-disabled:opacity-60 aria-disabled:cursor-default"
+                :aria-disabled="versionsLoading || undefined"
+                :aria-label="
+                  $gettext('Restore version from %{date}', { date: formatVersionDate(item) })
+                "
                 @click="revertToVersion(item)"
               >
                 <oc-icon name="history" fill-type="line" />
@@ -35,7 +39,11 @@
                 v-oc-tooltip="$gettext('Download')"
                 data-testid="file-versions-download-button"
                 appearance="raw"
-                :aria-label="$gettext('Download')"
+                class="aria-disabled:opacity-60 aria-disabled:cursor-default"
+                :aria-disabled="versionsLoading || undefined"
+                :aria-label="
+                  $gettext('Download version from %{date}', { date: formatVersionDate(item) })
+                "
                 @click="downloadVersion(item)"
               >
                 <oc-icon name="file-download" fill-type="line" />
@@ -64,7 +72,7 @@ import {
   useMessages,
   useResourcesStore
 } from '@opencloud-eu/web-pkg'
-import { computed, inject, Ref, unref } from 'vue'
+import { computed, inject, ref, Ref, unref } from 'vue'
 import {
   GraphSharePermission,
   isProjectSpaceResource,
@@ -88,6 +96,8 @@ const { updateResourceField } = useResourcesStore()
 const space = inject<Ref<SpaceResource>>('space')
 const resource = inject<Ref<Resource>>('resource')
 const versions = inject<Ref<Resource[]>>('versions')
+// a reload keeps the old rows in place, their versions might be gone already
+const versionsLoading = inject<Ref<boolean>>('versionsLoading', ref(false))
 
 const isRevertible = computed(() => {
   if (isReadOnly) {
@@ -102,6 +112,9 @@ const isRevertible = computed(() => {
 })
 
 const revertToVersion = async (version: Resource) => {
+  if (unref(versionsLoading)) {
+    return
+  }
   try {
     await clientService.webdav.restoreFileVersion(unref(space), unref(resource), version.name)
   } catch (e) {
@@ -130,6 +143,9 @@ const revertToVersion = async (version: Resource) => {
   }
 }
 const downloadVersion = (version: Resource) => {
+  if (unref(versionsLoading)) {
+    return
+  }
   return downloadFile(unref(space), unref(resource), version.name)
 }
 const formatVersionDateRelative = (version: Resource) => {

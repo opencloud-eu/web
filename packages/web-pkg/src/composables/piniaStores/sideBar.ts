@@ -8,7 +8,7 @@ export const useSideBar = defineStore('sideBar', () => {
   const focusSidebar = async () => {
     await nextTick()
     const appSideBar = document.getElementById('app-sidebar')
-    if (!appSideBar) {
+    if (!appSideBar || appSideBar.contains(document.activeElement)) {
       return
     }
     appSideBar.focus()

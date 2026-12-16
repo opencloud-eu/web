@@ -15,7 +15,7 @@ import {
   useMessages,
   useResourcesStore
 } from '@opencloud-eu/web-pkg'
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
@@ -92,6 +92,19 @@ describe('FileVersions', () => {
         expect(contentLengthElement.at(1).text()).toBe('11 B')
       })
       describe('row actions', () => {
+        it('should name the version in the action labels', () => {
+          const { wrapper } = getMountedWrapper()
+          const date = DateTime.fromHTTP(yesterday)
+            .setLocale('en')
+            .toLocaleString(DateTime.DATETIME_MED)
+
+          expect(
+            wrapper.findAll(selectors.revertVersionButton).at(0).attributes('aria-label')
+          ).toBe(`Restore version from ${date}`)
+          expect(
+            wrapper.findAll(selectors.downloadVersionButton).at(0).attributes('aria-label')
+          ).toBe(`Download version from ${date}`)
+        })
         describe('reverting to a specific version', () => {
           it('should be possible for a non-share', () => {
             const { wrapper } = getMountedWrapper()
@@ -208,6 +221,22 @@ describe('FileVersions', () => {
               defaultVersions[0].name
             )
           })
+          it('keeps the focus on the restore button when the versions get reloaded', async () => {
+            const { wrapper, versions } = getMountedWrapper({ attachTo: document.body })
+            const restoreButton = wrapper.findAll(selectors.revertVersionButton).at(1)
+            ;(restoreButton.element as HTMLElement).focus()
+
+            versions.value = [
+              mock<Resource>({ name: '1625900000', size: '5', mdate: yesterday }),
+              defaultVersions[1]
+            ]
+            await nextTick()
+
+            expect(document.activeElement).toBe(
+              wrapper.findAll(selectors.revertVersionButton).at(1).element
+            )
+            wrapper.unmount()
+          })
         })
 
         it('should call downloadFile method when download version button is clicked', async () => {
@@ -221,6 +250,20 @@ describe('FileVersions', () => {
 
           expect(mocks.downloadFile).toHaveBeenCalledTimes(1)
         })
+        it('blocks the actions while the versions get reloaded', async () => {
+          const { wrapper, mocks } = getMountedWrapper({ versionsLoading: true })
+          const revertButton = wrapper.findAll(selectors.revertVersionButton).at(0)
+          const downloadButton = wrapper.findAll(selectors.downloadVersionButton).at(0)
+
+          expect(revertButton.attributes('aria-disabled')).toBe('true')
+          expect(downloadButton.attributes('aria-disabled')).toBe('true')
+
+          await revertButton.trigger('click')
+          await downloadButton.trigger('click')
+
+          expect(mocks.$clientService.webdav.restoreFileVersion).not.toHaveBeenCalled()
+          expect(mocks.downloadFile).not.toHaveBeenCalled()
+        })
       })
     })
   })
@@ -231,14 +274,19 @@ function getMountedWrapper({
   space = undefined,
   versions = defaultVersions,
   resource = mock<Resource>({ id: '1', size: 0, mdate: '' }),
-  props = {}
+  props = {},
+  attachTo = undefined,
+  versionsLoading = false
 }: {
   mountType?: typeof mount
   space?: SpaceResource
   versions?: Resource[]
   resource?: Resource
   props?: PartialComponentProps<typeof FileVersions>
+  attachTo?: HTMLElement
+  versionsLoading?: boolean
 } = {}) {
+  const versionsRef = ref(versions)
   const downloadFile = vi.fn()
   vi.mocked(useDownloadFile).mockReturnValue({ downloadFile })
   const mocks = {
@@ -248,15 +296,18 @@ function getMountedWrapper({
   mocks.$clientService.webdav.getFileInfo.mockResolvedValue(mock<Resource>({ id: '1' }))
 
   return {
+    versions: versionsRef,
     wrapper: mountType(FileVersions, {
       props,
+      attachTo,
       global: {
         mocks,
         renderStubDefaultSlot: true,
         provide: {
           space: computed(() => space),
           resource: computed(() => resource),
-          versions: computed(() => versions),
+          versions: versionsRef,
+          versionsLoading: ref(versionsLoading),
           ...mocks
         },
         stubs: {
