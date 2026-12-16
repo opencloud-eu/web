@@ -31,7 +31,10 @@ export interface AppWrapperProcessingOptions {
   getUrlForResource: AppFileHandlingResult['getUrlForResource']
   /** The processing finished, `resource` holds the loaded file info already. */
   onFinished: () => void
-  /** The file can't be loaded anymore, e.g. it got deleted as infected. */
+  /**
+   * The file can't be loaded anymore while it is shown read-only for being processed, e.g. it got
+   * deleted as infected.
+   */
   onFailed: (error: Error) => void
 }
 
@@ -133,7 +136,12 @@ export function useAppWrapperProcessing({
       resource.value = { ...unref(resource), etag, size, mdate, permissions, processing: false }
       onFinished()
     },
-    onFailed
+    onFailed: (error) => {
+      // after an own save, the editor may hold newer edits, which a failing save would tell about
+      if (unref(isProcessing)) {
+        onFailed(error)
+      }
+    }
   })
 
   const processingNotice = computed(() => {

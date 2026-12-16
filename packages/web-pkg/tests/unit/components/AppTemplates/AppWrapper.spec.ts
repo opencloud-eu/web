@@ -3416,4 +3416,29 @@ describe('AppWrapper — files being processed', () => {
     expect(s.isReadOnly()).toBe(false)
     expect(s.currentContent()).toBe('edited content')
   })
+
+  it.each([403, 404])(
+    'keeps the edits typed after an own save when the check of the saved file fails with %s',
+    async (statusCode) => {
+      const savedFields = { ...fileFields, etag: 'etag-saved' }
+      const s = setup({
+        realStoreActions: true,
+        putFileContents: vi.fn().mockResolvedValue({ ...savedFields, processing: true })
+      })
+      await nextTick()
+      await s.resolveResource({ ...fileFields, processing: false } as Resource)
+      await s.resolveContent('content of a')
+      await s.edit('edited content')
+      await s.pressCtrlS()
+      await s.edit('typed while processing')
+
+      await s.rejectCheck(new HttpError('Gone', undefined, statusCode))
+
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+      expect(s.wrapper.find('#app-wrapper-not-found-message').exists()).toBe(false)
+      expect(s.wrapper.find('.slot-content').exists()).toBe(true)
+      expect(s.currentContent()).toBe('typed while processing')
+      expect(s.isReadOnly()).toBe(false)
+    }
+  )
 })

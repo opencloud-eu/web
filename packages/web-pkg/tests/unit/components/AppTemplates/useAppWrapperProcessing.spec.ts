@@ -301,6 +301,18 @@ describe('useAppWrapperProcessing', () => {
       expect(s.onFinished).not.toHaveBeenCalled()
     })
 
+    it('does not report a failed check of a store entry that alone is processed', async () => {
+      const s = setup({
+        resource: PROCESSED_FILE,
+        storedResource: { ...PROCESSED_FILE, processing: true },
+        checkedResource: Promise.reject(new HttpError('Not found', undefined, 404))
+      })
+      await flushPromises()
+
+      expect(s.clientService.webdav.getFileInfo).toHaveBeenCalledTimes(1)
+      expect(s.onFailed).not.toHaveBeenCalled()
+    })
+
     it('reports a file that is gone', async () => {
       const error = new HttpError('Not found', undefined, 404)
       const s = setup({ checkedResource: Promise.reject(error) })
