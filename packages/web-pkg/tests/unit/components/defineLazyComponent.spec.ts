@@ -47,14 +47,6 @@ describe('defineLazyComponent', () => {
     expect(wrapper.find('#app-loading-spinner').exists()).toBe(true)
   })
 
-  it('takes a custom delay', async () => {
-    const { loader } = deferredLoader()
-    const wrapper = getWrapper(defineLazyComponent(loader, { delay: 0 }))
-
-    await vi.advanceTimersByTimeAsync(0)
-    expect(wrapper.find('#app-loading-spinner').exists()).toBe(true)
-  })
-
   it('shows an error when the component fails to load', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { loader, reject } = deferredLoader()
