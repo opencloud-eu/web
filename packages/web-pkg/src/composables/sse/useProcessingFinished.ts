@@ -9,8 +9,11 @@ import { parseSseEventData, useIsSseEnabled } from './helpers'
 const POLL_INTERVAL_MIN = 2000
 const POLL_INTERVAL_MAX = 30000
 
-/** The resource is gone or not accessible anymore, e.g. deleted as infected. */
-const FAILURE_STATUS_CODES = [401, 403, 404]
+/**
+ * The resource is gone or not accessible anymore, e.g. deleted as infected. A 401 is not final,
+ * e.g. for an expired token, `loadResource` may renew it.
+ */
+const FAILURE_STATUS_CODES = [403, 404]
 
 export interface ProcessingFinishedOptions {
   /** The resource to watch, as long as it is being processed. */

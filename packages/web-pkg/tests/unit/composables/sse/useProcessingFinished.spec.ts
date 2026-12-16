@@ -269,7 +269,21 @@ describe('useProcessingFinished', () => {
       consoleErrorSpy.mockRestore()
     })
 
-    it.each([401, 403, 404])(
+    it('keeps polling after a 401, which may be renewed', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const loadResource = vi
+        .fn()
+        .mockRejectedValueOnce(new HttpError('Unauthorized', undefined, 401))
+        .mockResolvedValueOnce(PROCESSED_FILE)
+      const s = setup({ supportSSE: false, loadResource })
+
+      await vi.advanceTimersByTimeAsync(6000)
+
+      expect(s.onFailed).not.toHaveBeenCalled()
+      expect(s.onFinished).toHaveBeenCalledExactlyOnceWith(PROCESSED_FILE)
+    })
+
+    it.each([403, 404])(
       'stops and reports the failure when the resource is gone (%s)',
       async (statusCode) => {
         const error = new HttpError('gone', undefined, statusCode)

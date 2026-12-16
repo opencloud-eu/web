@@ -3372,6 +3372,33 @@ describe('AppWrapper — files being processed', () => {
     )
   })
 
+  describe('when a check gets a 401', () => {
+    it('keeps waiting without an error, e.g. for an expired token', async () => {
+      const handleAuthError = vi.fn().mockResolvedValue(false)
+      const s = await openProcessingFile({ handleAuthError })
+      const error = new HttpError('Unauthorized', undefined, 401)
+
+      await s.rejectCheck(error)
+
+      expect(handleAuthError).toHaveBeenCalledWith(expect.anything(), error)
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+      expect(s.isProcessing()).toBe(true)
+      expect(notice(s).exists()).toBe(true)
+    })
+
+    it('checks again once the token got renewed', async () => {
+      const s = await openProcessingFile({ handleAuthError: vi.fn().mockResolvedValue(true) })
+
+      await s.rejectCheck(new HttpError('Unauthorized', undefined, 401))
+      expect(s.clientService.webdav.getFileInfo).toHaveBeenCalledTimes(2)
+      await s.resolveCheck(PROCESSED_FILE)
+      await s.resolveContent('current content')
+
+      expect(s.isProcessing()).toBe(false)
+      expect(s.currentContent()).toBe('current content')
+    })
+  })
+
   it('ignores the end of the processing of other files', async () => {
     const s = await openProcessingFile()
     await s.resolveCheck(PROCESSING_FILE)

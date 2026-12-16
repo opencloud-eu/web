@@ -2,9 +2,15 @@ import { computed, ref, toValue, unref } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import orderBy from 'lodash-es/orderBy'
-import type { Resource, SpaceResource } from '@opencloud-eu/web-client'
+import type { HttpError, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { DavPermission } from '@opencloud-eu/web-client/webdav'
-import { useClientService, useProcessingFinished, useResourcesStore } from '../../composables'
+import {
+  useAuthService,
+  useClientService,
+  useProcessingFinished,
+  useResourcesStore,
+  useRoute
+} from '../../composables'
 import type { AppFileHandlingResult, FileContentOptions } from '../../composables'
 import { decodeTextContent } from '../../helpers'
 
@@ -55,6 +61,8 @@ export function useAppWrapperProcessing({
 }: AppWrapperProcessingOptions) {
   const { $gettext } = useGettext()
   const clientService = useClientService()
+  const authService = useAuthService()
+  const route = useRoute()
   const resourcesStore = useResourcesStore()
 
   const isProcessing = computed(() => isEnabled && unref(resource)?.processing === true)
@@ -120,10 +128,24 @@ export function useAppWrapperProcessing({
     return stored?.processing === true ? stored : undefined
   })
 
+  async function loadWatchedResource({ path, fileId }: Resource, signal: AbortSignal) {
+    try {
+      return await clientService.webdav.getFileInfo(unref(space), { path, fileId }, { signal })
+    } catch (e) {
+      // like for the load of the wrapper, e.g. for an expired token, else the next check retries
+      if (
+        (e as HttpError)?.statusCode !== 401 ||
+        !(await authService.handleAuthError(unref(route), e))
+      ) {
+        throw e
+      }
+      return clientService.webdav.getFileInfo(unref(space), { path, fileId }, { signal })
+    }
+  }
+
   useProcessingFinished({
     resource: watchedResource,
-    loadResource: ({ path, fileId }, signal) =>
-      clientService.webdav.getFileInfo(unref(space), { path, fileId }, { signal }),
+    loadResource: loadWatchedResource,
     onFinished: ({ etag, size, mdate, permissions }) => {
       resourcesStore.updateResourceField({
         id: unref(resource).id,

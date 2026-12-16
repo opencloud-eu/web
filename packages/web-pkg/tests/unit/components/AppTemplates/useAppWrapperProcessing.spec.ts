@@ -6,6 +6,7 @@ import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-t
 import { useAppWrapperProcessing } from '../../../../src/components/AppTemplates/useAppWrapperProcessing'
 import type { FileContentOptions } from '../../../../src/composables/appDefaults'
 import { useResourcesStore } from '../../../../src/composables/piniaStores'
+import type { AuthServiceInterface } from '../../../../src/composables/authContext'
 
 const fileFields = {
   id: 'storage$space!file-a',
@@ -43,7 +44,7 @@ function setup({
   getVersion = vi.fn().mockResolvedValue({ data: new TextEncoder().encode('earlier').buffer }),
   checkedResource = new Promise<Resource>(() => undefined)
 } = {}) {
-  const mocks = defaultComponentMocks()
+  const mocks = { ...defaultComponentMocks(), $authService: mock<AuthServiceInterface>() }
   vi.mocked(mocks.$clientService.webdav.listFileVersions).mockResolvedValue(versions)
   vi.mocked(mocks.$clientService.httpAuthenticated.get).mockImplementation(getVersion)
   vi.mocked(mocks.$clientService.webdav.getFileInfo).mockReturnValue(checkedResource)
