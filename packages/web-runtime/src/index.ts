@@ -30,7 +30,8 @@ import {
   announceUpdates,
   announceGroupware,
   announceCapabilities,
-  getLoadedFingerprint
+  getLoadedFingerprint,
+  getLoadedEtag
 } from './container/bootstrap'
 import { applicationStore } from './container/store'
 import { createClientReload } from './container/clientReload'
@@ -192,6 +193,7 @@ export const bootstrapApp = async (configurationPath: string, appsReadyCallback:
     themeStore: useThemeStore(),
     uppyService: app.config.globalProperties.$uppyService,
     loadedFingerprint: getLoadedFingerprint(),
+    loadedEtag: getLoadedEtag(),
     language: gettext
   })
   clientReload.startFallbackChecks()

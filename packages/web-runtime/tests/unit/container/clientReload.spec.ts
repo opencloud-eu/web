@@ -2,7 +2,7 @@ import { mock } from 'vitest-mock-extended'
 import { flushPromises } from '@vue/test-utils'
 import { Language } from 'vue3-gettext'
 import { RawConfig, UppyService, useConfigStore, useMessages } from '@opencloud-eu/web-pkg'
-import { MESSAGE_TYPE, SSE_RECONNECT_EVENT } from '@opencloud-eu/web-client/sse'
+import { MESSAGE_TYPE, SSE_CONNECTED_EVENT } from '@opencloud-eu/web-client/sse'
 import { createTestingPinia } from '@opencloud-eu/web-test-helpers'
 import { createClientReload, hasBootstrapConfigChanged } from '../../../src/container/clientReload'
 import { _resetEmbedConfigCache } from '../../../src/container/bootstrap'
@@ -25,21 +25,32 @@ const language = mock<Language>({
     (n === 1 ? msgid : plural).replace('%{seconds}', params.seconds)
 })
 
-const configResponse = (config: unknown, { status = 200, etag = 'W/"1"' } = {}) =>
+const configResponse = (
+  config: unknown,
+  {
+    status = 200,
+    etag = 'W/"1"',
+    fingerprint
+  }: { status?: number; etag?: string; fingerprint?: string } = {}
+) =>
   mock<Response>({
     status,
-    headers: new Headers({ ETag: etag }),
+    headers: new Headers({ ETag: etag, ...(fingerprint && { 'X-Web-Fingerprint': fingerprint }) }),
     json: () => Promise.resolve(config)
   })
 
-const mockFetch = (config: unknown, options?: { status?: number; etag?: string }) => {
+const mockFetch = (
+  config: unknown,
+  options?: { status?: number; etag?: string; fingerprint?: string }
+) => {
   return vi.spyOn(global, 'fetch').mockResolvedValue(configResponse(config, options))
 }
 
 const getWrapper = ({
   isUploadInProgress = false,
-  loadedFingerprint
-}: { isUploadInProgress?: boolean; loadedFingerprint?: string } = {}) => {
+  loadedFingerprint,
+  loadedEtag
+}: { isUploadInProgress?: boolean; loadedFingerprint?: string; loadedEtag?: string } = {}) => {
   const configStore = useConfigStore()
   configStore.loadConfig(baseConfig())
   const messageStore = useMessages()
@@ -53,6 +64,7 @@ const getWrapper = ({
     themeStore,
     uppyService,
     loadedFingerprint,
+    loadedEtag,
     language
   })
   return { clientReload, configStore, messageStore, themeStore, uppyService }
@@ -199,13 +211,75 @@ describe('clientReload', () => {
       expect(warnSpy).toHaveBeenCalled()
     })
 
-    it('fetches only once for concurrent calls', async () => {
+    it('runs once more after a refresh asked for while one was running', async () => {
       const { clientReload } = getWrapper()
-      const fetchSpy = mockFetch(baseConfig())
+      let resolveFirst: (r: Response) => void
+      const fetchSpy = vi
+        .spyOn(global, 'fetch')
+        .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
+        .mockResolvedValue(configResponse(baseConfig()))
 
-      await Promise.all([clientReload.refreshConfiguration(), clientReload.refreshConfiguration()])
-
+      const first = clientReload.refreshConfiguration()
+      // e.g. a config event while a check on focus is running
+      clientReload.refreshConfiguration()
+      clientReload.refreshConfiguration()
       expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+      resolveFirst(configResponse(baseConfig()))
+      await first
+      await flushPromises()
+
+      // one more, not one per call
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+    })
+
+    it('asks for a reload when the server runs another version, even on 304', async () => {
+      const { clientReload, messageStore } = getWrapper({ loadedFingerprint: 'old' })
+      mockFetch(undefined, { status: 304, fingerprint: 'new' })
+
+      await clientReload.refreshConfiguration()
+
+      expect(messageStore.messages).toHaveLength(1)
+    })
+
+    it('stays quiet when the server runs the loaded version', async () => {
+      const { clientReload, messageStore } = getWrapper({ loadedFingerprint: 'same' })
+      mockFetch(undefined, { status: 304, fingerprint: 'same' })
+
+      await clientReload.refreshConfiguration()
+
+      expect(messageStore.messages).toHaveLength(0)
+    })
+
+    it('sends the ETag of the config.json the page was loaded with on the first check', async () => {
+      const { clientReload } = getWrapper({ loadedEtag: 'W/"loaded"' })
+      const fetchSpy = mockFetch(undefined, { status: 304 })
+
+      await clientReload.refreshConfiguration()
+
+      expect(fetchSpy.mock.calls[0][1].headers).toHaveProperty('If-None-Match', 'W/"loaded"')
+    })
+
+    it('keeps an announcement that arrived while the refresh was running', async () => {
+      const { clientReload, configStore } = getWrapper()
+      let resolveFetch: (r: Response) => void
+      vi.spyOn(global, 'fetch').mockReturnValueOnce(
+        new Promise((resolve) => (resolveFetch = resolve))
+      )
+
+      const refresh = clientReload.refreshConfiguration()
+      clientReload.handleClientReloadEvent({
+        id: '1',
+        mode: 'announcement',
+        announcement: { bannerText: 'New' }
+      })
+      // the response was produced before the announcement changed
+      resolveFetch(
+        configResponse({ ...baseConfig(), options: { announcement: { bannerText: 'Old' } } })
+      )
+      await refresh
+
+      expect(configStore.options.announcement.bannerText).toBe('New')
     })
   })
 
@@ -489,6 +563,28 @@ describe('clientReload', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(1)
     })
 
+    it('lets the earlier deadline win when a second forced reload arrives', () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0)
+      const { clientReload } = getWrapper()
+
+      clientReload.handleClientReloadEvent({ id: '1', mode: 'page', force: true, countdown: 600 })
+      clientReload.handleClientReloadEvent({ id: '2', mode: 'page', force: true, countdown: 3 })
+      vi.advanceTimersByTime(3000)
+
+      expect(reloadMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the earlier deadline when a later forced reload arrives', () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0)
+      const { clientReload } = getWrapper()
+
+      clientReload.handleClientReloadEvent({ id: '1', mode: 'page', force: true, countdown: 3 })
+      clientReload.handleClientReloadEvent({ id: '2', mode: 'page', force: true, countdown: 600 })
+      vi.advanceTimersByTime(3000)
+
+      expect(reloadMock).toHaveBeenCalledTimes(1)
+    })
+
     it('uses a default countdown for a forced reload', () => {
       vi.spyOn(Math, 'random').mockReturnValue(0)
       const { clientReload, messageStore } = getWrapper()
@@ -545,7 +641,7 @@ describe('clientReload', () => {
       const { eventSource, emit } = createEventSource()
       clientReload.registerSSE(eventSource)
 
-      emit(SSE_RECONNECT_EVENT)
+      emit(SSE_CONNECTED_EVENT)
       vi.advanceTimersByTime(10000)
 
       expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -558,7 +654,7 @@ describe('clientReload', () => {
       const stop = clientReload.registerSSE(eventSource)
 
       stop()
-      emit(SSE_RECONNECT_EVENT)
+      emit(SSE_CONNECTED_EVENT)
       vi.runAllTimers()
 
       expect(fetchSpy).not.toHaveBeenCalled()

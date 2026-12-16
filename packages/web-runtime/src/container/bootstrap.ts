@@ -102,6 +102,8 @@ let cachedEmbedConfig: RawConfig['options']['embed'] | undefined
 let cachedHideLogo: boolean | undefined
 // the fingerprint of the server state the page was loaded with, see getLoadedFingerprint
 let loadedFingerprint: string | undefined
+// the ETag of the first config.json, see getLoadedEtag
+let loadedEtag: string | undefined
 
 /** Header of config.json with the fingerprint of the configuration and version of the server. */
 export const FINGERPRINT_HEADER = 'X-Web-Fingerprint'
@@ -113,10 +115,14 @@ export const FINGERPRINT_HEADER = 'X-Web-Fingerprint'
  */
 export const getLoadedFingerprint = () => loadedFingerprint
 
+/** Returns the ETag of the first config.json, so that the first check can get a 304. */
+export const getLoadedEtag = () => loadedEtag
+
 export const _resetEmbedConfigCache = () => {
   cachedEmbedConfig = undefined
   cachedHideLogo = undefined
   loadedFingerprint = undefined
+  loadedEtag = undefined
 }
 
 const getEmbedConfigFromQuery = (
@@ -209,6 +215,7 @@ export const fetchConfiguration = async ({
     throw new Error(`config could not be loaded. HTTP status-code ${request.status}`)
   }
   loadedFingerprint ??= request.headers.get(FINGERPRINT_HEADER) || undefined
+  loadedEtag ??= request.headers.get('ETag') || undefined
   return parseConfiguration(request)
 }
 
@@ -226,7 +233,7 @@ export const fetchConfigurationIfChanged = async ({
 }: {
   path: string
   etag?: string
-}): Promise<{ rawConfig?: RawConfig; etag?: string }> => {
+}): Promise<{ rawConfig?: RawConfig; etag?: string; fingerprint?: string }> => {
   const request = await fetch(path, {
     headers: {
       'X-Request-ID': crypto.randomUUID(),
@@ -236,13 +243,15 @@ export const fetchConfigurationIfChanged = async ({
     cache: 'no-store'
   })
   const responseEtag = request.headers.get('ETag') || undefined
+  // also sent with 304: it tells whether the server runs another version or build
+  const fingerprint = request.headers.get(FINGERPRINT_HEADER) || undefined
   if (request.status === 304) {
-    return { etag: responseEtag || etag }
+    return { etag: responseEtag || etag, fingerprint }
   }
   if (request.status !== 200) {
     throw new Error(`config could not be loaded. HTTP status-code ${request.status}`)
   }
-  return { rawConfig: await parseConfiguration(request), etag: responseEtag }
+  return { rawConfig: await parseConfiguration(request), etag: responseEtag, fingerprint }
 }
 
 const parseConfiguration = async (request: Response): Promise<RawConfig> => {

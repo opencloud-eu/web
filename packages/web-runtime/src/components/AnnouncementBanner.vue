@@ -92,9 +92,10 @@ watch(announcement, () => {
 let modalId: string | undefined
 
 // the announcement can be removed or disabled while its details are open, e.g. by an admin in
-// another browser: close the dialog instead of leaving it empty
-watch(hasInfo, (hasInfo) => {
-  if (!hasInfo && modalId) {
+// another browser: close the dialog whenever the banner or its details aren't shown anymore
+const canShowDetails = computed(() => unref(isVisible) && unref(hasInfo))
+watch(canShowDetails, (canShowDetails) => {
+  if (!canShowDetails && modalId) {
     removeModal(modalId)
     modalId = undefined
   }
