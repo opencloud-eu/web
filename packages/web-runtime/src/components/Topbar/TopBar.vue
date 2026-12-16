@@ -21,9 +21,10 @@
         v-if="!hideLogo && appName && !isTablet"
         class="oc-topbar-app-name flex items-center gap-5 min-w-0"
       >
-        <span class="block h-6 w-px shrink-0 bg-role-on-chrome opacity-35" />
+        <span class="block h-6 w-px shrink-0 bg-role-on-chrome opacity-35" aria-hidden="true" />
         <span
-          class="truncate text-base font-medium leading-none text-role-on-chrome"
+          class="truncate text-base font-medium text-role-on-chrome"
+          :title="appName"
           v-text="appName"
         />
       </div>

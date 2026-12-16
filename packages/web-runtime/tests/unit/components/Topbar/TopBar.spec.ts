@@ -41,6 +41,10 @@ describe('Top Bar component', () => {
       const { wrapper } = getWrapper({ currentRoute: photosRoute, apps })
       expect(wrapper.find('.oc-topbar-app-name').text()).toBe('Photos')
     })
+    it('shows the whole name as a title, in case it gets truncated', () => {
+      const { wrapper } = getWrapper({ currentRoute: photosRoute, apps })
+      expect(wrapper.find('.oc-topbar-app-name [title]').attributes('title')).toBe('Photos')
+    })
     it('leaves it out on tablets and phones, where the navigation menu shows it', () => {
       mockIsTablet.value = true
       const { wrapper } = getWrapper({ currentRoute: photosRoute, apps })
