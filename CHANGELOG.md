@@ -60,6 +60,8 @@
 
 ### 📦️ Dependencies
 
+- fix(deps): update uppy monorepo [[#4852](https://github.com/opencloud-eu/web/pull/4852)]
+- chore(deps): update dependency highlight.js to v11.13.0 [[#4851](https://github.com/opencloud-eu/web/pull/4851)]
 - chore(deps): update hocuspocus monorepo to v4.10.0 [[#4742](https://github.com/opencloud-eu/web/pull/4742)]
 - chore(deps): update pnpm to v12.29.0 [[#4699](https://github.com/opencloud-eu/web/pull/4699)]
 - chore(deps): update dependency typescript-eslint to v8.76.0 [[#4841](https://github.com/opencloud-eu/web/pull/4841)]
