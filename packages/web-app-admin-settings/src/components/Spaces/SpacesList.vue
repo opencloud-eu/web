@@ -262,9 +262,14 @@ const footerTextTotal = computed(() => {
   )
 })
 const footerTextFilter = computed(() => {
-  return $gettext('%{spaceCount} matching spaces', {
-    spaceCount: unref(items).length.toString()
-  })
+  return $ngettext(
+    '%{spaceCount} matching space',
+    '%{spaceCount} matching spaces',
+    unref(items).length,
+    {
+      spaceCount: unref(items).length.toString()
+    }
+  )
 })
 const {
   items: paginatedItems,
