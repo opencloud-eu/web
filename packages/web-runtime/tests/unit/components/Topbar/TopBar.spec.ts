@@ -6,12 +6,18 @@ import {
   WebThemeType
 } from '@opencloud-eu/web-pkg'
 import { mock } from 'vitest-mock-extended'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
 import TopBar from '../../../../src/components/Topbar/TopBar.vue'
 import { defaultComponentMocks, defaultPlugins, shallowMount } from '@opencloud-eu/web-test-helpers'
 
 const mockUseEmbedMode = vi.fn().mockReturnValue({ isEnabled: computed(() => false) })
+
+const mockIsTablet = ref(false)
+vi.mock('@opencloud-eu/design-system/composables', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@opencloud-eu/design-system/composables')>()
+  return { ...original, useIsMobile: () => ({ isTablet: mockIsTablet }) }
+})
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<any>()),
@@ -19,6 +25,33 @@ vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
 }))
 
 describe('Top Bar component', () => {
+  afterEach(() => {
+    mockIsTablet.value = false
+  })
+
+  describe('app name', () => {
+    const photosRoute = mock<RouteLocationNormalizedLoaded>({
+      name: 'photos-timeline',
+      path: '/photos/timeline',
+      matched: []
+    })
+    const apps = { photos: { id: 'photos', name: 'Photos', icon: 'image' } }
+
+    it('shows the name of the current app next to the logo', () => {
+      const { wrapper } = getWrapper({ currentRoute: photosRoute, apps })
+      expect(wrapper.find('.oc-topbar-app-name').text()).toBe('Photos')
+    })
+    it('leaves it out on tablets and phones, where the navigation menu shows it', () => {
+      mockIsTablet.value = true
+      const { wrapper } = getWrapper({ currentRoute: photosRoute, apps })
+      expect(wrapper.find('.oc-topbar-app-name').exists()).toBe(false)
+    })
+    it('leaves it out together with the logo', () => {
+      const { wrapper } = getWrapper({ currentRoute: photosRoute, apps, hideLogo: true })
+      expect(wrapper.find('.oc-topbar-app-name').exists()).toBe(false)
+    })
+  })
+
   it('hides the applications menu in a guest context', () => {
     const { wrapper } = getWrapper({ userContextReady: false, guestContextReady: true })
     expect(wrapper.find('applications-menu-stub').exists()).toBeFalsy()
@@ -193,7 +226,8 @@ const getWrapper = ({
   guestContextReady = false,
   hideLogo = false,
   currentRoute = mock<RouteLocationNormalizedLoaded>({ name: '', path: '', matched: [] }),
-  theme
+  theme,
+  apps = {}
 }: {
   capabilities?: Partial<Capabilities['capabilities']>
   userContextReady?: boolean
@@ -201,6 +235,7 @@ const getWrapper = ({
   hideLogo?: boolean
   currentRoute?: RouteLocationNormalizedLoaded
   theme?: Partial<WebThemeType>
+  apps?: Record<string, ApplicationInformation>
 } = {}) => {
   const mocks = { ...defaultComponentMocks({ currentRoute }) }
 
@@ -209,6 +244,7 @@ const getWrapper = ({
       authState: { userContextReady, guestContextReady },
       capabilityState: { capabilities },
       configState: { options: { disableFeedbackLink: false, hideLogo } },
+      appsState: { apps },
       ...(theme && { themeState: { currentTheme: theme as WebThemeType } })
     }
   })

@@ -17,6 +17,16 @@
           />
         </picture>
       </component>
+      <div
+        v-if="!hideLogo && appName && !isTablet"
+        class="oc-topbar-app-name flex items-center gap-5 min-w-0"
+      >
+        <span class="block h-6 w-px shrink-0 bg-role-on-chrome opacity-35" />
+        <span
+          class="truncate text-base font-medium leading-none text-role-on-chrome"
+          v-text="appName"
+        />
+      </div>
     </div>
     <div class="topbar-center flex justify-end sm:justify-center col-2">
       <custom-component-target :extension-point="topBarCenterExtensionPoint" />
@@ -74,6 +84,8 @@ import {
 import { RouteRecordNormalized } from 'vue-router'
 import { useGettext } from 'vue3-gettext'
 import ApplicationsMenu from './ApplicationsMenu.vue'
+import { useCurrentAppName } from '../../composables/appName'
+import { useIsMobile } from '@opencloud-eu/design-system/composables'
 
 const { $gettext } = useGettext()
 const capabilityStore = useCapabilityStore()
@@ -87,6 +99,8 @@ const isAppActive = useIsAppActive()
 const authStore = useAuthStore()
 const router = useRouter()
 const { isEnabled: isEmbedModeEnabled } = useEmbedMode()
+const appName = useCurrentAppName()
+const { isTablet } = useIsMobile()
 
 const appMenuExtensions = computed(() => {
   return extensionRegistry.requestExtensions(appMenuExtensionPoint)

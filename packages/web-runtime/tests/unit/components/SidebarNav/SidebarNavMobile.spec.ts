@@ -127,7 +127,7 @@ function getWrapper({ isTablet = true, navItems: items = navItems, stubSidebarNa
   mockNavItems = items
 
   const mocks = {
-    ...defaultComponentMocks()
+    ...defaultComponentMocks({ currentRoute: mock({ path: '/files/spaces', matched: [] }) })
   }
 
   return {
