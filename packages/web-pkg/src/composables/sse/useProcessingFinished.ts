@@ -48,10 +48,13 @@ export function useProcessingFinished({
   const processingItemId = computed(
     () => unref(processingResource)?.fileId ?? unref(processingResource)?.id
   )
+  // A new etag, e.g. of another save, starts another processing. Running checks may still tell
+  // about the previous one, so it gets checks of its own.
+  const processingEtag = computed(() => unref(processingResource)?.etag)
 
   watch(
-    [processingItemId, isSseEnabled],
-    ([itemId, sseEnabled], _, onCleanup) => {
+    [processingItemId, processingEtag, isSseEnabled],
+    ([itemId, , sseEnabled], _, onCleanup) => {
       if (!itemId) {
         return
       }

@@ -167,6 +167,31 @@ describe('useProcessingFinished', () => {
       expect(s.onFinished).toHaveBeenCalledExactlyOnceWith(PROCESSED_FILE)
     })
 
+    it('drops a check of the resource before it changed, e.g. by another save', async () => {
+      const first = deferred()
+      const second = deferred()
+      const loadResource = vi
+        .fn()
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise)
+      const s = setup({ loadResource })
+      await vi.advanceTimersByTimeAsync(0)
+
+      const savedAgain = { ...FILE, etag: 'etag-saved-again' } as Resource
+      s.resourceRef.value = savedAgain
+      await vi.advanceTimersByTimeAsync(0)
+      expect(loadResource).toHaveBeenCalledTimes(2)
+      expect(loadResource.mock.calls[0][1].aborted).toBe(true)
+
+      first.resolve(PROCESSED_FILE)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(s.onFinished).not.toHaveBeenCalled()
+
+      second.resolve({ ...savedAgain, processing: false })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(s.onFinished).toHaveBeenCalledExactlyOnceWith({ ...savedAgain, processing: false })
+    })
+
     it('checks the current resource, e.g. after a rename', async () => {
       const s = setup({ loadResource: vi.fn().mockResolvedValue(FILE) })
       await vi.advanceTimersByTimeAsync(0)

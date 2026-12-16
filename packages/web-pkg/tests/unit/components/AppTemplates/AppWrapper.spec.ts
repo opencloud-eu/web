@@ -3545,6 +3545,63 @@ describe('AppWrapper — files being processed', () => {
     expect(s.currentContent()).toBe('edited content')
   })
 
+  // The check of the first save may answer after the second save started another processing.
+  it('keeps the store entry processed until the check of the latest own save', async () => {
+    const fieldsOfSave = (n: number) => ({ ...fileFields, etag: `etag-save-${n}` })
+    const s = setup({
+      realStoreActions: true,
+      isDownloadVisible: ({ resources }) => resources[0].processing !== true,
+      putFileContents: vi
+        .fn()
+        .mockResolvedValueOnce({ ...fieldsOfSave(1), processing: true })
+        .mockResolvedValueOnce({ ...fieldsOfSave(2), processing: true })
+    })
+    const checks: ReturnType<typeof deferred<Resource>>[] = []
+    vi.mocked(s.clientService.webdav.getFileInfo).mockImplementation(() => {
+      checks.push(deferred<Resource>())
+      return checks.at(-1).promise
+    })
+    await nextTick()
+    await s.resolveResource({ ...fileFields, processing: false } as Resource)
+    await s.resolveContent('content of a')
+    const storedFile = () => useResourcesStore().resources.find(({ id }) => id === FILE_A.id)
+
+    await s.edit('first edit')
+    await s.pressCtrlS()
+    await s.edit('second edit')
+    await s.pressCtrlS()
+    expect(checks).toHaveLength(2)
+
+    checks[0].resolve({ ...fieldsOfSave(1), processing: false } as Resource)
+    await flushPromises()
+    expect(storedFile()).toMatchObject({ etag: 'etag-save-2', processing: true })
+    expect(topBarActionNames(s)).not.toContain('download-file')
+
+    checks[1].resolve({ ...fieldsOfSave(2), processing: false } as Resource)
+    await flushPromises()
+    expect(storedFile()).toMatchObject({ etag: 'etag-save-2', processing: false })
+    expect(topBarActionNames(s)).toContain('download-file')
+  })
+
+  // The file the check loads has another etag then, and is processed as a whole.
+  it('clears the processing of the store entry also when someone else saved meanwhile', async () => {
+    const s = setup({
+      realStoreActions: true,
+      putFileContents: vi
+        .fn()
+        .mockResolvedValue({ ...fileFields, etag: 'etag-saved', processing: true })
+    })
+    await nextTick()
+    await s.resolveResource({ ...fileFields, processing: false } as Resource)
+    await s.resolveContent('content of a')
+    await s.edit('edited content')
+    await s.pressCtrlS()
+
+    await s.resolveCheck({ ...fileFields, etag: 'etag-of-another-save' } as Resource)
+
+    expect(useResourcesStore().resources.find(({ id }) => id === FILE_A.id).processing).toBe(false)
+  })
+
   it.each([403, 404])(
     'keeps the edits typed after an own save when the check of the saved file fails with %s',
     async (statusCode) => {
