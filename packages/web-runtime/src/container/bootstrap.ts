@@ -549,9 +549,11 @@ export const announceArchiverService = ({
 /**
  * @param vue
  */
-export const announceLoadingService = ({ app }: { app: App }): void => {
-  app.config.globalProperties.$loadingService = new LoadingService()
-  app.provide('$loadingService', app.config.globalProperties.$loadingService)
+export const announceLoadingService = ({ app }: { app: App }): LoadingService => {
+  const loadingService = new LoadingService()
+  app.config.globalProperties.$loadingService = loadingService
+  app.provide('$loadingService', loadingService)
+  return loadingService
 }
 
 /**
