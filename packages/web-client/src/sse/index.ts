@@ -46,10 +46,12 @@ export enum MESSAGE_TYPE {
 }
 
 /**
- * Pseudo event, fired when the connection is open again after it was lost.
- * Events of the server with the same name are ignored, so the two can't be mixed up.
+ * Pseudo event, fired when the stream is open: the first time, and again after the connection
+ * was lost, but not after a reconnect on purpose (language change). Listeners can catch up on
+ * events they may have missed before. Events of the server with the same name are ignored, so the
+ * two can't be mixed up.
  */
-export const SSE_RECONNECT_EVENT = ':reconnect'
+export const SSE_CONNECTED_EVENT = ':connected'
 
 const EVENT_STREAM_CONTENT_TYPE = 'text/event-stream'
 
@@ -67,6 +69,7 @@ export class SSEAdapter implements EventSource {
   private started = false
   // set when the connection got lost, but not when it was closed on purpose
   private wasDisconnected = false
+  private hasOpened = false
 
   readyState: number
   readonly withCredentials: boolean
@@ -123,10 +126,11 @@ export class SSEAdapter implements EventSource {
         const event = new Event('open')
         this.onopen?.bind(this)(event)
 
-        if (this.wasDisconnected) {
+        if (this.wasDisconnected || !this.hasOpened) {
           this.wasDisconnected = false
-          this.eventListenerMap[SSE_RECONNECT_EVENT]?.forEach((l) =>
-            l(new MessageEvent(SSE_RECONNECT_EVENT))
+          this.hasOpened = true
+          this.eventListenerMap[SSE_CONNECTED_EVENT]?.forEach((l) =>
+            l(new MessageEvent(SSE_CONNECTED_EVENT))
           )
         }
       },
@@ -135,7 +139,7 @@ export class SSEAdapter implements EventSource {
         this.onmessage?.bind(this)(event)
 
         const type = msg.event
-        if (type === SSE_RECONNECT_EVENT) {
+        if (type === SSE_CONNECTED_EVENT) {
           return
         }
         const eventListeners = this.eventListenerMap[type]

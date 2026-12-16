@@ -5,7 +5,7 @@ import {
   resetSSE,
   MESSAGE_TYPE,
   RetriableError,
-  SSE_RECONNECT_EVENT
+  SSE_CONNECTED_EVENT
 } from '../../src/sse'
 import { Mock } from 'vitest'
 
@@ -92,73 +92,77 @@ describe('SSEAdapter', () => {
     })
   })
 
-  describe('reconnect event', () => {
+  describe('connected event', () => {
     const createAdapter = () => {
       const sseAdapter = new SSEAdapter(url, { headers: { Authorization: 'Bearer xy' } })
-      const onReconnect = vi.fn()
-      sseAdapter.addEventListener(SSE_RECONNECT_EVENT, onReconnect)
-      return { sseAdapter, onReconnect }
+      const onConnected = vi.fn()
+      sseAdapter.addEventListener(SSE_CONNECTED_EVENT, onConnected)
+      return { sseAdapter, onConnected }
     }
     const getOptions = (call = 0) => vi.mocked(fetchEventSource).mock.calls[call][1]
 
-    test('it should not fire on the first connect', async () => {
-      const { onReconnect } = createAdapter()
+    test('it should fire on the first connect', async () => {
+      const { onConnected } = createAdapter()
 
       await getOptions().onopen(eventStreamResponse())
 
-      expect(onReconnect).not.toHaveBeenCalled()
+      expect(onConnected).toHaveBeenCalledTimes(1)
     })
 
     test('it should fire once on the next open after an error', async () => {
-      const { onReconnect } = createAdapter()
+      const { onConnected } = createAdapter()
       const options = getOptions()
       await options.onopen(eventStreamResponse())
+      onConnected.mockClear()
 
       options.onerror(new Error('connection lost'))
       await options.onopen(eventStreamResponse())
       await options.onopen(eventStreamResponse())
 
-      expect(onReconnect).toHaveBeenCalledTimes(1)
+      expect(onConnected).toHaveBeenCalledTimes(1)
     })
 
     test('it should fire on the next open after the stream got closed', async () => {
-      const { onReconnect } = createAdapter()
+      const { onConnected } = createAdapter()
       const options = getOptions()
       await options.onopen(eventStreamResponse())
+      onConnected.mockClear()
 
       expect(() => options.onclose()).toThrow(RetriableError)
       await options.onopen(eventStreamResponse())
 
-      expect(onReconnect).toHaveBeenCalledTimes(1)
+      expect(onConnected).toHaveBeenCalledTimes(1)
     })
 
     test('it should not fire before a valid response', async () => {
-      const { onReconnect } = createAdapter()
+      const { onConnected } = createAdapter()
       const options = getOptions()
       await options.onopen(eventStreamResponse())
+      onConnected.mockClear()
 
       options.onerror(new Error('connection lost'))
       await expect(options.onopen(new Response(null, { status: 502 }))).rejects.toThrow()
 
-      expect(onReconnect).not.toHaveBeenCalled()
+      expect(onConnected).not.toHaveBeenCalled()
     })
 
     test('it should not fire on the reconnect after a language change', async () => {
-      const { sseAdapter, onReconnect } = createAdapter()
+      const { sseAdapter, onConnected } = createAdapter()
       await getOptions().onopen(eventStreamResponse())
+      onConnected.mockClear()
 
       sseAdapter.updateLanguage('de')
       await getOptions(1).onopen(eventStreamResponse())
 
-      expect(onReconnect).not.toHaveBeenCalled()
+      expect(onConnected).not.toHaveBeenCalled()
     })
 
     test('it should not pass a server event of the same name to the listeners', () => {
-      const { onReconnect } = createAdapter()
+      const { onConnected } = createAdapter()
 
-      getOptions().onmessage({ data: '', event: SSE_RECONNECT_EVENT } as EventSourceMessage)
+      getOptions().onmessage({ data: '', event: SSE_CONNECTED_EVENT } as EventSourceMessage)
 
-      expect(onReconnect).not.toHaveBeenCalled()
+      expect(onConnected).not.toHaveBeenCalled()
     })
   })
 
