@@ -17,16 +17,20 @@
   </app-template>
 </template>
 
+<script lang="ts">
+import { defineLazyComponent } from '@opencloud-eu/web-pkg'
+
+// lazy: the announcement editor pulls in the editor (tiptap & co)
+const AnnouncementSection = defineLazyComponent(
+  () => import('../components/General/AnnouncementSection.vue')
+)
+</script>
+
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from 'vue'
+import { computed } from 'vue'
 import { useAbility } from '@opencloud-eu/web-pkg'
 import AppTemplate from '../components/AppTemplate.vue'
 import InfoSection from '../components/General/InfoSection.vue'
-
-// async: the announcement editor pulls in the editor (tiptap & co)
-const AnnouncementSection = defineAsyncComponent(
-  () => import('../components/General/AnnouncementSection.vue')
-)
 
 const { can } = useAbility()
 const canManageAnnouncement = computed(() => can('read-all', 'Announcement'))

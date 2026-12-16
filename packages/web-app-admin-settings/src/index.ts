@@ -1,9 +1,4 @@
 import translations from 'virtual:l10n/web-app-admin-settings'
-import General from './views/General.vue'
-import Users from './views/Users.vue'
-import Groups from './views/Groups.vue'
-import Spaces from './views/Spaces.vue'
-import Extensions from './views/Extensions.vue'
 import { urlJoin } from '@opencloud-eu/web-client'
 import {
   ActionExtension,
@@ -20,14 +15,17 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { computed, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { useGroupActionsCreateGroup, useUserActionsCreateUser } from './composables'
+// Imported from their files, not the `./composables` index: that one would pull
+// every action and its modal into this entry.
+import { useGroupActionsCreateGroup } from './composables/actions/groups/useGroupActionsCreateGroup'
+import { useUserActionsCreateUser } from './composables/actions/users/useUserActionsCreateUser'
 import { APPID } from './appid'
 import { extensionPoints, spacesCreateExtensionPoint } from './extensionPoints'
 
 export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext }) => [
   {
     path: '/',
-    component: General,
+    component: () => import('./views/General.vue'),
     beforeEnter: () => {
       if ($ability.can('read-all', 'Setting')) {
         return { name: 'admin-settings-general' }
@@ -47,7 +45,7 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
   {
     path: '/general',
     name: 'admin-settings-general',
-    component: General,
+    component: () => import('./views/General.vue'),
     beforeEnter: () => {
       if (!$ability.can('read-all', 'Setting')) {
         return { path: '/' }
@@ -62,7 +60,7 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
   {
     path: '/users',
     name: 'admin-settings-users',
-    component: Users,
+    component: () => import('./views/Users.vue'),
     beforeEnter: () => {
       if (!$ability.can('read-all', 'Account')) {
         return { path: '/' }
@@ -76,7 +74,7 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
   {
     path: '/groups',
     name: 'admin-settings-groups',
-    component: Groups,
+    component: () => import('./views/Groups.vue'),
     beforeEnter: () => {
       if (!$ability.can('read-all', 'Group')) {
         return { path: '/' }
@@ -90,7 +88,7 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
   {
     path: '/spaces',
     name: 'admin-settings-spaces',
-    component: Spaces,
+    component: () => import('./views/Spaces.vue'),
     beforeEnter: () => {
       if (!$ability.can('read-all', 'Drive')) {
         return { path: '/' }
@@ -104,7 +102,7 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
   {
     path: '/apps',
     name: 'admin-settings-extensions',
-    component: Extensions,
+    component: () => import('./views/Extensions.vue'),
     beforeEnter: () => {
       if (!$ability.can('read-all', 'Setting')) {
         return { path: '/' }

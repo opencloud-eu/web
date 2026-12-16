@@ -2,7 +2,6 @@ import { useModals, useCapabilityStore } from '@opencloud-eu/web-pkg'
 import { computed, markRaw } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { UserAction } from '@opencloud-eu/web-pkg'
-import CreateUserModal from '../../../components/Users/CreateUserModal.vue'
 
 export function useUserActionsCreateUser() {
   const { dispatchModal } = useModals()
@@ -16,7 +15,10 @@ export function useUserActionsCreateUser() {
       class: 'oc-users-actions-create-user',
       label: () => $gettext('New user'),
       isVisible: () => !capabilityStore.graphUsersCreateDisabled,
-      handler: () => {
+      handler: async () => {
+        // lazy, so the admin settings entry doesn't carry the modal
+        const { default: CreateUserModal } =
+          await import('../../../components/Users/CreateUserModal.vue')
         dispatchModal({
           title: $gettext('Create user'),
           customComponent: markRaw(CreateUserModal),
