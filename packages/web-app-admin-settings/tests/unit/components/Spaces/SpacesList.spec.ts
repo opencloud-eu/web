@@ -269,17 +269,19 @@ describe('SpacesList', () => {
       vi.mocked(useResourceIndicators).mockReset()
     })
 
-    const mockIndicators = (...types: string[]) =>
+    function mockIndicators(...types: string[]) {
       vi.mocked(useResourceIndicators).mockImplementation(() => ({
         getIndicators: () => types.map((type) => ({ id: type, type }) as ResourceIndicator)
       }))
+    }
 
-    const indicatorTypes = (wrapper: ReturnType<typeof getWrapper>['wrapper']) =>
-      wrapper
+    function indicatorTypes(wrapper: Wrapper) {
+      return wrapper
         .findAllComponents(OcStatusIndicators)
         .map((indicators) =>
           (indicators.props('indicators') as ResourceIndicator[]).map(({ type }) => type)
         )
+    }
 
     it('marks them with a tag in the status column', () => {
       const { wrapper } = getWrapper({ spaces: spaceMocks })
@@ -325,14 +327,17 @@ describe('SpacesList', () => {
       await wrapper.setProps({ encryptedOnly: true })
       await wrapper.setProps({ encryptedOnly: false })
       expect(wrapper.findComponent(OcTable).props('data')).toEqual(spaceMocks)
-      expect(wrapper.find('.oc-table-footer').text()).not.toContain('matching spaces')
+      expect(getFooterTexts(wrapper)).toEqual(['2 spaces in total (including 1 disabled)'])
     })
 
     it('lists only them when asked to', async () => {
       const { wrapper } = getWrapper({ spaces: spaceMocks })
       await wrapper.setProps({ encryptedOnly: true })
       expect(wrapper.findComponent(OcTable).props('data')).toEqual([spaceMocks[0]])
-      expect(wrapper.find('.oc-table-footer').text()).toContain('1 matching spaces')
+      expect(getFooterTexts(wrapper)).toEqual([
+        '2 spaces in total (including 1 disabled)',
+        '1 matching space'
+      ])
     })
 
     it('applies the search term on top', async () => {
@@ -346,7 +351,13 @@ describe('SpacesList', () => {
     const { wrapper } = getWrapper({ spaces: spaceMocks })
     await wrapper.setProps({ filterTerm: 'Another' })
     expect(wrapper.findComponent(OcTable).props('data')).toEqual([spaceMocks[1]])
-    expect(wrapper.find('.oc-table-footer').text()).toContain('1 matching spaces')
+    expect(getFooterTexts(wrapper)).toContain('1 matching space')
+  })
+  it('counts several matching spaces in the plural', async () => {
+    const { wrapper } = getWrapper({ spaces: spaceMocks })
+    await wrapper.setProps({ filterTerm: 'space' })
+    expect(wrapper.findComponent(OcTable).props('data')).toHaveLength(2)
+    expect(getFooterTexts(wrapper)).toContain('2 matching spaces')
   })
   it('should show the space details on details button click', async () => {
     const { wrapper } = getWrapper({ spaces: spaceMocks })
@@ -465,6 +476,10 @@ type Wrapper = ReturnType<typeof getWrapper>['wrapper']
 
 function getColumn(wrapper: Wrapper, name: string) {
   return wrapper.findAll(`.oc-table-data-cell-${name}`).map((cell) => cell.text())
+}
+
+function getFooterTexts(wrapper: Wrapper) {
+  return wrapper.findAll('.oc-table-footer p').map((paragraph) => paragraph.text())
 }
 
 function getSelectAllCheckbox(wrapper: Wrapper) {

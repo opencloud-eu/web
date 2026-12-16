@@ -2,9 +2,12 @@ import { getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import {
   useSpacesStore,
   sortSpaceMembers,
-  useSharesStore
+  useSharesStore,
+  useExtensionRegistry,
+  VaultExtension
 } from '../../../../src/composables/piniaStores'
 import { createPinia, setActivePinia } from 'pinia'
+import { ref } from 'vue'
 import { mock, mockDeep } from 'vitest-mock-extended'
 import { CollaboratorShare, GraphSharePermission, SpaceResource } from '@opencloud-eu/web-client'
 import { Graph } from '@opencloud-eu/web-client/graph'
@@ -325,6 +328,70 @@ describe('spaces', () => {
       await store.loadGraphPermissions({ ids: ['1'], graphClient })
       expect(graphClient.permissions.listPermissions).toHaveBeenCalledTimes(2)
       expect(store.allProjectSpaces[0].graphPermissions).toEqual([])
+    })
+    describe('end-to-end encrypted spaces', () => {
+      const vaultContentType = 'application/vnd.opencloud.vault'
+
+      // like an app for end-to-end encryption, which claims the whole space for a space it encrypts
+      function registerVaultExtension() {
+        const vaultExtension: VaultExtension = {
+          id: 'vault',
+          type: 'vault',
+          resolve: () => Promise.resolve(null),
+          claimsPath: (space) =>
+            space.contentType === vaultContentType ? { vaultRoot: '/', encryptsNames: true } : null
+        }
+        useExtensionRegistry().registerExtensions(ref([vaultExtension]))
+      }
+
+      function spaceWithRoot(data: Partial<SpaceResource>) {
+        return projectSpace({ path: '/', isFolder: true, ...data })
+      }
+
+      function getVaultFlags(spaces: SpaceResource[]) {
+        return spaces.map(({ id, isInVault }) => ({ id, isInVault: !!isInVault }))
+      }
+
+      it('are flagged when they are loaded', () => {
+        registerVaultExtension()
+        const store = useSpacesStore()
+        store.setAllProjectSpaces([
+          spaceWithRoot({ id: 'vault', contentType: vaultContentType }),
+          spaceWithRoot({ id: 'plain' })
+        ])
+        expect(getVaultFlags(store.allProjectSpaces)).toEqual([
+          { id: 'vault', isInVault: true },
+          { id: 'plain', isInVault: false }
+        ])
+      })
+      it('are flagged when they are added, e.g. when created via the FAB', () => {
+        registerVaultExtension()
+        const store = useSpacesStore()
+        store.setAllProjectSpaces([])
+        store.upsertSpace(spaceWithRoot({ id: 'vault', contentType: vaultContentType }))
+        store.upsertSpace(spaceWithRoot({ id: 'plain' }))
+        expect(getVaultFlags(store.allProjectSpaces)).toEqual([
+          { id: 'vault', isInVault: true },
+          { id: 'plain', isInVault: false }
+        ])
+      })
+      it('are flagged when they are updated', () => {
+        const store = useSpacesStore()
+        // e.g. loaded before the app for end-to-end encryption registered its extension
+        store.setAllProjectSpaces([
+          spaceWithRoot({ id: 'vault', contentType: vaultContentType }),
+          spaceWithRoot({ id: 'plain' })
+        ])
+        registerVaultExtension()
+        store.upsertSpace(
+          spaceWithRoot({ id: 'vault', name: 'renamed', contentType: vaultContentType })
+        )
+        store.upsertSpace(spaceWithRoot({ id: 'plain', name: 'renamed' }))
+        expect(getVaultFlags(store.allProjectSpaces)).toEqual([
+          { id: 'vault', isInVault: true },
+          { id: 'plain', isInVault: false }
+        ])
+      })
     })
   })
   describe('method "loadSpaces"', () => {

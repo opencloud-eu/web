@@ -16,9 +16,8 @@
     </template>
     <template #actions>
       <div class="flex flex-wrap gap-2 justify-between w-full my-2 items-center">
-        <div class="flex items-center">
+        <div v-if="isEncryptionAvailable" class="flex items-center">
           <item-filter-toggle
-            v-if="isEncryptionAvailable"
             :filter-label="$gettext('Encrypted only')"
             filter-name="encrypted"
             class="admin-settings-spaces-filter-encrypted"
@@ -27,7 +26,7 @@
         <oc-search-bar
           v-model="filterTerm"
           is-filter
-          class="w-full sm:w-3xs"
+          class="w-full sm:w-3xs ms-auto"
           :label="$gettext('Search')"
           :placeholder="$gettext('Search for spaces')"
           button-hidden
@@ -279,8 +278,9 @@ watch(
   }
 )
 
-// batch actions act on the selection, so it must not keep spaces the filter hides,
-// also when a selected space stops being end-to-end encrypted while the filter is on
+// batch actions act on the selection, so it must not keep spaces the filter hides. The toolbar
+// is hidden while spaces are selected, but the route can still turn the filter on then, e.g.
+// via the browser history or a link
 watch(
   () =>
     unref(isEncryptionAvailable) &&
