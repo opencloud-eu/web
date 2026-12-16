@@ -20,7 +20,7 @@
       cancel-button-color-role="chrome"
       :cancel-handler="cancelSearch"
       small
-      class="mx-auto sm:mx-0 bg-role-chrome sm:bg-transparent w-[95vw] sm:w-2xs md:w-lg h-12 absolute inset-0 sm:relative invisible sm:visible z-90 sm:z-auto"
+      class="mx-auto sm:mx-0 bg-role-chrome sm:bg-transparent w-[95vw] sm:w-2xs md:w-md lg:w-lg h-12 absolute inset-0 sm:relative invisible sm:visible z-90 sm:z-auto"
       @advanced-search="onKeyUpEnter"
       @update:model-value="updateTerm"
       @clear="onClear"
@@ -62,7 +62,7 @@
       toggle="#files-global-search-bar"
       mode="manual"
       target="#files-global-search-bar"
-      class="w-[93vw] sm:w-2xs md:w-lg overflow-y-auto !max-w-none z-100"
+      class="w-[93vw] sm:w-2xs md:w-md lg:w-lg overflow-y-auto !max-w-none z-100"
       padding-size="remove"
       close-on-click
       enforce-drop-on-mobile
