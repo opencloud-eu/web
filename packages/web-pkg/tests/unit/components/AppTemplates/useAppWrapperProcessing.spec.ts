@@ -157,6 +157,20 @@ describe('useAppWrapperProcessing', () => {
       expect(body).toBe('older')
     })
 
+    it('also falls back when the URL of the newest version answers with 425', async () => {
+      const s = setup({ versions: [version('v1', 13), version('v2', 14)] })
+      s.getUrlForResource.mockRejectedValueOnce(new HttpError('Too early', undefined, 425))
+
+      const { body } = await s.getEarlierVersionContents(signal)
+
+      expect(s.getUrlForResource.mock.calls.map(([, , { version }]) => version)).toEqual([
+        'v2',
+        'v1'
+      ])
+      expect(s.getVersion).toHaveBeenCalledExactlyOnceWith('url-v1', expect.anything())
+      expect(body).toBe('earlier')
+    })
+
     it('gives up after three versions being processed', async () => {
       const s = setup({
         versions: [version('v1', 12), version('v2', 13), version('v3', 14), version('v4', 15)],

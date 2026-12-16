@@ -17,6 +17,14 @@ import { decodeTextContent } from '../../helpers'
 /** Earlier versions may be processed themselves, but not many. */
 const MAX_EARLIER_VERSIONS = 3
 
+/**
+ * The server answers with 425 for a file, or a version, that is being processed. The WebDAV client
+ * throws an `HttpError` then, the HTTP client the error of its response.
+ */
+function isTooEarly(error: { statusCode?: number; response?: { status?: number } }) {
+  return error?.statusCode === 425 || error?.response?.status === 425
+}
+
 /** Whether the permissions allow to change the file. */
 export function isWritable({ permissions }: Resource) {
   return [DavPermission.Updateable, DavPermission.FileUpdateable].some((p) =>
@@ -111,7 +119,7 @@ export function useAppWrapperProcessing({
           isEarlierVersionShown.value = true
           return contents
         } catch (e) {
-          if (e?.response?.status !== 425) {
+          if (!isTooEarly(e)) {
             throw e
           }
         }
@@ -135,7 +143,7 @@ export function useAppWrapperProcessing({
       try {
         return await getCurrentContents()
       } catch (e) {
-        if ((e as HttpError)?.statusCode !== 425) {
+        if (!isTooEarly(e)) {
           throw e
         }
         resource.value = { ...unref(resource), processing: true }
