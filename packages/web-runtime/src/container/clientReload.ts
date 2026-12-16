@@ -11,7 +11,7 @@ import {
   useThemeStore
 } from '@opencloud-eu/web-pkg'
 import { urlJoin } from '@opencloud-eu/web-client'
-import { MESSAGE_TYPE, SSE_RECONNECT_EVENT } from '@opencloud-eu/web-client/sse'
+import { MESSAGE_TYPE, SSE_CONNECTED_EVENT } from '@opencloud-eu/web-client/sse'
 import { fetchConfigurationIfChanged } from './bootstrap'
 import { loadTheme } from '../helpers/theme'
 
@@ -100,6 +100,7 @@ export function createClientReload({
   themeStore,
   uppyService,
   loadedFingerprint,
+  loadedEtag,
   language
 }: {
   configurationPath: string
@@ -109,14 +110,22 @@ export function createClientReload({
   uppyService: UppyService
   /** fingerprint of the server state the page was loaded with */
   loadedFingerprint?: string
+  /** ETag of the config.json the page was loaded with, so that the first check can get a 304 */
+  loadedEtag?: string
   language: Language
 }) {
   const { $gettext, $ngettext } = language
 
   const handledEventIds = new Set<string>()
   let runningRefresh: Promise<void>
+  // a refresh was asked for while one was running: run once more afterwards, so that a change
+  // made after the running one started isn't missed
+  let isRefreshQueued = false
   // ETag of the configuration checked last, so the server can answer an unchanged one with 304
-  let lastEtag: string
+  let lastEtag = loadedEtag
+  // counts the announcement events, so that a refresh started before one can't undo it
+  let announcementEvents = 0
+  let lastAnnouncement: ClientReloadEvent['announcement']
   // the configuration got loaded on startup
   let lastRefresh = Date.now()
   let isBootstrapChangeNoticed = false
@@ -186,6 +195,7 @@ export function createClientReload({
       return
     }
     clearInterval(forcedReloadTimer)
+    forcedReloadTimer = undefined
     // beforeunload handlers (e.g. of an open office document) can still stop the reload,
     // the notice then stays with its reload button
     forcedReloadAt = undefined
@@ -194,13 +204,23 @@ export function createClientReload({
   }
 
   function scheduleForcedReload(seconds: number) {
-    // keep the first countdown, it ends first
-    if (forcedReloadAt) {
+    const reloadAt = Date.now() + seconds * 1000
+    // the earliest deadline wins
+    if (forcedReloadAt && forcedReloadAt <= reloadAt) {
       return
     }
-    forcedReloadAt = Date.now() + seconds * 1000
-    forcedReloadTimer = setInterval(updateForcedReload, 1000)
+    forcedReloadAt = reloadAt
+    if (!forcedReloadTimer) {
+      forcedReloadTimer = setInterval(updateForcedReload, 1000)
+    }
     updateForcedReload()
+  }
+
+  function noticeBootstrapChange() {
+    if (!isBootstrapChangeNoticed) {
+      isBootstrapChangeNoticed = true
+      showReloadNotice()
+    }
   }
 
   /**
@@ -209,32 +229,44 @@ export function createClientReload({
    */
   function refreshConfiguration() {
     if (runningRefresh) {
+      isRefreshQueued = true
       return runningRefresh
     }
     lastRefresh = Date.now()
+    const announcementEventsBefore = announcementEvents
     runningRefresh = (async () => {
       try {
-        const { rawConfig, etag } = await fetchConfigurationIfChanged({
+        const { rawConfig, etag, fingerprint } = await fetchConfigurationIfChanged({
           path: configurationPath,
           etag: lastEtag
         })
+        // another version or build, or other apps or theme: only a reload applies them. The
+        // fingerprint shows it even when config.json is unchanged.
+        if (fingerprint && loadedFingerprint && fingerprint !== loadedFingerprint) {
+          noticeBootstrapChange()
+        }
         if (!rawConfig) {
           // unchanged since the last check
           return
         }
         if (hasBootstrapConfigChanged(configStore, rawConfig)) {
-          if (!isBootstrapChangeNoticed) {
-            isBootstrapChangeNoticed = true
-            showReloadNotice()
-          }
+          noticeBootstrapChange()
         } else {
           configStore.loadConfig(rawConfig)
+          // an announcement event that arrived meanwhile is newer than this response
+          if (announcementEvents !== announcementEventsBefore) {
+            setAnnouncement(lastAnnouncement)
+          }
         }
         lastEtag = etag
       } catch (error) {
         console.warn('The configuration could not be refreshed:', error)
       } finally {
         runningRefresh = undefined
+        if (isRefreshQueued) {
+          isRefreshQueued = false
+          refreshConfiguration()
+        }
       }
     })()
     return runningRefresh
@@ -273,6 +305,8 @@ export function createClientReload({
 
     switch (event.mode) {
       case 'announcement':
+        announcementEvents++
+        lastAnnouncement = event.announcement
         setAnnouncement(event.announcement)
         return
       case 'config':
@@ -313,8 +347,8 @@ export function createClientReload({
     handleClientReloadEvent(data)
   }
 
-  // events might have been missed while the connection was lost
-  function onReconnect() {
+  // events might have been missed before the connection was open, or while it was lost
+  function onConnected() {
     setTimeout(refreshConfiguration, getRandomDelay(reconnectSpread))
   }
 
@@ -324,12 +358,12 @@ export function createClientReload({
    */
   function registerSSE(eventSource: EventSource) {
     eventSource.addEventListener(MESSAGE_TYPE.CLIENT_RELOAD, onClientReloadEvent)
-    eventSource.addEventListener(SSE_RECONNECT_EVENT, onReconnect)
+    eventSource.addEventListener(SSE_CONNECTED_EVENT, onConnected)
     sseRegistrations++
 
     return () => {
       eventSource.removeEventListener(MESSAGE_TYPE.CLIENT_RELOAD, onClientReloadEvent)
-      eventSource.removeEventListener(SSE_RECONNECT_EVENT, onReconnect)
+      eventSource.removeEventListener(SSE_CONNECTED_EVENT, onConnected)
       sseRegistrations--
     }
   }

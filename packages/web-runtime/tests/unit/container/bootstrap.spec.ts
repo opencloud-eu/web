@@ -26,6 +26,7 @@ import {
   announceTranslations,
   announceGuestContext,
   getLoadedFingerprint,
+  getLoadedEtag,
   _resetEmbedConfigCache
 } from '../../../src/container/bootstrap'
 import { buildApplication, loadApplication } from '../../../src/container/application'
@@ -600,5 +601,27 @@ describe('getLoadedFingerprint', () => {
     await announceConfiguration({ path: '/config.json', configStore: useConfigStore() })
 
     expect(getLoadedFingerprint()).toBeUndefined()
+  })
+
+  it('keeps the ETag of the first config.json', async () => {
+    const configStore = useConfigStore()
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      mock<Response>({
+        status: 200,
+        headers: new Headers({ ETag: 'W/"first"' }),
+        json: () => Promise.resolve({ theme: '', server: '', options: {} })
+      })
+    )
+    await announceConfiguration({ path: '/config.json', configStore })
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      mock<Response>({
+        status: 200,
+        headers: new Headers({ ETag: 'W/"second"' }),
+        json: () => Promise.resolve({ theme: '', server: '', options: {} })
+      })
+    )
+    await announceConfiguration({ path: '/config.json', configStore })
+
+    expect(getLoadedEtag()).toBe('W/"first"')
   })
 })

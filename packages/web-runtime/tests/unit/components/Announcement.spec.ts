@@ -82,6 +82,7 @@ describe('Announcement component', () => {
   it.each([
     ['removed', undefined],
     ['disabled', { bannerText: '' }],
+    ['left without banner text', { bannerText: '', infoText: '# Details' }],
     ['left without details', { bannerText: 'Maintenance' }]
   ])('closes the open info dialog when the announcement is %s', async (_, next) => {
     const { wrapper } = getWrapper({ bannerText: 'Maintenance', infoText: '# Details' })
