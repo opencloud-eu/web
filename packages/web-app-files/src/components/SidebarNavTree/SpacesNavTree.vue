@@ -10,19 +10,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, unref } from 'vue'
+import { computed, unref } from 'vue'
 import { isProjectSpaceResource } from '@opencloud-eu/web-client'
 import { useExtensionRegistry, useSpacesStore } from '@opencloud-eu/web-pkg'
 import NavTree from './NavTree.vue'
 import NavTreeStatus from './NavTreeStatus.vue'
-import { useSidebarNavTreeStore } from '../../composables/piniaStores'
-import { useNavTreeExpand, useNavTreeReveal } from '../../composables/sidebarNavTree'
-import {
-  getNavTreeNodeKey,
-  isNavTreeVaultPath,
-  NavTreeNode,
-  sortNavTreeResources
-} from '../../helpers/sidebarNavTree'
+import { useNavTreeReveal } from '../../composables/sidebarNavTree'
+import { isNavTreeVaultPath, NavTreeNode, sortNavTreeResources } from '../../helpers/sidebarNavTree'
 
 const spacesStore = useSpacesStore()
 const extensionRegistry = useExtensionRegistry()
@@ -45,15 +39,4 @@ const roots = computed<NavTreeNode[]>(() => {
 })
 
 useNavTreeReveal({ spaces: projectSpaces })
-
-// the tree got expanded (again), its remembered expanded spaces and folders are visible again
-const navTreeStore = useSidebarNavTreeStore()
-const { expandFolder } = useNavTreeExpand()
-onMounted(() => {
-  for (const space of unref(projectSpaces)) {
-    if (navTreeStore.isExpanded(getNavTreeNodeKey(space.id, '/'))) {
-      expandFolder(space, '/')
-    }
-  }
-})
 </script>

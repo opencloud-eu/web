@@ -4,10 +4,11 @@
     :data="nodes"
     :get-id="getKey"
     :get-children="getChildren"
+    :load-children="loadChildren"
     :expanded="expandedKeys"
     :item-props="getItemProps"
-    @expand="expand"
-    @collapse="collapse"
+    @expand="setExpanded($event, true)"
+    @collapse="setExpanded($event, false)"
   >
     <template #item="{ node }">
       <resource-icon :resource="node.resource" size-class="size-5" class="shrink-0" />
@@ -20,8 +21,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, unref } from 'vue'
-import type { TreeItemPropsGetter } from '@opencloud-eu/design-system/helpers'
+import { computed, onUnmounted, unref } from 'vue'
+import type { TreeItemPropsGetter, TreeLoadReason } from '@opencloud-eu/design-system/helpers'
 import { isSpaceResource, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
   createFileRouteOptions,
@@ -31,7 +32,7 @@ import {
   useResourceDragSource
 } from '@opencloud-eu/web-pkg'
 import { useSidebarNavTreeStore } from '../../composables/piniaStores'
-import { useNavTreeDrop, useNavTreeExpand } from '../../composables/sidebarNavTree'
+import { useNavTreeDrop, useNavTreeLoader } from '../../composables/sidebarNavTree'
 import { getNavTreeNodeKey, NavTreeNode } from '../../helpers/sidebarNavTree'
 import { navTreeDragDataType } from '../../helpers/sidebarNavTreeDrop'
 
@@ -43,7 +44,7 @@ const { roots } = defineProps<{
 }>()
 
 const navTreeStore = useSidebarNavTreeStore()
-const { expandFolder } = useNavTreeExpand()
+const { loadFolders } = useNavTreeLoader()
 const { getDropTarget } = useNavTreeDrop()
 const { dragItem, startDrag } = useResourceDragSource()
 
@@ -71,12 +72,25 @@ function getChildren(node: NavTreeNode) {
 const nodes = computed(() => roots.map(({ space, resource }) => toNode(space, resource)))
 const expandedKeys = computed(() => [...navTreeStore.expandedKeys])
 
-function expand({ space, resource }: NavTreeNode) {
-  expandFolder(space, resource.path)
+// the store keeps the expanded folders of all trees, also while a tree isn't shown
+function setExpanded(node: NavTreeNode, expanded: boolean) {
+  navTreeStore.setExpanded(getKey(node), expanded)
 }
 
-function collapse(node: NavTreeNode) {
-  navTreeStore.setExpanded(getKey(node), false)
+// a tree that gets shown again loads what it shows
+onUnmounted(() => navTreeStore.setLoadedAhead([]))
+
+// the tree asks whenever a folder gets expanded, so nothing stale shows up. the folders go into
+// the store. a running load is fresh already, e.g. the one after a transfer into the folder, and
+// so is a folder that got loaded ahead of being shown.
+function loadChildren(node: NavTreeNode, { reason }: { reason: TreeLoadReason }) {
+  const key = getKey(node)
+  const isLoadedAhead = navTreeStore.takeLoadedAhead(key)
+  if (isLoadedAhead || navTreeStore.isLoading(key)) {
+    return
+  }
+  // only a load the user asked for tells about failing
+  return loadFolders(node.space, node.resource.path, { notifyOnFailure: reason === 'expand' })
 }
 
 function isDragged(resource: Resource) {

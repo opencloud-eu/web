@@ -307,6 +307,36 @@ describe('useSidebarNavTreeStore', () => {
     })
   })
 
+  describe('folders loaded ahead of being shown', () => {
+    const key = (path: string) => getNavTreeNodeKey('space-1', path)
+
+    it('count as loaded for showing them once', () => {
+      const { store } = getWrapper()
+      store.setLoadedAhead([key('/a')])
+
+      expect(store.takeLoadedAhead(key('/a'))).toBe(true)
+      expect(store.takeLoadedAhead(key('/a'))).toBe(false)
+      expect(store.takeLoadedAhead(key('/b'))).toBe(false)
+    })
+    it('do not count any more after a folder above them collapsed', () => {
+      const { store } = getWrapper()
+      store.setLoadedAhead([key('/a'), key('/a/b'), key('/ab')])
+      store.setExpanded(key('/a'), false)
+
+      expect(store.takeLoadedAhead(key('/a'))).toBe(false)
+      expect(store.takeLoadedAhead(key('/a/b'))).toBe(false)
+      expect(store.takeLoadedAhead(key('/ab'))).toBe(true)
+    })
+    it('do not count any more after loading a folder above them failed', () => {
+      const { store } = getWrapper()
+      store.setLoadedAhead([rootKey, key('/a'), key('/a/b')])
+      store.setFailed(key('/a'))
+
+      expect(store.takeLoadedAhead(key('/a'))).toBe(false)
+      expect(store.takeLoadedAhead(key('/a/b'))).toBe(false)
+      expect(store.takeLoadedAhead(rootKey)).toBe(true)
+    })
+  })
   describe('removeFolder', () => {
     it('forgets a folder and everything below it, nothing else', () => {
       const { store } = getWrapper()

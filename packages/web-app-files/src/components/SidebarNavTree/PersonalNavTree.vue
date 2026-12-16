@@ -16,7 +16,7 @@ import { useSpacesStore } from '@opencloud-eu/web-pkg'
 import NavTree from './NavTree.vue'
 import NavTreeStatus from './NavTreeStatus.vue'
 import { useSidebarNavTreeStore } from '../../composables/piniaStores'
-import { useNavTreeExpand, useNavTreeReveal } from '../../composables/sidebarNavTree'
+import { useNavTreeLoader, useNavTreeReveal } from '../../composables/sidebarNavTree'
 import { getNavTreeNodeKey, NavTreeNode } from '../../helpers/sidebarNavTree'
 
 const spacesStore = useSpacesStore()
@@ -41,13 +41,13 @@ const areFoldersKnown = computed(() => {
 })
 
 // the tree got expanded (again), or the personal space got loaded meanwhile: its folders get
-// loaded, the remembered expanded ones below as well
-const { expandFolder } = useNavTreeExpand()
+// loaded. the tree loads the remembered expanded ones below itself. a running load is fresh already.
+const { loadFolders } = useNavTreeLoader()
 watch(
   rootKey,
   (key) => {
-    if (key) {
-      expandFolder(unref(personalSpace), '/')
+    if (key && !navTreeStore.isLoading(key)) {
+      loadFolders(unref(personalSpace), '/', { notifyOnFailure: true })
     }
   },
   { immediate: true }
