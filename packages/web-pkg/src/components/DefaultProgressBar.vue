@@ -1,5 +1,5 @@
 <template>
-  <div v-if="active" id="oc-default-progress-bar" class="w-full">
+  <div v-if="active" class="oc-default-progress-bar w-full">
     <oc-progress
       :aria-label="$gettext('Loading')"
       :max="100"
@@ -18,11 +18,11 @@ import { ProgressBarProps } from '../extensionPoints'
 const { progress, active, updateInterval = undefined } = defineProps<ProgressBarProps>()
 </script>
 <style>
-#oc-default-progress-bar .oc-progress-indeterminate-first {
+.oc-default-progress-bar .oc-progress-indeterminate-first {
   animation-duration: 4s;
 }
 
-#oc-default-progress-bar .oc-progress-indeterminate-second {
+.oc-default-progress-bar .oc-progress-indeterminate-second {
   animation-duration: 4s;
   animation-delay: 1s;
 }

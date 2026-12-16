@@ -4,7 +4,7 @@ import { OcProgress } from '@opencloud-eu/design-system/components'
 import { ProgressBarProps } from '../../../src'
 
 const selectors = {
-  defaultProgressBar: '#oc-default-progress-bar',
+  defaultProgressBar: '.oc-default-progress-bar',
   progressStub: 'oc-progress-stub'
 }
 
