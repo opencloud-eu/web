@@ -4,7 +4,8 @@ FROM node:26.15-alpine AS builder
 
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
-RUN corepack enable
+# Node 25+ no longer ships corepack
+RUN npm install --global corepack@latest && corepack enable
 
 WORKDIR /repo
 
