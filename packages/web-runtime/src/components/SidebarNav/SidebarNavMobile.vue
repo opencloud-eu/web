@@ -118,6 +118,10 @@ function handleOverlayClick(event: MouseEvent) {
 }
 
 const isVisible = computed(() => {
+  const topExtensionPoint = {
+    id: `app.${unref(activeApp)}.sidebar-nav.top`,
+    extensionType: 'customComponent'
+  }
   const mainExtensionPoint = {
     id: `app.${unref(activeApp)}.sidebar-nav.main`,
     extensionType: 'customComponent'
@@ -127,7 +131,8 @@ const isVisible = computed(() => {
     extensionType: 'customComponent'
   }
   return (
-    (requestExtensions<CustomComponentExtension>(mainExtensionPoint).length > 0 ||
+    (requestExtensions<CustomComponentExtension>(topExtensionPoint).length > 0 ||
+      requestExtensions<CustomComponentExtension>(mainExtensionPoint).length > 0 ||
       requestExtensions<CustomComponentExtension>(bottomExtensionPoint).length > 0 ||
       unref(navItems).length > 0) &&
     unref(isTablet)

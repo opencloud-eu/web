@@ -50,6 +50,28 @@ describe('OcSidebarNav', () => {
   })
 
   describe('dynamic extension points', () => {
+    it('renders extensions for the top extension point above the floating action button and the nav items', () => {
+      const { wrapper } = getWrapper({
+        route: '/files/spaces',
+        extensions: [createExtensionMock('test-top-extension', 'app.files.sidebar-nav.top')],
+        floatingActionButton: mock<FloatingActionButtonExtension>({
+          id: 'test-fab',
+          type: 'floatingActionButton',
+          label: () => 'New',
+          mode: () => 'handler',
+          isVisible: () => true,
+          isDisabled: () => false,
+          dropComponent: undefined
+        })
+      })
+      const html = wrapper.html()
+      expect(wrapper.find('[data-testid="extension-top"]').exists()).toBeTruthy()
+      expect(html.indexOf('extension-top')).toBeLessThan(
+        html.indexOf('oc-app-floating-action-button')
+      )
+      expect(html.indexOf('extension-top')).toBeLessThan(html.indexOf('oc-sidebar-nav'))
+    })
+
     it('renders extensions for the main extension point', () => {
       const { wrapper } = getWrapper({
         route: '/files/spaces',
@@ -222,7 +244,7 @@ function getWrapper({
     if (id.endsWith('.floating-action-button')) {
       return floatingActionButton ? [floatingActionButton] : []
     }
-    return extensions
+    return extensions.filter(({ extensionPointIds }) => extensionPointIds?.includes(id))
   })
 
   const options = {
@@ -246,7 +268,7 @@ function getWrapper({
 }
 
 function createExtensionMock(id: string, extensionPointId: string) {
-  const testId = extensionPointId.includes('.main') ? 'extension-main' : 'extension-bottom'
+  const testId = `extension-${extensionPointId.split('.').pop()}`
   return mock<CustomComponentExtension>({
     id,
     type: 'customComponent',

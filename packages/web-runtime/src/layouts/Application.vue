@@ -95,6 +95,10 @@ const hasFloatingActionButton = computed(() => {
 })
 
 const hasSidebarNavExtension = computed(() => {
+  const topExtensionPoint = {
+    id: `app.${unref(activeApp)}.sidebar-nav.top`,
+    extensionType: 'customComponent'
+  }
   const mainExtensionPoint = {
     id: `app.${unref(activeApp)}.sidebar-nav.main`,
     extensionType: 'customComponent'
@@ -104,6 +108,7 @@ const hasSidebarNavExtension = computed(() => {
     extensionType: 'customComponent'
   }
   return (
+    requestExtensions<CustomComponentExtension>(topExtensionPoint).length > 0 ||
     requestExtensions<CustomComponentExtension>(mainExtensionPoint).length > 0 ||
     requestExtensions<CustomComponentExtension>(bottomExtensionPoint).length > 0
   )

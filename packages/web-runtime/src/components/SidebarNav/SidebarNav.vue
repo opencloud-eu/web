@@ -5,6 +5,7 @@
     class="bg-role-surface-container z-40 flex flex-col rounded-s-xl overflow-hidden max-w-[230px] min-w-[230px]"
     :style="draggedWidth"
   >
+    <custom-component-target :extension-point="dynamicExtensionPointTop" />
     <div v-if="floatingActionButton && !isTablet" class="shrink-0 px-3 pt-3">
       <oc-button
         :id="getButtonId(floatingActionButton.id)"
@@ -99,6 +100,10 @@ const configStore = useConfigStore()
 const { options } = storeToRefs(configStore)
 const { isEnabled: isEmbedModeEnabled } = useEmbedMode()
 
+const dynamicExtensionPointTop = computed<ExtensionPoint<CustomComponentExtension>>(() => ({
+  id: `app.${unref(activeApp)}.sidebar-nav.top`,
+  extensionType: 'customComponent'
+}))
 const dynamicExtensionPointMain = computed<ExtensionPoint<CustomComponentExtension>>(() => ({
   id: `app.${unref(activeApp)}.sidebar-nav.main`,
   extensionType: 'customComponent'
