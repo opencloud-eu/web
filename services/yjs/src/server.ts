@@ -2,6 +2,7 @@ import { Server } from '@hocuspocus/server'
 import { parsePositiveInt } from './lib/env.ts'
 import { createHooks } from './lib/hooks.ts'
 import { createShutdownController, installSignalHandlers } from './lib/shutdown.ts'
+import { SERVER_VERSION } from './lib/version.ts'
 
 const opencloudUrl = (process.env.OPENCLOUD_URL ?? '').replace(/\/$/, '')
 
@@ -36,7 +37,8 @@ const hooks = createHooks({
   lifecycle: {
     isReady: () => isServerReady,
     isShuttingDown: () => shutdownController.isShuttingDown()
-  }
+  },
+  version: SERVER_VERSION
 })
 
 const server = new Server({
@@ -51,7 +53,7 @@ installSignalHandlers(shutdownController)
 server.listen().then(
   () => {
     isServerReady = true
-    console.log(`yjs server listening on :${port}, oc=${opencloudUrl}`)
+    console.log(`yjs server ${SERVER_VERSION} listening on :${port}, oc=${opencloudUrl}`)
   },
   (err: unknown) => {
     isServerReady = false
