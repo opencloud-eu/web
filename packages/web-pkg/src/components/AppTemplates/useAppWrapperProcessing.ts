@@ -48,6 +48,7 @@ export interface AppWrapperProcessingOptions {
   hasContent: boolean
   fileContentOptions: FileContentOptions | null
   getUrlForResource: AppFileHandlingResult['getUrlForResource']
+  revokeUrl: AppFileHandlingResult['revokeUrl']
   /** The processing finished, `resource` holds the loaded file info already. */
   onFinished: () => void
   /**
@@ -70,6 +71,7 @@ export function useAppWrapperProcessing({
   hasContent,
   fileContentOptions,
   getUrlForResource,
+  revokeUrl,
   onFinished,
   onFailed
 }: AppWrapperProcessingOptions) {
@@ -88,16 +90,21 @@ export function useAppWrapperProcessing({
       version: version.name,
       signal
     })
-    const responseType = fileContentOptions?.responseType ?? 'text'
-    const { data } = await clientService.httpAuthenticated.get(versionUrl, {
-      responseType: responseType === 'text' ? 'arraybuffer' : responseType,
-      signal
-    })
-    if (responseType !== 'text') {
-      return { body: data }
+    try {
+      const responseType = fileContentOptions?.responseType ?? 'text'
+      const { data } = await clientService.httpAuthenticated.get(versionUrl, {
+        responseType: responseType === 'text' ? 'arraybuffer' : responseType,
+        signal
+      })
+      if (responseType !== 'text') {
+        return { body: data }
+      }
+      const { text, isLossless } = decodeTextContent(data as ArrayBuffer)
+      return { body: text, isLossless }
+    } finally {
+      // e.g. a blob URL for a file in a vault, the content is read
+      revokeUrl(versionUrl)
     }
-    const { text, isLossless } = decodeTextContent(data as ArrayBuffer)
-    return { body: text, isLossless }
   }
 
   /**

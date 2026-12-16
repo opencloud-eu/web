@@ -340,6 +340,7 @@ const { isProcessing, processingNotice, getContents } = useAppWrapperProcessing(
   hasContent: unref(hasProp('currentContent')),
   fileContentOptions,
   getUrlForResource,
+  revokeUrl,
   onFinished: onProcessingFinished,
   onFailed: (error) => {
     loadingError.value = error

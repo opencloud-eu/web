@@ -53,6 +53,7 @@ function setup({
     (_space: SpaceResource, _resource: Resource, { version }: { version: string }) =>
       Promise.resolve(`url-${version}`)
   )
+  const revokeUrl = vi.fn()
   const resourceRef = ref(resource)
   const isLoadingRef = ref(isLoading)
   const onFinished = vi.fn()
@@ -69,6 +70,7 @@ function setup({
         hasContent,
         fileContentOptions,
         getUrlForResource,
+        revokeUrl,
         onFinished,
         onFailed
       })
@@ -91,6 +93,7 @@ function setup({
     onFinished,
     onFailed,
     getUrlForResource,
+    revokeUrl,
     getVersion,
     clientService: mocks.$clientService
   }
@@ -194,6 +197,29 @@ describe('useAppWrapperProcessing', () => {
 
       expect(s.getVersion).toHaveBeenCalledTimes(1)
       expect(body).toBeUndefined()
+    })
+
+    it('revokes the URL of every version it read, also of failed ones', async () => {
+      const getVersion = vi
+        .fn()
+        .mockRejectedValueOnce(tooEarly())
+        .mockResolvedValue({ data: new TextEncoder().encode('older').buffer })
+      const s = setup({ versions: [version('v1', 13), version('v2', 14)], getVersion })
+
+      await s.getEarlierVersionContents(signal)
+
+      expect(s.revokeUrl.mock.calls).toEqual([['url-v2'], ['url-v1']])
+    })
+
+    it('revokes the URL when reading the version fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const s = setup({
+        getVersion: vi.fn().mockRejectedValue(new HttpError('Forbidden', undefined, 403))
+      })
+
+      await s.getEarlierVersionContents(signal)
+
+      expect(s.revokeUrl).toHaveBeenCalledExactlyOnceWith('url-v1')
     })
 
     it('passes other response types through', async () => {
