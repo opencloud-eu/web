@@ -6,31 +6,9 @@
 
 @AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @mammuth, @nikof7, @suse-coder, @tammi-23, @treee111, @v-scharf
 
-### 🐛 Bug Fixes
-
-- fix(admin-settings): polish the encrypted spaces filter [[#4847](https://github.com/opencloud-eu/web/pull/4847)]
-- fix(yjs): install corepack in the server image [[#4857](https://github.com/opencloud-eu/web/pull/4857)]
-- fix: accentuate only new or renamed items in the files list [[#4836](https://github.com/opencloud-eu/web/pull/4836)]
-- fix: correct a11y markup and add accessibility guidance for agents [[#4842](https://github.com/opencloud-eu/web/pull/4842)]
-- fix: show the copy cursor for dropped files only where they can be dropped [[#4824](https://github.com/opencloud-eu/web/pull/4824)]
-- fix: percent-encode the space id in WebDAV urls [[#4794](https://github.com/opencloud-eu/web/pull/4794)]
-- fix: make the "User Light" role name translatable [[#4825](https://github.com/opencloud-eu/web/pull/4825)]
-- fix: count spaces in the footer of favorites and search results [[#4822](https://github.com/opencloud-eu/web/pull/4822)]
-- fix: screen reader announcements and focus fixes [[#4798](https://github.com/opencloud-eu/web/pull/4798)]
-- fix: files staying in processing after upload or copy [[#4726](https://github.com/opencloud-eu/web/pull/4726)]
-- fix(design-system): close a drop on escape when the focus never entered it [[#4805](https://github.com/opencloud-eu/web/pull/4805)]
-- fix: blank files list for unknown stored view modes [[#4799](https://github.com/opencloud-eu/web/pull/4799)]
-- fix: show copy action in shared with me [[#4734](https://github.com/opencloud-eu/web/pull/4734)]
-- fix: allow replacing a folder in another space than the open one [[#4788](https://github.com/opencloud-eu/web/pull/4788)]
-- fix: improve upload error handling and quota messages [[#4704](https://github.com/opencloud-eu/web/pull/4704)]
-- fix: keep publishing an event to the other subscribers when one fails [[#4778](https://github.com/opencloud-eu/web/pull/4778)]
-- fix: fall back to english for unsupported browser languages [[#4768](https://github.com/opencloud-eu/web/pull/4768)]
-- fix: say when the groups and quota of a user could not be loaded [[#4689](https://github.com/opencloud-eu/web/pull/4689)]
-- fix: wrap entity names in »« in all messages [[#4738](https://github.com/opencloud-eu/web/pull/4738)]
-- fix: show actual share expiration time in access details [[#4753](https://github.com/opencloud-eu/web/pull/4753)]
-
 ### 📈 Enhancement
 
+- feat(yjs): announce the server version and check it in the client [[#4834](https://github.com/opencloud-eu/web/pull/4834)]
 - feat(admin-settings): show which spaces are end-to-end encrypted [[#4772](https://github.com/opencloud-eu/web/pull/4772)]
 - feat(design-system): load the nodes of a tree with a function [[#4838](https://github.com/opencloud-eu/web/pull/4838)]
 - feat: add an expandable folder tree to the sidebar nav [[#4662](https://github.com/opencloud-eu/web/pull/4662)]
@@ -55,6 +33,29 @@
 - feat: let the sidebar get wider by dragging its edge [[#4743](https://github.com/opencloud-eu/web/pull/4743)]
 - feat: add undo to the move action and name the target folder in copy and move toasts [[#4739](https://github.com/opencloud-eu/web/pull/4739)]
 - feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
+
+### 🐛 Bug Fixes
+
+- fix(admin-settings): polish the encrypted spaces filter [[#4847](https://github.com/opencloud-eu/web/pull/4847)]
+- fix(yjs): install corepack in the server image [[#4857](https://github.com/opencloud-eu/web/pull/4857)]
+- fix: accentuate only new or renamed items in the files list [[#4836](https://github.com/opencloud-eu/web/pull/4836)]
+- fix: correct a11y markup and add accessibility guidance for agents [[#4842](https://github.com/opencloud-eu/web/pull/4842)]
+- fix: show the copy cursor for dropped files only where they can be dropped [[#4824](https://github.com/opencloud-eu/web/pull/4824)]
+- fix: percent-encode the space id in WebDAV urls [[#4794](https://github.com/opencloud-eu/web/pull/4794)]
+- fix: make the "User Light" role name translatable [[#4825](https://github.com/opencloud-eu/web/pull/4825)]
+- fix: count spaces in the footer of favorites and search results [[#4822](https://github.com/opencloud-eu/web/pull/4822)]
+- fix: screen reader announcements and focus fixes [[#4798](https://github.com/opencloud-eu/web/pull/4798)]
+- fix: files staying in processing after upload or copy [[#4726](https://github.com/opencloud-eu/web/pull/4726)]
+- fix(design-system): close a drop on escape when the focus never entered it [[#4805](https://github.com/opencloud-eu/web/pull/4805)]
+- fix: blank files list for unknown stored view modes [[#4799](https://github.com/opencloud-eu/web/pull/4799)]
+- fix: show copy action in shared with me [[#4734](https://github.com/opencloud-eu/web/pull/4734)]
+- fix: allow replacing a folder in another space than the open one [[#4788](https://github.com/opencloud-eu/web/pull/4788)]
+- fix: improve upload error handling and quota messages [[#4704](https://github.com/opencloud-eu/web/pull/4704)]
+- fix: keep publishing an event to the other subscribers when one fails [[#4778](https://github.com/opencloud-eu/web/pull/4778)]
+- fix: fall back to english for unsupported browser languages [[#4768](https://github.com/opencloud-eu/web/pull/4768)]
+- fix: say when the groups and quota of a user could not be loaded [[#4689](https://github.com/opencloud-eu/web/pull/4689)]
+- fix: wrap entity names in »« in all messages [[#4738](https://github.com/opencloud-eu/web/pull/4738)]
+- fix: show actual share expiration time in access details [[#4753](https://github.com/opencloud-eu/web/pull/4753)]
 
 ### 📚 Documentation
 
