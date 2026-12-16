@@ -7,7 +7,12 @@
     <div class="flex items-center flex-start gap-2.5 sm:gap-5 col-1 oc-logo-wrapper">
       <custom-component-target :extension-point="topBarLeftExtensionPoint" />
       <sidebar-nav-mobile class="flex" />
-      <component :is="logoLink ? 'a' : 'router-link'" v-if="!hideLogo" v-bind="logoLinkAttrs">
+      <component
+        :is="logoLink ? 'a' : 'router-link'"
+        v-if="!hideLogo"
+        v-bind="logoLinkAttrs"
+        class="shrink-0"
+      >
         <picture>
           <source :srcset="logoMobileWithVersion" media="(max-width: 959px)" />
           <oc-image
@@ -19,7 +24,7 @@
       </component>
       <div
         v-if="!hideLogo && appName && !isTablet"
-        class="oc-topbar-app-name flex items-center gap-5 min-w-0"
+        class="oc-topbar-app-name flex items-center gap-5 w-44 min-w-0"
       >
         <span class="block h-6 w-px shrink-0 bg-role-on-chrome opacity-35" aria-hidden="true" />
         <span
