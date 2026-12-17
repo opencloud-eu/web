@@ -66,6 +66,7 @@
 
 ### 📦️ Dependencies
 
+- fix(deps): update dependency pinia to v4.1.1 [[#4861](https://github.com/opencloud-eu/web/pull/4861)]
 - chore(deps): update devdependencies (non-major) [[#4840](https://github.com/opencloud-eu/web/pull/4840)]
 - chore(deps): update hocuspocus monorepo to v4.11.0 [[#4859](https://github.com/opencloud-eu/web/pull/4859)]
 - fix(deps): update uppy monorepo [[#4852](https://github.com/opencloud-eu/web/pull/4852)]
