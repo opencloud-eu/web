@@ -7,7 +7,7 @@
     "@opencloud-eu/design-system": "workspace:*",
     "@opencloud-eu/web-client": "workspace:*",
     "@opencloud-eu/web-pkg": "workspace:*",
-    "pinia": "4.1.0",
+    "pinia": "4.1.1",
     "vue-router": "5.7.1",
     "zod": "4.6.7"
   },
