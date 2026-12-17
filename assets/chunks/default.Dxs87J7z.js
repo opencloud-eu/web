@@ -1,1 +1,0 @@
-import{Lt as e,Nt as t,_t as n,bn as r,ot as i,pt as a,sn as o,ut as s,yt as c}from"./framework.BN6_geQ6.js";var l=c({__name:`default`,setup(c){let l=o(),u=e=>{l.value=e};return(o,c)=>{let d=e(`oc-search-bar`);return t(),a(i,null,[n(d,{label:`Search files`,placeholder:`Search files`,onSearch:u}),s(`p`,null,`Search query: `+r(l.value),1)],64)}}});export{l as default};

@@ -1,0 +1,1 @@
+import{Lt as e,Nt as t,_t as n,bn as r,ot as i,pt as a,sn as o,ut as s,yt as c}from"./framework.DbSDrCHG.js";var l=c({__name:`default`,setup(c){let l=o(),u=e=>{l.value=e};return(o,c)=>{let d=e(`oc-emoji-picker`);return t(),a(i,null,[n(d,{onEmojiSelect:u}),s(`p`,null,`Selected emoji: `+r(l.value),1)],64)}}});export{l as default};
