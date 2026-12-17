@@ -54,6 +54,9 @@ packages/design-system/docs/public/*
 # Report for tests
 .vscode/settings.json
 
+# review notes of the VS Code extension "Code Review"
+/code-review.csv
+
 # third party licenses
 /third-party-licenses
 
