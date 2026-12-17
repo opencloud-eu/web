@@ -4,7 +4,7 @@ import {
   CustomComponentExtension,
   Extension,
   ExtensionPoint,
-  $gettext
+  progressBarExtensionPoint
 } from '@opencloud-eu/web-pkg'
 import { computed } from 'vue'
 
@@ -18,17 +18,6 @@ export const preferencesPanelExtensionPoint: ExtensionPoint<AccountExtension> = 
   id: 'app.runtime.preferences.panels',
   extensionType: 'accountExtension',
   multiple: true
-}
-
-export const progressBarExtensionPoint: ExtensionPoint<CustomComponentExtension> = {
-  id: 'app.runtime.global-progress-bar',
-  extensionType: 'customComponent',
-  multiple: false,
-  defaultExtensionId: 'com.github.opencloud-eu.web.runtime.default-progress-bar',
-  userPreference: {
-    label: $gettext('Global progress bar'),
-    description: $gettext('Customize your progress bar')
-  }
 }
 
 export const snackbarExtensionPoint: ExtensionPoint<CustomComponentExtension> = {
