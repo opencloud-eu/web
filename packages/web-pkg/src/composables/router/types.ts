@@ -23,4 +23,5 @@ export interface WebRouteMeta extends RouteMeta {
   patchCleanPath?: boolean
   contextQueryItems?: string[]
   hasSideBar?: boolean
+  showAppName?: boolean
 }
