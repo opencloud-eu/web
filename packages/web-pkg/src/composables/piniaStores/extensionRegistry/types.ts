@@ -312,7 +312,7 @@ export interface ResourceIndicatorExtension extends Extension {
 
 export type ExtensionPoint<T extends Extension = Extension> = {
   id: string
-  extensionType: ExtensionType
+  extensionType: T['type']
   multiple?: boolean
   defaultExtensionId?: string
   userPreference?: {

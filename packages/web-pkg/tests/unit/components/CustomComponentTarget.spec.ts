@@ -16,12 +16,12 @@ const selectors = {
 }
 
 describe('CustomComponentTarget', () => {
-  const mockExtensionPointSingle = mock<ExtensionPoint<Extension>>({
+  const mockExtensionPointSingle = mock<ExtensionPoint<CustomComponentExtension>>({
     id: 'dummy-extension-point-single',
     extensionType: 'customComponent',
     multiple: false
   })
-  const mockExtensionPointMulti = mock<ExtensionPoint<Extension>>({
+  const mockExtensionPointMulti = mock<ExtensionPoint<CustomComponentExtension>>({
     id: 'dummy-extension-point-multi',
     extensionType: 'customComponent',
     multiple: true
@@ -150,7 +150,7 @@ function getWrapper({
   slots,
   attrs
 }: {
-  extensionPoint: ExtensionPoint<Extension>
+  extensionPoint: ExtensionPoint<CustomComponentExtension>
   extensions: Extension[]
   preference?: ExtensionPreferenceItem
   componentProps?: Record<string, unknown>

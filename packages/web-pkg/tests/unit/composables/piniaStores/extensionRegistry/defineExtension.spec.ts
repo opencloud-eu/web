@@ -101,6 +101,16 @@ describe('defineExtension', () => {
     ])
   })
 
+  it('rejects an extension point whose extension type does not match its extensions in the type check', () => {
+    const extensionPoint: ExtensionPoint<CustomComponentExtension> = {
+      id: 'mismatched-extension-point',
+      // @ts-expect-error the extension point takes custom components
+      extensionType: 'action'
+    }
+
+    expect(extensionPoint.extensionType).toBe('action')
+  })
+
   it('rejects an extension that does not fit the type of the extension point in the type check', () => {
     const extensions = [
       // @ts-expect-error a resource indicator extension needs `getResourceIndicators`
