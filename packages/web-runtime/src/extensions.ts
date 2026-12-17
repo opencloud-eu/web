@@ -1,11 +1,12 @@
 import { computed, markRaw, unref } from 'vue'
-import { preferencesPanelExtensionPoint, progressBarExtensionPoint } from './extensionPoints'
+import { preferencesPanelExtensionPoint } from './extensionPoints'
 import AppTokens from './components/Account/AppTokens.vue'
 import {
   AccountExtension,
   AppMenuItemExtension,
   CustomComponentExtension,
-  LoadingIndicator,
+  DefaultProgressBar,
+  progressBarExtensionPoint,
   useCapabilityStore,
   useUserStore,
   $gettext
@@ -33,7 +34,7 @@ export const extensions = () => {
       id: 'com.github.opencloud-eu.web.runtime.default-progress-bar',
       type: 'customComponent',
       extensionPointIds: [progressBarExtensionPoint.id],
-      content: markRaw(LoadingIndicator),
+      content: markRaw(DefaultProgressBar),
       userPreference: {
         optionLabel: $gettext('Default progress bar')
       }

@@ -48,7 +48,7 @@ export class LoadingService {
     }
 
     const progress = tasks.reduce((acc, task) => {
-      acc += task.state.current / task.state.total
+      acc += task.state.total ? task.state.current / task.state.total : 0
       return acc
     }, 0)
 

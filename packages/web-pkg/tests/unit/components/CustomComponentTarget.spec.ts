@@ -54,6 +54,25 @@ describe('CustomComponentTarget', () => {
     )
   })
 
+  it('hands the values of its place to the components, on top of their own', () => {
+    const extension = mock<CustomComponentExtension>({
+      id: 'custom-1',
+      type: 'customComponent',
+      extensionPointIds: [mockExtensionPointSingle.id],
+      content: (props: Record<string, unknown>) => [
+        h('p', { 'data-testid': 'custom-component-target' }, JSON.stringify(props))
+      ],
+      componentProps: () => ({ own: 'value', progress: 1 })
+    })
+    const { wrapper } = getWrapper({
+      extensionPoint: mockExtensionPointSingle,
+      extensions: [extension],
+      componentProps: { progress: 40 }
+    })
+
+    expect(JSON.parse(wrapper.get(selectors.target).text())).toEqual({ own: 'value', progress: 40 })
+  })
+
   describe('multiple extensions match the extension point', () => {
     describe('extension point allows only 1 extension', () => {
       it('renders 1 component, respecting the user preference', () => {
@@ -90,11 +109,13 @@ describe('CustomComponentTarget', () => {
 function getWrapper({
   extensionPoint,
   extensions,
-  preference
+  preference,
+  componentProps
 }: {
   extensionPoint: ExtensionPoint<Extension>
   extensions: Extension[]
   preference?: ExtensionPreferenceItem
+  componentProps?: Record<string, unknown>
 }) {
   const plugins = defaultPlugins()
 
@@ -110,7 +131,8 @@ function getWrapper({
     mocks,
     wrapper: mount(CustomComponentTarget, {
       props: {
-        extensionPoint
+        extensionPoint,
+        componentProps
       },
       global: {
         plugins,
