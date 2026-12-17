@@ -8,6 +8,7 @@
 
 ### 📈 Enhancement
 
+- feat(web-runtime): show the name of the current app [[#4858](https://github.com/opencloud-eu/web/pull/4858)]
 - feat: lazy load built-in app views and handle missing chunks [[#4846](https://github.com/opencloud-eu/web/pull/4846)]
 - feat(web-runtime): add an extension point at the top of the sidebar navigation [[#4856](https://github.com/opencloud-eu/web/pull/4856)]
 - feat(yjs): announce the server version and check it in the client [[#4834](https://github.com/opencloud-eu/web/pull/4834)]
