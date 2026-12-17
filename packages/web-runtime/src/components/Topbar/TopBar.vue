@@ -7,7 +7,12 @@
     <div class="flex items-center flex-start gap-2.5 sm:gap-5 col-1 oc-logo-wrapper">
       <custom-component-target :extension-point="topBarLeftExtensionPoint" />
       <sidebar-nav-mobile class="flex" />
-      <component :is="logoLink ? 'a' : 'router-link'" v-if="!hideLogo" v-bind="logoLinkAttrs">
+      <component
+        :is="logoLink ? 'a' : 'router-link'"
+        v-if="!hideLogo"
+        v-bind="logoLinkAttrs"
+        class="shrink-0"
+      >
         <picture>
           <source :srcset="logoMobileWithVersion" media="(max-width: 959px)" />
           <oc-image
@@ -17,6 +22,17 @@
           />
         </picture>
       </component>
+      <div
+        v-if="!hideLogo && appName && !isTablet"
+        class="oc-topbar-app-name flex items-center gap-5 w-44 min-w-0"
+      >
+        <span class="block h-6 w-px shrink-0 bg-role-on-chrome opacity-35" aria-hidden="true" />
+        <span
+          class="truncate text-base font-medium text-role-on-chrome"
+          :title="appName"
+          v-text="appName"
+        />
+      </div>
     </div>
     <div class="topbar-center flex justify-end sm:justify-center col-2">
       <custom-component-target :extension-point="topBarCenterExtensionPoint" />
@@ -74,6 +90,8 @@ import {
 import { RouteRecordNormalized } from 'vue-router'
 import { useGettext } from 'vue3-gettext'
 import ApplicationsMenu from './ApplicationsMenu.vue'
+import { useCurrentAppName } from '../../composables/appName'
+import { useIsMobile } from '@opencloud-eu/design-system/composables'
 
 const { $gettext } = useGettext()
 const capabilityStore = useCapabilityStore()
@@ -87,6 +105,8 @@ const isAppActive = useIsAppActive()
 const authStore = useAuthStore()
 const router = useRouter()
 const { isEnabled: isEmbedModeEnabled } = useEmbedMode()
+const appName = useCurrentAppName()
+const { isTablet } = useIsMobile()
 
 const appMenuExtensions = computed(() => {
   return extensionRegistry.requestExtensions(appMenuExtensionPoint)

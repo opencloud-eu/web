@@ -1,4 +1,5 @@
 import {
+  ApplicationInformation,
   useExtensionRegistry,
   CustomComponentExtension,
   Extension,
@@ -95,6 +96,20 @@ describe('OcSidebarNav', () => {
       })
       expect(wrapper.find('[data-testid="extension-main"]').exists()).toBeFalsy()
       expect(wrapper.find('[data-testid="extension-bottom"]').exists()).toBeFalsy()
+    })
+  })
+
+  describe('app name', () => {
+    const apps = { photos: { id: 'photos', name: 'Photos', icon: 'image' } }
+
+    it('heads the navigation menu on tablets and phones', () => {
+      mockIsTablet.value = true
+      const { wrapper } = getWrapper({ route: '/photos/timeline', apps })
+      expect(wrapper.find('.oc-sidebar-nav-app-name').text()).toBe('Photos')
+    })
+    it('leaves it to the top bar on the desktop', () => {
+      const { wrapper } = getWrapper({ route: '/photos/timeline', apps })
+      expect(wrapper.find('.oc-sidebar-nav-app-name').exists()).toBe(false)
     })
   })
 
@@ -219,9 +234,10 @@ function getWrapper({
   backendStatus = { productversion: '3.5.0' },
   navItems = sidebarNavItemFixtures as NavItem[],
   floatingActionButton = undefined as FloatingActionButtonExtension,
-  stubItems = true
+  stubItems = true,
+  apps = {} as Record<string, ApplicationInformation>
 } = {}) {
-  const mocks = defaultComponentMocks({ currentRoute: mock({ path: route }) })
+  const mocks = defaultComponentMocks({ currentRoute: mock({ path: route, matched: [] }) })
 
   const plugins = defaultPlugins({
     piniaOptions: {
@@ -235,7 +251,8 @@ function getWrapper({
       },
       configState: {
         options: configOptions
-      }
+      },
+      appsState: { apps }
     }
   })
 

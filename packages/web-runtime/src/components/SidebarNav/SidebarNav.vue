@@ -32,6 +32,11 @@
       v-on="dragAutoScrollListeners"
     >
       <div class="flex flex-col grow">
+        <h3
+          v-if="isTablet && appName"
+          class="oc-sidebar-nav-app-name mx-4 mt-4 mb-0 text-xs font-semibold uppercase tracking-widest text-role-on-surface-variant"
+          v-text="appName"
+        />
         <nav class="oc-sidebar-nav mt-3 px-1" :aria-label="$gettext('Sidebar navigation menu')">
           <oc-list class="relative">
             <sidebar-nav-item
@@ -84,6 +89,7 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { useSidebarNavStore } from '../../composables/sidebarNav'
 import { useIsMobile } from '@opencloud-eu/design-system/composables'
+import { useCurrentAppName } from '../../composables/appName'
 import { useDragAutoScroll } from '../../composables/dragAutoScroll'
 
 const { navItems } = defineProps<{ navItems: NavItem[] }>()
@@ -95,6 +101,7 @@ const activeApp = useActiveApp()
 const { requestExtensions } = useExtensionRegistry()
 
 const { isTablet } = useIsMobile()
+const appName = useCurrentAppName()
 
 const configStore = useConfigStore()
 const { options } = storeToRefs(configStore)
