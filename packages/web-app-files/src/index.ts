@@ -1,3 +1,13 @@
+import App from './App.vue'
+import Favorites from './views/Favorites.vue'
+import FilesDrop from './views/FilesDrop.vue'
+import GuestSharedWithMe from './views/shares/GuestSharedWithMe.vue'
+import SharedWithMe from './views/shares/SharedWithMe.vue'
+import SharedWithOthers from './views/shares/SharedWithOthers.vue'
+import SharedViaLink from './views/shares/SharedViaLink.vue'
+import SpaceDriveResolver from './views/spaces/DriveResolver.vue'
+import SpaceProjects from './views/spaces/Projects.vue'
+import TrashOverview from './views/trash/Overview.vue'
 import translations from 'virtual:l10n/web-app-files'
 import {
   AppNavigationItem,
@@ -13,6 +23,9 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { extensions } from './extensions'
 import { buildRoutes } from '@opencloud-eu/web-pkg'
+
+// dirty: importing view from other extension within project
+import SearchResults from '../../web-app-search/src/views/List.vue'
 import { isPersonalSpaceResource } from '@opencloud-eu/web-client'
 import { markRaw, Ref, unref } from 'vue'
 import { extensionPoints } from './extensionPoints'
@@ -179,23 +192,22 @@ export default defineWebApplication({
     return {
       appInfo,
       routes: buildRoutes({
-        App: () => import('./App.vue'),
-        Favorites: () => import('./views/Favorites.vue'),
-        FilesDrop: () => import('./views/FilesDrop.vue'),
-        // dirty: importing view from other extension within project
-        SearchResults: () => import('../../web-app-search/src/views/List.vue'),
+        App,
+        Favorites,
+        FilesDrop,
+        SearchResults,
         Shares: {
-          GuestSharedWithMe: () => import('./views/shares/GuestSharedWithMe.vue'),
-          SharedViaLink: () => import('./views/shares/SharedViaLink.vue'),
-          SharedWithMe: () => import('./views/shares/SharedWithMe.vue'),
-          SharedWithOthers: () => import('./views/shares/SharedWithOthers.vue')
+          GuestSharedWithMe,
+          SharedViaLink,
+          SharedWithMe,
+          SharedWithOthers
         },
         Spaces: {
-          DriveResolver: () => import('./views/spaces/DriveResolver.vue'),
-          Projects: () => import('./views/spaces/Projects.vue')
+          DriveResolver: SpaceDriveResolver,
+          Projects: SpaceProjects
         },
         Trash: {
-          Overview: () => import('./views/trash/Overview.vue')
+          Overview: TrashOverview
         }
       }),
       navItems: (globalProperties: GlobalProperties) =>
