@@ -6,6 +6,10 @@
 
 @AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @mammuth, @nikof7, @suse-coder, @tammi-23, @treee111, @v-scharf
 
+### ✅ Tests
+
+- test(e2e): add tests for the sidebar folder tree [[#4864](https://github.com/opencloud-eu/web/pull/4864)]
+
 ### 📈 Enhancement
 
 - feat: independent progress bars for apps [[#4845](https://github.com/opencloud-eu/web/pull/4845)]
