@@ -1,4 +1,5 @@
 import { defineComponent } from 'vue'
+import { RouteComponent } from 'vue-router'
 
 /**
  * we need to inject the vue files into the route builders,
@@ -7,7 +8,9 @@ import { defineComponent } from 'vue'
  * into js files which then again get imported by other vue files...
  */
 
-type Component = ReturnType<typeof defineComponent>
+/** A component, or a `() => import()` of one, so an app can load its views on demand. */
+type Component =
+  ReturnType<typeof defineComponent> | (() => Promise<RouteComponent | { default: RouteComponent }>)
 
 export interface RouteComponents {
   App: Component

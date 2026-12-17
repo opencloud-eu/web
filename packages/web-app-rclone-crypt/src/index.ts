@@ -4,7 +4,6 @@ import { ApplicationInformation, defineWebApplication, Extension } from '@opencl
 import translations from 'virtual:l10n/web-app-rclone-crypt'
 import { vaultSchemeExtension } from './extensions/vault'
 import { VAULT_EXTENSION } from './vaultLocation'
-import UnlockVault from './views/UnlockVault.vue'
 
 export default defineWebApplication({
   setup() {
@@ -34,7 +33,7 @@ export default defineWebApplication({
         // App routes are mounted under `/<appId>/`, so this resolves to
         // `/rclone-crypt/unlock`.
         path: '/unlock',
-        component: UnlockVault,
+        component: () => import('./views/UnlockVault.vue'),
         meta: {
           // hybrid so the same route works inside public links - the runtime's
           // public-link auth guard runs first and prompts for the link

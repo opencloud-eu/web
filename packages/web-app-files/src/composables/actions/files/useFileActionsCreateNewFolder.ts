@@ -17,7 +17,6 @@ import {
   withExtension,
   withoutExtension
 } from '@opencloud-eu/web-pkg'
-import CreateFolderModal from '../../../components/Modals/CreateFolderModal.vue'
 
 export const useFileActionsCreateNewFolder = () => {
   const { showMessage, showErrorMessage } = useMessages()
@@ -104,7 +103,10 @@ export const useFileActionsCreateNewFolder = () => {
     }
   }
 
-  const handler = ({ space }: FileActionOptions) => {
+  const handler = async ({ space }: FileActionOptions) => {
+    // lazy, so the modal stays out of the app's entry
+    const { default: CreateFolderModal } =
+      await import('../../../components/Modals/CreateFolderModal.vue')
     dispatchModal({
       title: $gettext('Create a new folder'),
       focusTrapInitial: '#create-folder-input',

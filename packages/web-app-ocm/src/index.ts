@@ -1,5 +1,3 @@
-import App from './views/App.vue'
-import Wayf from './views/Wayf.vue'
 import { ApplicationInformation, defineWebApplication, useRouter } from '@opencloud-eu/web-pkg'
 import translations from 'virtual:l10n/web-app-ocm'
 import { extensions } from './extensions'
@@ -16,7 +14,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/invitations',
     name: 'open-cloud-mesh-invitations',
-    component: App,
+    component: () => import('./views/App.vue'),
     meta: {
       patchCleanPath: true,
       title: 'Invitations'
@@ -25,7 +23,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/accept-invite',
     name: 'open-cloud-mesh-accept-invite',
-    component: App,
+    component: () => import('./views/App.vue'),
     meta: {
       patchCleanPath: true,
       title: 'Accept Invitation'
@@ -34,7 +32,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/wayf',
     name: 'open-cloud-mesh-wayf',
-    component: Wayf,
+    component: () => import('./views/Wayf.vue'),
     meta: {
       patchCleanPath: true,
       title: 'Where Are You From',

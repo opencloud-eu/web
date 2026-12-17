@@ -4,14 +4,11 @@ import {
   defineWebApplication
 } from '@opencloud-eu/web-pkg'
 import translations from 'virtual:l10n/web-app-preview'
-import * as app from './App.vue'
 import { useGettext } from 'vue3-gettext'
 import { mimeTypes } from './mimeTypes'
 import { canOpen } from './helpers/canOpen'
 import { appId } from './utils'
 import { extensionPoints } from './extensionPoints'
-
-const { default: App } = app
 
 export default defineWebApplication({
   setup() {
@@ -20,12 +17,15 @@ export default defineWebApplication({
     const routes = [
       {
         path: '/:driveAliasAndItem(.*)?',
-        component: AppWrapperRoute(App, {
-          applicationId: appId,
-          urlForResourceOptions: {
-            disposition: 'inline'
-          }
-        }),
+        component: async () => {
+          const App = (await import('./App.vue')).default
+          return AppWrapperRoute(App, {
+            applicationId: appId,
+            urlForResourceOptions: {
+              disposition: 'inline'
+            }
+          })
+        },
         name: 'media',
         meta: {
           authContext: 'hybrid',

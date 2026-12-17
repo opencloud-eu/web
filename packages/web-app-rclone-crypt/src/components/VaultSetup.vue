@@ -47,7 +47,6 @@ import {
   withoutExtension,
   type VaultFinalize
 } from '@opencloud-eu/web-pkg'
-import { createEngine } from '../crypto/engine'
 import { writeIntegrityToken } from '../integrity'
 import { VAULT_EXTENSION } from '../vaultLocation'
 
@@ -93,6 +92,10 @@ const displayName = computed(() =>
   resourcesStore.areFileExtensionsShown ? vaultName : withoutExtension(vaultName, VAULT_EXTENSION)
 )
 
+// Loaded while the passphrase is typed, not in the app's entry: by the time the
+// vault is created on the server, the cipher is there to finalize it.
+const engineModule = import('../crypto/engine')
+
 const passphraseInput = useTemplateRef<{ focus: () => void }>('passphraseInput')
 const passphrase = defineModel<string>({ default: '' })
 
@@ -136,6 +139,7 @@ onMounted(() => {
  * unlocked later.
  */
 const finalize: VaultFinalize = async (space, vaultRoot) => {
+  const { createEngine } = await engineModule
   await writeIntegrityToken(
     { webdav: clientService.webdav, space, vaultRoot },
     createEngine(vaultRoot, unref(passphrase))

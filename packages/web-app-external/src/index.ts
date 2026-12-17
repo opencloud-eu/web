@@ -5,14 +5,14 @@ import {
   Extension
 } from '@opencloud-eu/web-pkg'
 import translations from 'virtual:l10n/web-app-external'
-import App from './App.vue'
 import { useGettext } from 'vue3-gettext'
 import { useAppProviderService } from '@opencloud-eu/web-pkg'
-import Redirect from './Redirect.vue'
 import { useApplicationReadyStore } from './piniaStores'
 import { computed } from 'vue'
 import { useActionExtensionCreateFromTemplate } from './extensions'
-import { useCreateFileHandler } from './composables'
+// Imported from its file, not the `./composables` index: that one would pull
+// the Collabora integration of the editor view into this entry.
+import { useCreateFileHandler } from './composables/createFileHandler'
 import { getMimeTypeDescription } from './helpers'
 
 // file types shown in the quick-create bar of the files app
@@ -34,7 +34,7 @@ export default defineWebApplication({
           // fallback route for old external-app URLs, in case someone made a bookmark. Can be removed with the next major release.
           name: 'apps',
           path: '/:driveAliasAndItem(.*)?',
-          component: Redirect,
+          component: () => import('./Redirect.vue'),
           meta: {
             authContext: 'hybrid',
             title: $gettext('Redirecting to external app'),
@@ -86,9 +86,12 @@ export default defineWebApplication({
       {
         name: 'apps',
         path: '/:driveAliasAndItem(.*)?',
-        component: AppWrapperRoute(App, {
-          applicationId: appInfo.id
-        }),
+        component: async () => {
+          const App = (await import('./App.vue')).default
+          return AppWrapperRoute(App, {
+            applicationId: appInfo.id
+          })
+        },
         meta: {
           authContext: 'hybrid',
           title: appName,
