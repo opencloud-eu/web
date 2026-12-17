@@ -1,5 +1,5 @@
 import { unref } from 'vue'
-import { getComposableWrapper } from '@opencloud-eu/web-test-helpers'
+import { defaultComponentMocks, getComposableWrapper } from '@opencloud-eu/web-test-helpers'
 import { useModals } from '@opencloud-eu/web-pkg'
 import { useSpaceActionsCreate } from '../../../../../src/composables/actions'
 
@@ -22,13 +22,14 @@ describe('useSpaceActionsCreateSpace', () => {
     it('creates a modal', async () => {
       let actions: ReturnType<typeof useSpaceActionsCreate>['actions']
       let dispatchModal: ReturnType<typeof useModals>['dispatchModal']
-      getWrapper({
+      const { mocks } = getWrapper({
         setup: (instance) => {
           actions = instance.actions
           dispatchModal = useModals().dispatchModal
         }
       })
       await unref(actions)[0].handler()
+      expect(mocks.$loadingService.addTask).toHaveBeenCalled()
       expect(dispatchModal).toHaveBeenCalled()
     })
   })
@@ -41,13 +42,16 @@ function getWrapper({
   setup: (instance: ReturnType<typeof useSpaceActionsCreate>) => void
   abilities?: any[]
 }) {
+  const mocks = defaultComponentMocks()
+  vi.spyOn(mocks.$loadingService, 'addTask')
   return {
+    mocks,
     wrapper: getComposableWrapper(
       () => {
         const instance = useSpaceActionsCreate()
         setup(instance)
       },
-      { pluginOptions: { abilities } }
+      { mocks, provide: mocks, pluginOptions: { abilities } }
     )
   }
 }

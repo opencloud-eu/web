@@ -10,9 +10,7 @@ import { useAppProviderService } from '@opencloud-eu/web-pkg'
 import { useApplicationReadyStore } from './piniaStores'
 import { computed } from 'vue'
 import { useActionExtensionCreateFromTemplate } from './extensions'
-// Imported from its file, not the `./composables` index: that one would pull
-// the Collabora integration of the editor view into this entry.
-import { useCreateFileHandler } from './composables/createFileHandler'
+import { useCreateFileHandler } from './composables'
 import { getMimeTypeDescription } from './helpers'
 
 // file types shown in the quick-create bar of the files app

@@ -77,7 +77,7 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { useIsMobile } from '@opencloud-eu/design-system/composables'
 import { storeToRefs } from 'pinia'
-import { useCollaboraPostMessages } from './composables'
+import { useCollaboraPostMessages } from './composables/useCollaboraPostMessages'
 
 const iframeAllow = 'camera *; clipboard-read *; clipboard-write *'
 
