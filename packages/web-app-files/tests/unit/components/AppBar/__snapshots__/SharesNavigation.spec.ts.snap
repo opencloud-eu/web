@@ -7,10 +7,10 @@ exports[`SharesNavigation component > renders a shares navigation for both mobil
       <oc-button-stub appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="center" showspinner="false" size="medium" submit="button" type="button" nohover="true" class="py-2 w-full m-0 border-b border-role-secondary rounded-none font-bold" aria-current="page"><span>Shared with me</span></oc-button-stub>
     </li>
     <li>
-      <oc-button-stub to="/files/shares/with-others/" appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="center" showspinner="false" size="medium" submit="button" type="router-link" nohover="true" class="py-2 w-full m-0"><span>Shared with others</span></oc-button-stub>
+      <oc-button-stub appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="center" showspinner="false" size="medium" submit="button" to="/files/shares/with-others/" type="router-link" nohover="true" class="py-2 w-full m-0"><span>Shared with others</span></oc-button-stub>
     </li>
     <li>
-      <oc-button-stub to="/files/shares/via-link/" appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="center" showspinner="false" size="medium" submit="button" type="router-link" nohover="true" class="py-2 w-full m-0"><span>Shared via link</span></oc-button-stub>
+      <oc-button-stub appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="center" showspinner="false" size="medium" submit="button" to="/files/shares/via-link/" type="router-link" nohover="true" class="py-2 w-full m-0"><span>Shared via link</span></oc-button-stub>
     </li>
   </oc-list-stub>
   <div id="shares-navigation-mobile" class="block sm:hidden">
@@ -25,12 +25,12 @@ exports[`SharesNavigation component > renders a shares navigation for both mobil
           </oc-button-stub>
         </li>
         <li>
-          <oc-button-stub to="/files/shares/with-others/" appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="left" showspinner="false" size="medium" submit="button" type="router-link" nohover="false" class="">
+          <oc-button-stub appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="left" showspinner="false" size="medium" submit="button" to="/files/shares/with-others/" type="router-link" nohover="false" class="">
             <oc-icon-stub accessiblelabel="" color="" filltype="fill" name="reply" sizeclass="size-5" type="span" uniqueids="false"></oc-icon-stub> <span>Shared with others</span>
           </oc-button-stub>
         </li>
         <li>
-          <oc-button-stub to="/files/shares/via-link/" appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="left" showspinner="false" size="medium" submit="button" type="router-link" nohover="false" class="">
+          <oc-button-stub appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="left" showspinner="false" size="medium" submit="button" to="/files/shares/via-link/" type="router-link" nohover="false" class="">
             <oc-icon-stub accessiblelabel="" color="" filltype="fill" name="link" sizeclass="size-5" type="span" uniqueids="false"></oc-icon-stub> <span>Shared via link</span>
           </oc-button-stub>
         </li>

@@ -102,14 +102,13 @@ const acceptInvite = async () => {
     token.value = undefined
     provider.value = undefined
 
-    const { token: currentToken, providerDomain, ...query } = unref(route).query
-    router.replace({
-      name: 'open-cloud-mesh-invitations',
-      query
-    })
+    const query = { ...unref(route).query }
+    delete query.token
+    delete query.providerDomain
+    router.replace({ name: 'open-cloud-mesh-invitations', query })
 
     emit('highlightNewConnections')
-  } catch (error) {
+  } catch {
     // Error handling is already done in the shared logic, do not use showErrorMessage here
   } finally {
     isAccepting.value = false

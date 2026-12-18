@@ -1,4 +1,4 @@
-import List from '../../../src/views/List.vue'
+import SearchListView from '../../../src/views/SearchListView.vue'
 import { flushPromises } from '@vue/test-utils'
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { useAvailableProviders } from '../../../src/composables'
@@ -110,7 +110,7 @@ const getWrapper = ({ providerId = 'p1' }: { providerId?: string } = {}) => {
   vi.mocked(queryItemAsString).mockReturnValue(providerId)
   const mocks = { ...defaultComponentMocks() }
   return {
-    wrapper: mount(List, {
+    wrapper: mount(SearchListView, {
       global: { mocks, plugins: [...defaultPlugins()] }
     })
   }

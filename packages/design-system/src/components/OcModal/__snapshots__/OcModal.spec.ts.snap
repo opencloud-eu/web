@@ -7,7 +7,7 @@ exports[`OcModal > displays input 1`] = `
       <div class="oc-modal-title shrink-0 flex items-center flex-row justify-between py-3 px-4 rounded-t-xl">
         <h2 id="oc-modal-title-v-0" class="truncate m-0 text-base" title="Create new folder">Create new folder</h2>
         <div class="flex items-center gap-1">
-          <oc-button-stub arialabel="Cancel" appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="center" showspinner="false" size="medium" submit="button" type="button" nohover="false" class="oc-modal-title-actions-cancel">
+          <oc-button-stub appearance="raw" arialabel="Cancel" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="center" showspinner="false" size="medium" submit="button" type="button" nohover="false" class="oc-modal-title-actions-cancel">
             <oc-icon-stub accessiblelabel="" color="" filltype="fill" name="close" sizeclass="size-5" type="span" uniqueids="false"></oc-icon-stub>
           </oc-button-stub>
         </div>
@@ -63,7 +63,7 @@ exports[`OcModal > matches snapshot 1`] = `
       <div class="oc-modal-title shrink-0 flex items-center flex-row justify-between py-3 px-4 rounded-t-xl">
         <h2 id="oc-modal-title-v-0" class="truncate m-0 text-base" title="Example title">Example title</h2>
         <div class="flex items-center gap-1">
-          <oc-button-stub arialabel="Cancel" appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="center" showspinner="false" size="medium" submit="button" type="button" nohover="false" class="oc-modal-title-actions-cancel">
+          <oc-button-stub appearance="raw" arialabel="Cancel" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="center" showspinner="false" size="medium" submit="button" type="button" nohover="false" class="oc-modal-title-actions-cancel">
             <oc-icon-stub accessiblelabel="" color="" filltype="fill" name="close" sizeclass="size-5" type="span" uniqueids="false"></oc-icon-stub>
           </oc-button-stub>
         </div>
@@ -92,7 +92,7 @@ exports[`OcModal > overrides props message with slot 1`] = `
       <div class="oc-modal-title shrink-0 flex items-center flex-row justify-between py-3 px-4 rounded-t-xl">
         <h2 id="oc-modal-title-v-0" class="truncate m-0 text-base" title="Example title">Example title</h2>
         <div class="flex items-center gap-1">
-          <oc-button-stub arialabel="Cancel" appearance="raw" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="center" showspinner="false" size="medium" submit="button" type="button" nohover="false" class="oc-modal-title-actions-cancel">
+          <oc-button-stub appearance="raw" arialabel="Cancel" colorrole="secondary" disabled="false" gapsize="medium" justifycontent="center" showspinner="false" size="medium" submit="button" type="button" nohover="false" class="oc-modal-title-actions-cancel">
             <oc-icon-stub accessiblelabel="" color="" filltype="fill" name="close" sizeclass="size-5" type="span" uniqueids="false"></oc-icon-stub>
           </oc-button-stub>
         </div>

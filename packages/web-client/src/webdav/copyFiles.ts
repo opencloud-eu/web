@@ -1,9 +1,8 @@
 import { SpaceResource } from '../helpers'
 import { DAV, DAVRequestOptions } from './client'
-import { WebDavOptions } from './types'
 import { getWebDavPath } from './utils'
 
-export const CopyFilesFactory = (dav: DAV, options: WebDavOptions) => {
+export const CopyFilesFactory = (dav: DAV) => {
   return {
     copyFiles(
       sourceSpace: SpaceResource,

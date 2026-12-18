@@ -1,4 +1,4 @@
-import Favorites from '../../../src/views/Favorites.vue'
+import FavoritesView from '../../../src/views/FavoritesView.vue'
 import { useResourcesViewDefaults } from '../../../src/composables'
 import { useResourcesViewDefaultsMock } from '../../../tests/mocks/useResourcesViewDefaultsMock'
 import { defineComponent, h, ref } from 'vue'
@@ -332,7 +332,7 @@ function getMountedWrapper({
   defaultMocks.$clientService.graphAuthenticated.tags.listTags.mockResolvedValue(tags)
 
   return {
-    wrapper: mount(Favorites, {
+    wrapper: mount(FavoritesView, {
       global: {
         plugins,
         mocks: defaultMocks,

@@ -1,6 +1,6 @@
 import translations from 'virtual:l10n/web-app-mail'
 import { useGettext } from 'vue3-gettext'
-import Inbox from './views/Inbox.vue'
+import Inbox from './views/InboxView.vue'
 import LayoutContainer from './LayoutContainer.vue'
 import EmptyLayoutContainer from './EmptyLayoutContainer.vue'
 import { defineWebApplication } from '@opencloud-eu/web-pkg'

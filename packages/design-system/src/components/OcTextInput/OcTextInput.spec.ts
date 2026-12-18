@@ -17,7 +17,8 @@ vi.mock('@vueuse/core', async (importOriginal) => ({
   useClipboard: vi.fn(() => ({ copy: copyMock, copied: ref(false) }))
 }))
 
-vi.mock('lodash-es', () => ({
+vi.mock('lodash-es', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lodash-es')>()),
   debounce: (fn: any) => fn,
   kebabCase: (str: string) => str
 }))

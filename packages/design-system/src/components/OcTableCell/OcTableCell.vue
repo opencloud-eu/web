@@ -35,7 +35,7 @@ const {
   alignV = 'middle',
   type = 'td',
   width = 'auto',
-  wrap
+  wrap = undefined
 } = defineProps<Props>()
 
 const emit = defineEmits(['click'])

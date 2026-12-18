@@ -32,7 +32,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/wayf',
     name: 'open-cloud-mesh-wayf',
-    component: () => import('./views/Wayf.vue'),
+    component: () => import('./views/WayfView.vue'),
     meta: {
       patchCleanPath: true,
       title: 'Where Are You From',

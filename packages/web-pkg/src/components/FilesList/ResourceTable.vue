@@ -249,13 +249,13 @@
         :accessible-description="getSharedByAvatarDescription(item)"
         hover-effect
       >
-        <template #userAvatars="{ avatars, width }">
+        <template #userAvatars="{ avatars, width: avatarWidth }">
           <user-avatar
             v-for="avatar in avatars"
             :key="avatar.userId"
             :user-id="avatar.userId"
             :user-name="avatar.displayName"
-            :width="width"
+            :width="avatarWidth"
           />
         </template>
       </oc-avatars>
@@ -271,13 +271,13 @@
         :accessible-description="getSharedWithAvatarDescription(item)"
         hover-effect
       >
-        <template #userAvatars="{ avatars, width }">
+        <template #userAvatars="{ avatars, width: avatarWidth }">
           <user-avatar
             v-for="avatar in avatars"
             :key="avatar.userId"
             :user-id="avatar.userId"
             :user-name="avatar.displayName"
-            :width="width"
+            :width="avatarWidth"
           />
         </template>
       </oc-avatars>

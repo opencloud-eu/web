@@ -62,7 +62,7 @@ const {
   disabled = false,
   hideLabel = false,
   id = uniqueId('oc-radio-'),
-  option,
+  option = undefined,
   size = 'medium'
 } = defineProps<Props>()
 

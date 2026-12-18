@@ -305,13 +305,14 @@ const {
   isDisabled = undefined,
   hover = false,
   idKey = 'id',
-  itemDomSelector,
+  itemDomSelector = undefined,
   lazy = false,
   scrollContainer = undefined,
   paddingX = 'small',
-  sortBy,
-  sortDir,
-  sticky = false
+  sortBy = undefined,
+  sortDir = undefined,
+  sticky = false,
+  isDropAccepted = undefined
 } = defineProps<Props>()
 
 const emit = defineEmits<Emits>()

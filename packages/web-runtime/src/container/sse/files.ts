@@ -695,7 +695,7 @@ export const onSSEFileTouchedEvent = async ({
   resourcesStore.upsertResource(resource)
 }
 
-export const onSSEItemMetadataChangedEvent = async ({
+export const onSSEItemMetadataChangedEvent = ({
   sseData,
   resourcesStore,
   spacesStore,

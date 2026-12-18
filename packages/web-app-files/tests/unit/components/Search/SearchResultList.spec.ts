@@ -1,6 +1,6 @@
 import { merge } from 'lodash-es'
 import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
-import List from '../../../../src/components/Search/List.vue'
+import SearchResultList from '../../../../src/components/Search/SearchResultList.vue'
 import { useResourcesViewDefaults } from '../../../../src/composables'
 import { useResourcesViewDefaultsMock } from '../../../../tests/mocks/useResourcesViewDefaultsMock'
 import {
@@ -501,7 +501,7 @@ function getWrapper({
 
   return {
     mocks: { ...localMocks, ...resourcesViewDetailsMock },
-    wrapper: shallowMount(List, {
+    wrapper: shallowMount(SearchResultList, {
       props: { searchResult },
       global: {
         mocks: localMocks,

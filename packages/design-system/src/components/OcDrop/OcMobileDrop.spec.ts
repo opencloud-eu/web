@@ -170,7 +170,7 @@ const getWrapper = (props = { closeOnClick: false }) => {
 
   const RootComponent = defineComponent({
     components: { BottomDrawer, OcButton },
-    props: ['props'],
+    props: { props: { type: Object, default: undefined } },
     template: `
       <div>
         <button id="button-drawer-toggle">Toggle Drawer</button>

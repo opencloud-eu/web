@@ -134,7 +134,7 @@ import ReaderTextSearch from './ReaderTextSearch.vue'
 
 const {
   chapters,
-  selectedChapter,
+  selectedChapter = undefined,
   searchResultCount,
   hasMoreSearchResults,
   currentSearchResultIndex,

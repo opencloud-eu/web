@@ -1,4 +1,4 @@
-import Projects from '../../../../src/views/spaces/Projects.vue'
+import ProjectsView from '../../../../src/views/spaces/ProjectsView.vue'
 import { mock } from 'vitest-mock-extended'
 import { nextTick } from 'vue'
 import {
@@ -371,7 +371,7 @@ function getMountedWrapper({
 
   return {
     mocks: defaultMocks,
-    wrapper: mount(Projects, {
+    wrapper: mount(ProjectsView, {
       global: {
         plugins,
         mocks: defaultMocks,
