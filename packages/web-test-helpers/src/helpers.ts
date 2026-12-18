@@ -1,5 +1,5 @@
 import { mount, VueWrapper } from '@vue/test-utils'
-import { defineComponent, nextTick } from 'vue'
+import { ComponentPublicInstance, defineComponent, nextTick } from 'vue'
 import { createRouter as _createRouter, createMemoryHistory, RouterOptions } from 'vue-router'
 import { defaultPlugins, DefaultPluginsOptions } from './defaultPlugins'
 
@@ -33,7 +33,7 @@ export const getComposableWrapper = <T>(
         ...(provide && { provide })
       }
     }
-  )
+  ) as VueWrapper<ComponentPublicInstance<{}, T>>
 }
 
 export const getOcSelectOptions = async (
