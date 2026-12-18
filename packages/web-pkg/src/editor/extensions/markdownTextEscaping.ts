@@ -24,7 +24,7 @@ function isAlphanumeric(char?: string): boolean {
  * leading or trailing whitespace of marked text, which tiptap moves outside the
  * mark delimiters. `>` only matters at a line start, the paragraph takes care of it.
  */
-export function escapeMarkdownText(text: string, hasMarks = false): string {
+function escapeMarkdownText(text: string, hasMarks = false): string {
   const start = hasMarks ? text.length - text.trimStart().length : 0
   const end = hasMarks ? text.trimEnd().length : text.length
 

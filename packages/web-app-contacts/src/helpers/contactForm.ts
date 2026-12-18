@@ -42,7 +42,7 @@ export type CreateContactPayload = Partial<Omit<Contact, 'id'>>
 type AddressField = 'street' | 'postcode' | 'locality' | 'region' | 'country'
 
 // JSContact address component kind for each address form field
-export const addressComponentKinds: Record<AddressField, string> = {
+const addressComponentKinds: Record<AddressField, string> = {
   street: 'name',
   postcode: 'postcode',
   locality: 'locality',
