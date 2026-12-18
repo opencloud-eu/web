@@ -6,12 +6,9 @@
 
 @AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @mammuth, @nikof7, @suse-coder, @tammi-23, @treee111, @v-scharf
 
-### ✅ Tests
-
-- test(e2e): add tests for the sidebar folder tree [[#4864](https://github.com/opencloud-eu/web/pull/4864)]
-
 ### 📈 Enhancement
 
+- feat: typed custom component extension points [[#4849](https://github.com/opencloud-eu/web/pull/4849)]
 - feat: independent progress bars for apps [[#4845](https://github.com/opencloud-eu/web/pull/4845)]
 - feat(web-runtime): show the name of the current app [[#4858](https://github.com/opencloud-eu/web/pull/4858)]
 - feat: lazy load built-in app views and handle missing chunks [[#4846](https://github.com/opencloud-eu/web/pull/4846)]
@@ -41,6 +38,10 @@
 - feat: let the sidebar get wider by dragging its edge [[#4743](https://github.com/opencloud-eu/web/pull/4743)]
 - feat: add undo to the move action and name the target folder in copy and move toasts [[#4739](https://github.com/opencloud-eu/web/pull/4739)]
 - feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
+
+### ✅ Tests
+
+- test(e2e): add tests for the sidebar folder tree [[#4864](https://github.com/opencloud-eu/web/pull/4864)]
 
 ### 🐛 Bug Fixes
 
