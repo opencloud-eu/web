@@ -1,6 +1,5 @@
 import { unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import { useEventListener } from '@vueuse/core'
 import {
   dirname,
   HttpError,
@@ -35,7 +34,6 @@ import {
   NavTreeDropRefusal
 } from '../../helpers/sidebarNavTreeDrop'
 import { NavTreeNode } from '../../helpers/sidebarNavTree'
-import { useSidebarNavTreeStore } from '../piniaStores'
 import { useNavTreeLoader } from './useNavTreeLoader'
 
 interface DropEvaluation {
@@ -49,7 +47,7 @@ interface DropEvaluation {
  * them there (see getDraggedResources for the drags that count), dropping files or folders of the
  * operating system uploads them there. Created once per tree, the nodes get their drop targets
  * from it. The Personal nav item uses it for the root of the personal space, the Spaces nav item
- * to decide about expanding.
+ * the drags it accepts to decide about expanding.
  */
 export function useNavTreeDrop() {
   const { $gettext } = useGettext()
@@ -61,22 +59,12 @@ export function useNavTreeDrop() {
   const routeName = useRouteName()
   const extensionRegistry = useExtensionRegistry()
   const { moveResources } = useResourcesMove()
-  const navTreeStore = useSidebarNavTreeStore()
   const { refreshFolder, loadSpacePermissions } = useNavTreeLoader()
 
-  // isAllowed, notAllowedMessage, expandsOnDragOver and the drop evaluate the same drag event
-  let lastEvaluation: {
-    event: DragEvent
-    target: NavTreeNode
-    result: DropEvaluation | null
-  }
-  // once per drag and space, a failed request gets retried with the next one. reloaded spaces are
-  // new objects without permissions, they get requested again. drags of files of the operating
-  // system start no drag on the page.
-  let requestedPermissions = new WeakSet<SpaceResource>()
-  useEventListener(document, 'dragstart', () => {
-    requestedPermissions = new WeakSet()
-  })
+  // once per space, a failed request gets retried by loading the root, e.g. collapsing and expanding
+  // it. reloaded spaces are new objects without permissions (e.g. after the Spaces overview), they
+  // get requested again.
+  const requestedPermissions = new WeakSet<SpaceResource>()
 
   /**
    * The resources of a drag the trees accept: folders dragged out of the trees, and resources
@@ -112,9 +100,6 @@ export function useNavTreeDrop() {
 
   /** null for drags the trees ignore */
   function evaluate(event: DragEvent, target: NavTreeNode): DropEvaluation | null {
-    if (lastEvaluation?.event === event && lastEvaluation.target === target) {
-      return lastEvaluation.result
-    }
     // drags inside the app never count as files of the operating system
     const resources = getDraggedResources(event)
     let result: DropEvaluation | null = null
@@ -126,7 +111,6 @@ export function useNavTreeDrop() {
     if (result?.refusal === 'permissionsPending') {
       requestPermissions(target.space)
     }
-    lastEvaluation = { event, target, result }
     return result
   }
 
@@ -142,7 +126,7 @@ export function useNavTreeDrop() {
   /**
    * null while the permissions of the target aren't known: the root of a project space only knows
    * them once the permissions of the space got loaded, e.g. not yet after a fresh load into the
-   * favorites
+   * favorites, or after the spaces got reloaded. a drag onto it asks for them.
    */
   function canUploadInto({ resource }: NavTreeNode) {
     if (isProjectSpaceResource(resource) && resource.graphPermissions === undefined) {
@@ -177,20 +161,16 @@ export function useNavTreeDrop() {
 
   // the target got moved, renamed or deleted elsewhere, its parent knows. other failures (e.g. a
   // network error or a locked file) leave the tree alone.
-  function onMoveFailed({ space, resource }: NavTreeNode, errors: unknown[], started: boolean) {
+  function onMoveFailed({ space, resource }: NavTreeNode, errors: unknown[]) {
     const statusCodes = errors.map((error) =>
       error instanceof HttpError ? error.statusCode : null
     )
-    // the move didn't start, the target is gone, e.g. deleted by someone else
-    if (!started && statusCodes.includes(404)) {
-      navTreeStore.removeFolder(space.id, resource.path)
-    }
     if (statusCodes.some((statusCode) => [404, 409].includes(statusCode))) {
       refreshFolder(space, dirname(resource.path))
     }
   }
 
-  // only gets called for allowed drops, isAllowed evaluated the drop event already
+  // only gets called for allowed drops
   function drop(event: DragEvent, target: NavTreeNode, context: DragDropContext = {}) {
     const { resources } = evaluate(event, target)
     if (!resources) {
@@ -215,18 +195,17 @@ export function useNavTreeDrop() {
       resources: [...resources],
       targetSpace: target.space,
       targetFolder: target.resource,
-      // moved folders show up in the target, the target can't stay collapsed then. the tree forgot
-      // their old paths already, it follows the transfer before this gets called.
+      // moved folders show up in the target, the target can't stay collapsed then. the tree follows
+      // the transfer before this gets called.
       onMoved: (successful) => {
         if (successful.some(({ isFolder }) => isFolder)) {
           context.expand?.()
         }
       },
-      onFailed: (failed, { started }) => {
+      onFailed: (failed) => {
         onMoveFailed(
           target,
-          failed.map(({ error }) => error),
-          started
+          failed.map(({ error }) => error)
         )
       }
     })

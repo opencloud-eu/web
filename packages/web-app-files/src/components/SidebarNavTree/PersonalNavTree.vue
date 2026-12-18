@@ -41,12 +41,12 @@ const areFoldersKnown = computed(() => {
 })
 
 // the tree got expanded (again), or the personal space got loaded meanwhile: its folders get
-// loaded. the tree loads the remembered expanded ones below itself. a running load is fresh already.
+// loaded. the tree loads the remembered expanded ones below itself.
 const { loadFolders } = useNavTreeLoader()
 watch(
   rootKey,
   (key) => {
-    if (key && !navTreeStore.isLoading(key)) {
+    if (key) {
       loadFolders(unref(personalSpace), '/', { notifyOnFailure: true })
     }
   },

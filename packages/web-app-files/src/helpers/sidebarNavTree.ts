@@ -7,7 +7,7 @@ import {
   nameSort,
   sortHelper
 } from '@opencloud-eu/web-pkg'
-import { isPathAtOrBelow, normalizePath } from './path'
+import { normalizePath } from './path'
 
 /**
  * A node of a sidebar nav tree: a folder and the space it is shown in, or the root of a space with
@@ -38,29 +38,6 @@ export function isNavTreeVaultPath(
 /** identifies a folder in the sidebar nav tree */
 export function getNavTreeNodeKey(spaceId: string, path: string) {
   return `${spaceId}:${normalizePath(path)}`
-}
-
-// the path starts with a slash, space ids don't contain one
-function getNavTreeNodeKeySeparatorIndex(key: string) {
-  return key.indexOf(':/')
-}
-
-/** the space of a folder in the sidebar nav tree, see getNavTreeNodeKey */
-export function getNavTreeNodeSpaceId(key: string) {
-  return key.slice(0, getNavTreeNodeKeySeparatorIndex(key))
-}
-
-/** the path of a folder in the sidebar nav tree, see getNavTreeNodeKey */
-export function getNavTreeNodePath(key: string) {
-  return key.slice(getNavTreeNodeKeySeparatorIndex(key) + 1)
-}
-
-/** whether a folder is the given one or below it, at any depth, see getNavTreeNodeKey */
-export function isNavTreeKeyAtOrBelow(key: string, folderKey: string) {
-  return (
-    getNavTreeNodeSpaceId(key) === getNavTreeNodeSpaceId(folderKey) &&
-    isPathAtOrBelow(getNavTreeNodePath(key), getNavTreeNodePath(folderKey))
-  )
 }
 
 /** the paths of all folders above the given one, starting at the space root */

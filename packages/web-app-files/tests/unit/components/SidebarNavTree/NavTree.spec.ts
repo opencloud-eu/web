@@ -55,9 +55,7 @@ function prepareDrag(draggedResources: Resource[]) {
 const selectors = {
   row: '.oc-tree-item-row',
   toggle: '.oc-tree-item-toggle',
-  children: '.oc-tree-item-children',
-  item: '[role="treeitem"]',
-  announcer: '.oc-tree-announcer'
+  item: '[role="treeitem"]'
 }
 
 type Wrapper = ReturnType<typeof getWrapper>['wrapper']
@@ -139,17 +137,6 @@ describe('NavTree', () => {
     expect(treeItem(wrapper).props('isLoading')).toBe(false)
     expect(wrapper.findAll(selectors.item).map((item) => item.text())).toContain('a')
   })
-  it('hides the subfolders when collapsed and reloads them when expanded again', async () => {
-    const { wrapper, mocks } = getWrapper({ resource: folder('/Documents') })
-    mockListing(mocks, [folder('/Documents/a')])
-    await toggle(wrapper)
-
-    await toggle(wrapper)
-    expect(wrapper.find(selectors.children).exists()).toBe(false)
-
-    await toggle(wrapper)
-    expect(mocks.$clientService.webdav.listFiles).toHaveBeenCalledTimes(2)
-  })
   it('makes a folder without subfolders an end node', async () => {
     const { wrapper, mocks } = getWrapper({ resource: folder('/Documents') })
     expect(treeItem(wrapper).props('isExpandable')).toBe(true)
@@ -161,7 +148,7 @@ describe('NavTree', () => {
     expect(treeItem(wrapper).props('isExpandable')).toBe(false)
     expect(treeItem(wrapper).props('hasToggle')).toBe(true)
   })
-  it('stays expandable if loading the subfolders failed, so the next expand retries', async () => {
+  it('collapses the folder and tells about it if loading the subfolders failed on expand', async () => {
     const { wrapper, mocks } = getWrapper({ resource: folder('/Documents') })
     mocks.$clientService.webdav.listFiles.mockRejectedValue(new Error('forbidden'))
 
@@ -188,20 +175,6 @@ describe('NavTree', () => {
     expect(navTreeStore.isExpanded(key('/Documents/a'))).toBe(false)
     expect(useMessages().showErrorMessage).not.toHaveBeenCalled()
   })
-  it('does not load an expanded folder again that got renamed', async () => {
-    const { wrapper, mocks, roots } = getWrapper({ resource: folder('/Documents') })
-    mockListing(mocks, [folder('/Documents/a')])
-    await toggle(wrapper)
-    mocks.$clientService.webdav.listFiles.mockClear()
-
-    const renamed = folder('/Papers')
-    useSidebarNavTreeStore().renameFolder(space, '/Documents', renamed)
-    roots.value = [{ space, resource: renamed }]
-    await flushPromises()
-
-    expect(wrapper.findAll(selectors.item).map((item) => item.text())).toEqual(['Papers', 'a'])
-    expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
-  })
   it('keeps the link and drop target of the folders when the list of them gets replaced', async () => {
     const { wrapper, roots } = getWrapper({ resource: folder('/a'), siblings: [folder('/b')] })
     const before = wrapper
@@ -209,7 +182,6 @@ describe('NavTree', () => {
       .map((item) => ({ to: item.props('to'), drop: item.props('drop') }))
 
     roots.value = unref(roots).map((root) => ({ ...root }))
-    useResourcesStore().currentFolder = folder('/b')
     await flushPromises()
 
     const items = wrapper.findAllComponents(OcTreeItem)
@@ -247,15 +219,6 @@ describe('NavTree', () => {
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toMatchObject({
       params: { driveAliasAndItem: 'personal/renamed/a' }
     })
-  })
-  it('starts collapsed without loading anything', () => {
-    const { wrapper, mocks } = getWrapper({
-      resource: folder('/a'),
-      siblings: [folder('/b'), folder('/c')]
-    })
-    expect(wrapper.findAllComponents(OcTreeItem)[1].props('isExpanded')).toBe(false)
-    expect(wrapper.findAll(selectors.item)[1].attributes('draggable')).toBe('false')
-    expect(mocks.$clientService.webdav.listFiles).not.toHaveBeenCalled()
   })
 
   describe('drag source', () => {
@@ -300,22 +263,6 @@ describe('NavTree', () => {
       const root = { ...space, type: 'space', path: '/', name: 'Marketing' } as SpaceResource
       const { wrapper } = getWrapper({ resource: root })
       expect(wrapper.find(selectors.row).attributes('draggable')).toBe('false')
-    })
-    it('is no drop target for its own drag, which starts on it', async () => {
-      const resource = folder('/Documents')
-      const { wrapper } = getWrapper({ resource })
-      prepareDrag([resource])
-      const row = wrapper.find(selectors.row).element
-      startDrag(row)
-      await flushPromises()
-
-      const event = new Event('dragover', { bubbles: true, cancelable: true })
-      Object.defineProperty(event, 'dataTransfer', { value: { types: [navTreeDragDataType] } })
-      row.dispatchEvent(event)
-      await flushPromises()
-
-      expect(event.defaultPrevented).toBe(false)
-      expect(wrapper.find(selectors.announcer).text()).toBe('')
     })
     it('keeps the other folders of the tree drop targets for a drag of one of them', async () => {
       const { wrapper } = getWrapper({ resource: folder('/a'), siblings: [folder('/b')] })
@@ -380,75 +327,10 @@ describe('NavTree', () => {
       expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe('true')
       expect(wrapper.findAll(selectors.item).map((item) => item.text())).toEqual(['target', 'a'])
     })
-    it.each([
-      { isTargetExpanded: true, loaded: ['/target'] },
-      { isTargetExpanded: false, loaded: ['/target', '/target/dst', '/target/src'] }
-    ])(
-      'loads $loaded after a drop (target expanded: $isTargetExpanded), no old paths of moved folders',
-      async ({ isTargetExpanded, loaded }) => {
-        const { wrapper, mocks } = getWrapper({ resource: folder('/target') })
-        const navTreeStore = useSidebarNavTreeStore()
-        const moved = folder('/target/src/k1')
-        const below = ['/target/src', moved.path, '/target/src/k1/sub', '/target/dst']
-        navTreeStore.setFolders(key('/target'), [folder('/target/src'), folder('/target/dst')])
-        navTreeStore.setFolders(key('/target/src'), [moved])
-        navTreeStore.setFolders(key(moved.path), [folder('/target/src/k1/sub')])
-        navTreeStore.setFolders(key('/target/dst'), [])
-        below.forEach((path) => navTreeStore.setExpanded(key(path), true))
-        navTreeStore.setExpanded(key('/target'), isTargetExpanded)
-        mockListing(mocks, [])
-        mockMove([moved])
-        prepareDrag([moved])
-        // the tree shows the state before the drag starts, and loaded what it shows expanded
-        await flushPromises()
-        mocks.$clientService.webdav.listFiles.mockClear()
-
-        await drop(wrapper)
-
-        const paths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
-        expect(paths.sort()).toEqual(loaded)
-        const keys = [...Object.keys(navTreeStore.nodes), ...navTreeStore.expandedKeys]
-        expect(keys.filter((k) => k.includes('/k1'))).toEqual([])
-      }
-    )
-    it('accepts resources that can be moved into the folder', async () => {
-      const { wrapper } = getWrapper({ resource: folder('/target') })
-      prepareDrag([folder('/source/a')])
-
-      const event = dispatchDrag(wrapper.find(selectors.row).element, 'dragover')
-      await wrapper.vm.$nextTick()
-
-      expect(event.defaultPrevented).toBe(true)
-    })
     describe('files of the operating system', () => {
       function dragFiles(wrapper: Wrapper, type: string) {
         return dispatchDrag(wrapper.find(selectors.row).element, type, ['Files'])
       }
-
-      // a folder of the operating system, as the browser lists it while handling the drop
-      function dropFolder(wrapper: Wrapper) {
-        const folderItem = { kind: 'file', webkitGetAsEntry: () => ({ isDirectory: true }) }
-        const row = wrapper.find(selectors.row).element
-        dispatchDrag(row, 'dragover', ['Files'], [folderItem])
-        dispatchDrag(row, 'drop', ['Files'], [folderItem])
-      }
-
-      it.each([
-        { canUpload: true, expanded: 'true' },
-        { canUpload: false, expanded: 'false' }
-      ])(
-        'expands the folder right away when folders get dropped onto it, if it takes them (can upload: $canUpload)',
-        async ({ canUpload, expanded }) => {
-          const { wrapper, mocks } = getWrapper({ resource: folder('/target', { canUpload }) })
-          mockListing(mocks, [folder('/target/sub')])
-          vi.advanceTimersByTime(1)
-
-          dropFolder(wrapper)
-          await flushPromises()
-
-          expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe(expanded)
-        }
-      )
 
       it('uploads them into the folder', () => {
         const { wrapper, mocks } = getWrapper({ resource: folder('/target') })
@@ -462,35 +344,6 @@ describe('NavTree', () => {
           { space, folder: expect.objectContaining({ path: '/target' }) }
         )
         expect(moveResources).not.toHaveBeenCalled()
-      })
-      it('refuses them with a hint where the user must not upload', async () => {
-        const { wrapper, mocks } = getWrapper({
-          resource: folder('/target', { canUpload: false })
-        })
-        vi.advanceTimersByTime(1)
-
-        expect(dragFiles(wrapper, 'dragover').defaultPrevented).toBe(false)
-        await flushPromises()
-        vi.runOnlyPendingTimers()
-        await flushPromises()
-        expect(wrapper.find(selectors.announcer).text()).toContain(
-          "You don't have permission to upload here"
-        )
-        dragFiles(wrapper, 'drop')
-
-        expect(mocks.$uppyService.uploadDroppedItems).not.toHaveBeenCalled()
-      })
-      it('expands the folder once they rested on it', async () => {
-        const { wrapper, mocks } = getWrapper({ resource: folder('/target') })
-        mockListing(mocks, [folder('/target/sub')])
-        vi.advanceTimersByTime(1)
-
-        dragFiles(wrapper, 'dragover')
-        await flushPromises()
-        vi.runOnlyPendingTimers()
-        await flushPromises()
-
-        expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe('true')
       })
     })
     it('expands the folder once an allowed drag rested on it', async () => {

@@ -7,7 +7,6 @@ import { mock } from 'vitest-mock-extended'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
 import NavTree from '../../../../src/components/SidebarNavTree/NavTree.vue'
 import SpacesNavTree from '../../../../src/components/SidebarNavTree/SpacesNavTree.vue'
-import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@opencloud-eu/web-pkg')>()),
@@ -30,6 +29,9 @@ function space(name: string, { driveType = 'project', disabled = false } = {}) {
 describe('SpacesNavTree', () => {
   beforeEach(() => {
     vi.mocked(getVaultClaim).mockReturnValue(null)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('leaves spaces that are vaults out', () => {
@@ -76,9 +78,9 @@ describe('SpacesNavTree', () => {
       'Loading spaces'
     )
   })
-  it('reveals the current location inside a space', async () => {
+  it('reveals the current location inside a space, listing its root once', async () => {
     const marketing = space('Marketing')
-    const { wrapper } = getWrapper({
+    const { wrapper, mocks } = getWrapper({
       spaces: [marketing, space('Sales')],
       currentSpace: marketing,
       driveAliasAndItem: 'project/Marketing/docs'
@@ -89,18 +91,54 @@ describe('SpacesNavTree', () => {
     expect(marketingNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('true')
     expect(salesNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('false')
     expect(wrapper.find('[aria-current="location"]').text()).toBe('docs')
-  })
-  it('lists the root of a space once when it reveals the current location in it', async () => {
-    const marketing = space('Marketing')
-    const { mocks } = getWrapper({
-      spaces: [marketing, space('Sales')],
-      currentSpace: marketing,
-      driveAliasAndItem: 'project/Marketing/docs'
-    })
-    await flushPromises()
-
     const listedPaths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
     expect(listedPaths).toEqual(['/'])
+  })
+  it('asks for the permissions of a space when a drag is over its root, and expands it when the drag rests there', async () => {
+    vi.useFakeTimers()
+    const marketing = space('Marketing')
+    const { wrapper, spacesStore } = getWrapper({ spaces: [marketing] })
+    const loadGraphPermissions = vi
+      .spyOn(spacesStore, 'loadGraphPermissions')
+      .mockResolvedValue(undefined)
+    // Vue ignores a bubbled event in listeners attached in the same millisecond
+    vi.advanceTimersByTime(1)
+
+    const event = osFileDragOver(wrapper)
+    await flushPromises()
+    expect(event.defaultPrevented).toBe(false)
+    expect(loadGraphPermissions).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ids: [marketing.id] })
+    )
+
+    vi.runOnlyPendingTimers()
+    await flushPromises()
+
+    expect(wrapper.find('[role="treeitem"]').attributes('aria-expanded')).toBe('true')
+  })
+  it('asks for the permissions of an expanded space again after the spaces got reloaded', async () => {
+    vi.useFakeTimers()
+    const marketing = { ...space('Marketing'), graphPermissions: [] } as SpaceResource
+    const { wrapper, spacesStore } = getWrapper({ spaces: [marketing] })
+    const loadGraphPermissions = vi
+      .spyOn(spacesStore, 'loadGraphPermissions')
+      .mockResolvedValue(undefined)
+    await wrapper.find('.oc-tree-item-toggle').trigger('click')
+    await flushPromises()
+    vi.advanceTimersByTime(1)
+    osFileDragOver(wrapper)
+    loadGraphPermissions.mockClear()
+
+    // e.g. by the Spaces overview, the reloaded spaces come without permissions
+    spacesStore.spaces = [space('Marketing')]
+    await flushPromises()
+    vi.advanceTimersByTime(1)
+    osFileDragOver(wrapper)
+
+    expect(wrapper.find('[role="treeitem"]').attributes('aria-expanded')).toBe('true')
+    expect(loadGraphPermissions).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ids: [marketing.id] })
+    )
   })
   it('does not reveal the location again when another space gets added', async () => {
     const marketing = space('Marketing')
@@ -119,6 +157,14 @@ describe('SpacesNavTree', () => {
     expect(marketingNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('false')
   })
 })
+
+// a drag of files of the operating system over the row of the first root
+function osFileDragOver(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
+  const event = new Event('dragover', { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], items: [] } })
+  wrapper.find('.oc-tree-item-row').element.dispatchEvent(event)
+  return event
+}
 
 function getWrapper({
   spaces,
@@ -160,7 +206,6 @@ function getWrapper({
   return {
     wrapper,
     mocks,
-    spacesStore: useSpacesStore(),
-    navTreeStore: useSidebarNavTreeStore()
+    spacesStore: useSpacesStore()
   }
 }
