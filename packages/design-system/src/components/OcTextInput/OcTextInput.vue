@@ -92,7 +92,7 @@ import OcButton from '../OcButton/OcButton.vue'
 import OcHiddenAnnouncer from '../OcHiddenAnnouncer/OcHiddenAnnouncer.vue'
 import OcIcon from '../OcIcon/OcIcon.vue'
 import OcTextInputPassword from '../OcTextInputPassword/OcTextInputPassword.vue'
-import { debounce } from 'lodash-es'
+import { debounce, omit } from 'lodash-es'
 
 defineOptions({
   inheritAttrs: false
@@ -230,22 +230,22 @@ const {
   type = 'text',
   modelValue = '',
   preselect = false,
-  selectionRange,
+  selectionRange = undefined,
   clearButtonEnabled = false,
   clearButtonAccessibleLabel = '',
-  defaultValue,
+  defaultValue = undefined,
   disabled = false,
   label,
   inlineLabel = false,
-  errorMessage,
+  errorMessage = undefined,
   errorMessageDebouncedTime = 500,
   fixMessageLine = false,
-  descriptionMessage,
+  descriptionMessage = undefined,
   readOnly = false,
   requiredMark = false,
   hasBorder = true,
   passwordPolicy = {},
-  generatePasswordMethod
+  generatePasswordMethod = undefined
 } = defineProps<Props>()
 
 const emit = defineEmits<Emits>()
@@ -292,9 +292,7 @@ const additionalAttributes = computed(() => {
     additionalAttrs['generate-password-method'] = generatePasswordMethod
     additionalAttrs['has-error'] = unref(showErrorMessage)
   }
-  // note: we spread out the attrs we don't want to be present in the resulting object
-  const { change, input, focus, class: classes, ...attrs } = tmpAttrs
-  return { ...attrs, ...additionalAttrs }
+  return { ...omit(tmpAttrs, ['change', 'input', 'focus', 'class']), ...additionalAttrs }
 })
 
 const showClearButton = computed(() => {

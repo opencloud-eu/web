@@ -36,7 +36,7 @@ export interface Props {
   colorPrimary?: string
 }
 
-const { icon, colorPrimary } = defineProps<Props>()
+const { icon, colorPrimary = undefined } = defineProps<Props>()
 
 const primaryColor = computed(() => {
   return getHexFromCssVar(colorPrimary || '')

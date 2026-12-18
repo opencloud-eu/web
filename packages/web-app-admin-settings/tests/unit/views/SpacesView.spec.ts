@@ -18,7 +18,7 @@ import {
   mount,
   useAppDefaultsMock
 } from '@opencloud-eu/web-test-helpers'
-import Spaces from '../../../src/views/Spaces.vue'
+import SpacesView from '../../../src/views/SpacesView.vue'
 import SpacesList from '../../../src/components/Spaces/SpacesList.vue'
 import AppTemplate from '../../../src/components/AppTemplate.vue'
 import { useSpaceSettingsStore } from '../../../src/composables'
@@ -391,7 +391,7 @@ function getWrapper({
 
   return {
     mocks,
-    wrapper: mount(Spaces, {
+    wrapper: mount(SpacesView, {
       global: {
         plugins: [
           ...defaultPlugins({

@@ -1,10 +1,9 @@
 import { urlJoin } from '../utils'
 import { SpaceResource } from '../helpers'
-import { WebDavOptions } from './types'
 import { DAV, DAVRequestOptions } from './client'
 import { DavProperty } from './constants'
 
-export const SetFavoriteFactory = (dav: DAV, options: WebDavOptions) => {
+export const SetFavoriteFactory = (dav: DAV) => {
   return {
     setFavorite(
       space: SpaceResource,

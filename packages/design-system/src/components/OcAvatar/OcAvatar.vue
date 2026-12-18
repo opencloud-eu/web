@@ -61,7 +61,7 @@ export interface Props {
 
 const {
   accessibleLabel = '',
-  backgroundColor,
+  backgroundColor = undefined,
   color = 'white',
   src = '',
   userName = '',

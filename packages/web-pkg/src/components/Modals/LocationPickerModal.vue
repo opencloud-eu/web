@@ -30,9 +30,9 @@ import { buildUrl, isMessageFromIframe } from '../../helpers'
 const {
   modal,
   parentFolderLink,
-  submitButtonTitle,
+  submitButtonTitle = undefined,
   chooseFileName,
-  chooseFileNameSuggestion,
+  chooseFileNameSuggestion = undefined,
   callbackFn
 } = defineProps<{
   modal: Modal

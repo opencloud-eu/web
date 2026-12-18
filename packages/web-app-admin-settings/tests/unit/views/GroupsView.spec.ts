@@ -1,4 +1,4 @@
-import Groups from '../../../src/views/Groups.vue'
+import GroupsView from '../../../src/views/GroupsView.vue'
 import { mock, mockDeep } from 'vitest-mock-extended'
 import { ClientService, SideBarPanel, useMessages } from '@opencloud-eu/web-pkg'
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
@@ -126,7 +126,7 @@ function getWrapper({
   const mocks = { ...defaultComponentMocks(), $clientService: clientService }
 
   return {
-    wrapper: mount(Groups, {
+    wrapper: mount(GroupsView, {
       global: {
         plugins: [
           ...defaultPlugins({

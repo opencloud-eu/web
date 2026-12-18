@@ -74,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import { omit } from 'lodash-es'
 import { computed, HTMLAttributes, unref, useAttrs, useTemplateRef } from 'vue'
 import { uniqueId } from '../../helpers'
 import OcButton from '../OcButton/OcButton.vue'
@@ -154,9 +155,9 @@ const {
   clearButtonEnabled = true,
   disabled = false,
   label,
-  errorMessage,
+  errorMessage = undefined,
   fixMessageLine = false,
-  descriptionMessage,
+  descriptionMessage = undefined,
   requiredMark = false
 } = defineProps<Props>()
 
@@ -178,9 +179,7 @@ const additionalAttributes = computed(() => {
   if (requiredMark) {
     additionalAttrs['aria-required'] = 'true'
   }
-  // note: we spread out the attrs we don't want to be present in the resulting object
-  const { change, input, class: classes, ...attrs } = tmpAttrs
-  return { ...attrs, ...additionalAttrs }
+  return { ...omit(tmpAttrs, ['change', 'input', 'class']), ...additionalAttrs }
 })
 
 const ariaInvalid = computed(() => {

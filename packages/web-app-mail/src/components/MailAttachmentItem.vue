@@ -55,7 +55,7 @@ type Attachment = MailBodyPart | MailComposeAttachment
 
 const {
   attachment,
-  accountId,
+  accountId = undefined,
   mode = 'download'
 } = defineProps<{
   attachment: Attachment

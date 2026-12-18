@@ -32,7 +32,7 @@ export default defineWebApplication({
           // fallback route for old external-app URLs, in case someone made a bookmark. Can be removed with the next major release.
           name: 'apps',
           path: '/:driveAliasAndItem(.*)?',
-          component: () => import('./Redirect.vue'),
+          component: () => import('./RedirectView.vue'),
           meta: {
             authContext: 'hybrid',
             title: $gettext('Redirecting to external app'),

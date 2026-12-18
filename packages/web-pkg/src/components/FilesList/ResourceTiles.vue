@@ -177,10 +177,10 @@ import { OcDrop } from '@opencloud-eu/design-system/components'
 const {
   resources = [],
   isSelectable = true,
-  space,
+  space = undefined,
   sortFields = [],
-  sortBy,
-  sortDir,
+  sortBy = undefined,
+  sortDir = undefined,
   viewSize = FolderViewModeConstants.tilesSizeDefault,
   dragDrop = false,
   isDraggable = false,

@@ -1,7 +1,6 @@
 import { FolderResource, SpaceResource } from '../helpers'
 import { GetFileInfoFactory } from './getFileInfo'
 import { DAV, DAVRequestOptions } from './client/dav'
-import { WebDavOptions } from './types'
 import { getWebDavPath } from './utils'
 
 type CreateFolderOptions = {
@@ -13,8 +12,7 @@ type CreateFolderOptions = {
 
 export const CreateFolderFactory = (
   dav: DAV,
-  getFileInfoFactory: ReturnType<typeof GetFileInfoFactory>,
-  options: WebDavOptions
+  getFileInfoFactory: ReturnType<typeof GetFileInfoFactory>
 ) => {
   return {
     async createFolder(

@@ -22,7 +22,12 @@ export interface Props {
   wrap?: 'break' | 'nowrap' | 'truncate'
 }
 
-const { alignH = 'left', alignV = 'middle', width = 'auto', wrap } = defineProps<Props>()
+const {
+  alignH = 'left',
+  alignV = 'middle',
+  width = 'auto',
+  wrap = undefined
+} = defineProps<Props>()
 defineEmits(['click'])
 </script>
 <style scoped>

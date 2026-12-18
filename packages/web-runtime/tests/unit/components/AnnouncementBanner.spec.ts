@@ -1,5 +1,5 @@
 import { nextTick } from 'vue'
-import Announcement from '../../../src/components/Announcement.vue'
+import AnnouncementBanner from '../../../src/components/AnnouncementBanner.vue'
 import { useConfigStore, useModals } from '@opencloud-eu/web-pkg'
 import { defaultPlugins, shallowMount } from '@opencloud-eu/web-test-helpers'
 
@@ -85,7 +85,7 @@ function getWrapper(
   { embedMode = false }: { embedMode?: boolean } = {}
 ) {
   return {
-    wrapper: shallowMount(Announcement, {
+    wrapper: shallowMount(AnnouncementBanner, {
       global: {
         plugins: [
           ...defaultPlugins({

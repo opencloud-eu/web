@@ -1,6 +1,6 @@
 import { shallowMount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
-import Application from '../../../src/layouts/Application.vue'
+import ApplicationLayout from '../../../src/layouts/ApplicationLayout.vue'
 
 const mockState = vi.hoisted(() => ({
   embedModeEnabled: false,
@@ -82,7 +82,7 @@ vi.mock('../../../src/extensionPoints', () => ({
 }))
 
 function mountApplication() {
-  return shallowMount(Application, {
+  return shallowMount(ApplicationLayout, {
     global: {
       components: { RouterView: defineComponent({ template: '<div />' }) }
     }

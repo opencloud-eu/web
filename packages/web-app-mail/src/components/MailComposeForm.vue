@@ -102,7 +102,11 @@ export type ComposeFormState = {
   attachments?: MailComposeAttachment[]
 }
 
-const { modelValue, actionsToDisplay } = defineProps<{
+const {
+  modelValue,
+  actionsToDisplay = undefined,
+  toolbarDropTeleport = undefined
+} = defineProps<{
   modelValue: ComposeFormState
   actionsToDisplay?: string[]
   toolbarDropTeleport?: string

@@ -102,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import { omit } from 'lodash-es'
 import {
   computed,
   nextTick,
@@ -239,9 +240,7 @@ const additionalAttributes = computed(() => {
     additionalAttrs['aria-required'] = 'true'
   }
 
-  // note: we spread out the attrs we don't want to be present in the resulting object
-  const { change, input, focus, class: classes, ...attrs } = tmpAttrs
-  return { ...attrs, ...additionalAttrs }
+  return { ...omit(tmpAttrs, ['change', 'input', 'focus', 'class']), ...additionalAttrs }
 })
 
 const ariaInvalid = computed(() => {

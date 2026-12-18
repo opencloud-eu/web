@@ -1,4 +1,4 @@
-import Extensions from '../../../src/views/Extensions.vue'
+import ExtensionsView from '../../../src/views/ExtensionsView.vue'
 import ExtensionsList from '../../../src/components/Extensions/ExtensionsList.vue'
 import { nextTick } from 'vue'
 import { flushPromises } from '@vue/test-utils'
@@ -184,7 +184,7 @@ function getWrapper({
       })
   vi.stubGlobal('fetch', fetchMock)
 
-  const wrapper = mount(Extensions, {
+  const wrapper = mount(ExtensionsView, {
     global: {
       plugins: [
         ...defaultPlugins({

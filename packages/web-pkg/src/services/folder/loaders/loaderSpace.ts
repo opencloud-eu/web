@@ -12,7 +12,6 @@ import {
   dirname
 } from '@opencloud-eu/web-client'
 import { unref } from 'vue'
-import { FolderLoaderOptions } from './types'
 import { DriveItem } from '@opencloud-eu/web-client/graph/generated'
 import {
   isLocationGuestLinkActive,
@@ -54,8 +53,7 @@ export class FolderLoaderSpace implements FolderLoader {
       signal2,
       space: SpaceResource,
       path: string = null,
-      fileId: string = null,
-      options: FolderLoaderOptions = {}
+      fileId: string = null
     ) {
       try {
         resourcesStore.clearResourceList()

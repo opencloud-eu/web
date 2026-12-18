@@ -25,7 +25,7 @@ import { extensionPoints, spacesCreateExtensionPoint } from './extensionPoints'
 export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext }) => [
   {
     path: '/',
-    component: () => import('./views/General.vue'),
+    component: () => import('./views/GeneralView.vue'),
     beforeEnter: () => {
       if ($ability.can('read-all', 'Setting')) {
         return { name: 'admin-settings-general' }
@@ -45,7 +45,7 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
   {
     path: '/general',
     name: 'admin-settings-general',
-    component: () => import('./views/General.vue'),
+    component: () => import('./views/GeneralView.vue'),
     beforeEnter: () => {
       if (!$ability.can('read-all', 'Setting')) {
         return { path: '/' }
@@ -60,7 +60,7 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
   {
     path: '/users',
     name: 'admin-settings-users',
-    component: () => import('./views/Users.vue'),
+    component: () => import('./views/UsersView.vue'),
     beforeEnter: () => {
       if (!$ability.can('read-all', 'Account')) {
         return { path: '/' }
@@ -74,7 +74,7 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
   {
     path: '/groups',
     name: 'admin-settings-groups',
-    component: () => import('./views/Groups.vue'),
+    component: () => import('./views/GroupsView.vue'),
     beforeEnter: () => {
       if (!$ability.can('read-all', 'Group')) {
         return { path: '/' }
@@ -88,7 +88,7 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
   {
     path: '/spaces',
     name: 'admin-settings-spaces',
-    component: () => import('./views/Spaces.vue'),
+    component: () => import('./views/SpacesView.vue'),
     beforeEnter: () => {
       if (!$ability.can('read-all', 'Drive')) {
         return { path: '/' }
@@ -102,7 +102,7 @@ export const routes: ClassicApplicationScript['routes'] = ({ $ability, $gettext 
   {
     path: '/apps',
     name: 'admin-settings-extensions',
-    component: () => import('./views/Extensions.vue'),
+    component: () => import('./views/ExtensionsView.vue'),
     beforeEnter: () => {
       if (!$ability.can('read-all', 'Setting')) {
         return { path: '/' }

@@ -1,4 +1,4 @@
-import TrashOverview from '../../../../src/views/trash/Overview.vue'
+import TrashOverview from '../../../../src/views/trash/TrashOverview.vue'
 import { folderViewsTrashOverviewExtensionPoint } from '../../../../src/extensionPoints'
 import {
   defaultComponentMocks,

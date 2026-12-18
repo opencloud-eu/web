@@ -74,7 +74,7 @@ const {
   color = 'var(--oc-role-secondary)',
   backgroundColor = 'var(--oc-role-surface-container)',
   indeterminate = false,
-  max,
+  max = undefined,
   size = 'default',
   value = 0,
   transitionDuration = undefined,

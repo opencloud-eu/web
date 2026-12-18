@@ -78,7 +78,7 @@ const {
   currentPage,
   currentRoute,
   pages,
-  maxDisplayed,
+  maxDisplayed = undefined,
   routerLinkComponent = 'router-link'
 } = defineProps<Props>()
 

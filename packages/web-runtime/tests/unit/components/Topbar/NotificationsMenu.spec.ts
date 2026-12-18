@@ -1,4 +1,4 @@
-import Notifications from '../../../../src/components/Topbar/Notifications.vue'
+import NotificationsMenu from '../../../../src/components/Topbar/NotificationsMenu.vue'
 import { Notification } from '../../../../src/helpers/notifications'
 import { mock } from 'vitest-mock-extended'
 import { defaultComponentMocks, defaultPlugins, shallowMount } from '@opencloud-eu/web-test-helpers'
@@ -509,7 +509,7 @@ function getWrapper({
 
   return {
     mocks: localMocks,
-    wrapper: shallowMount(Notifications, {
+    wrapper: shallowMount(NotificationsMenu, {
       global: {
         renderStubDefaultSlot: true,
         plugins: [

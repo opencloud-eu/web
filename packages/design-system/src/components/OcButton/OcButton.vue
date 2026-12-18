@@ -119,17 +119,17 @@ export interface Slots {
 
 const {
   appearance = 'outline',
-  ariaLabel,
+  ariaLabel = undefined,
   colorRole = 'secondary',
   disabled = false,
   gapSize = 'medium',
-  href,
+  href = undefined,
   justifyContent = 'center',
   showSpinner = false,
   size = 'medium',
   submit = 'button',
-  target,
-  to,
+  target = undefined,
+  to = undefined,
   type = 'button',
   noHover = false
 } = defineProps<Props>()

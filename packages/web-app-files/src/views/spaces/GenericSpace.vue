@@ -146,7 +146,6 @@ import {
   useDocumentTitle,
   useKeyboardActions,
   useRoute,
-  FolderLoaderOptions,
   useClipboardStore,
   useService,
   UppyService,
@@ -431,15 +430,8 @@ const performLoaderTask = async (sameRoute: boolean, path?: string, fileId?: str
     loadResourcesTask.cancelAll()
   }
 
-  const options: FolderLoaderOptions = { loadShares: !isPublicSpaceResource(unref(space)) }
-
   try {
-    await loadResourcesTask.perform(
-      unref(space),
-      path || props.item,
-      fileId || props.itemId,
-      options
-    )
+    await loadResourcesTask.perform(unref(space), path || props.item, fileId || props.itemId)
   } catch (e) {
     console.error(e)
   }

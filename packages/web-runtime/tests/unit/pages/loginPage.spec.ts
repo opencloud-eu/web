@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { AppLoadingSpinner, useRouteQuery } from '@opencloud-eu/web-pkg'
 import { flushPromises } from '@vue/test-utils'
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
-import Login from '../../../src/pages/login.vue'
+import LoginPage from '../../../src/pages/loginPage.vue'
 import { authService } from '../../../src/services/auth'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
@@ -63,7 +63,7 @@ function getWrapper() {
 
   return {
     mocks,
-    wrapper: mount(Login, {
+    wrapper: mount(LoginPage, {
       global: {
         plugins: [...defaultPlugins()],
         mocks,

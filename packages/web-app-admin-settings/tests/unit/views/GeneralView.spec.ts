@@ -1,4 +1,4 @@
-import General from '../../../src/views/General.vue'
+import GeneralView from '../../../src/views/GeneralView.vue'
 import { AbilityRule } from '@opencloud-eu/web-client'
 import { defaultPlugins, shallowMount } from '@opencloud-eu/web-test-helpers'
 
@@ -20,7 +20,7 @@ describe('General view', () => {
 
 function getWrapper(abilities: AbilityRule[] = []) {
   return {
-    wrapper: shallowMount(General, {
+    wrapper: shallowMount(GeneralView, {
       global: {
         plugins: [...defaultPlugins({ abilities })],
         // render the mainContent slot so the gated sections end up in the tree
