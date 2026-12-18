@@ -56,7 +56,7 @@ export function resolveAssetPath(name: string): string {
   return path.join(appConfig.assetsPath, relativePath)
 }
 
-export const getTempUploadPath = (): string => {
+const getTempUploadPath = (): string => {
   const tempPath = getWorkerTempPath()
   if (!fs.existsSync(tempPath)) {
     fs.mkdirSync(tempPath, { recursive: true })

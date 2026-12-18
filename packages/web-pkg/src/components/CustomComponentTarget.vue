@@ -3,29 +3,46 @@
     :is="extension.content"
     v-for="extension in extensions"
     :key="`custom-component-${extension.id}`"
-    v-bind="{ ...extension.componentProps?.(), ...componentProps }"
-  />
+    v-bind="mergeProps($attrs, { ...extension.componentProps?.(), ...componentProps })"
+  >
+    <template v-for="(_, name) in $slots" #[name]="slotProps">
+      <slot :name="name as keyof Slots" v-bind="slotProps" />
+    </template>
+  </component>
 </template>
 
-<script setup lang="ts">
-import { computed, unref } from 'vue'
+<script setup lang="ts" generic="T extends AnyComponent = AnyComponent">
+import { computed, mergeProps, unref, type AllowedComponentProps } from 'vue'
+import type { ComponentProps, ComponentSlots } from 'vue-component-type-helpers'
 import {
+  AnyComponent,
   CustomComponentExtension,
+  DescribedComponent,
   ExtensionPoint,
   useExtensionPreferencesStore,
   useExtensionRegistry
 } from '../composables'
 
-const props = defineProps<{
-  extensionPoint: ExtensionPoint<CustomComponentExtension>
-  componentProps?: Record<string, unknown>
-}>()
+defineOptions({ inheritAttrs: false })
+
+type Props = ComponentProps<DescribedComponent<T>> & AllowedComponentProps
+type Slots = ComponentSlots<DescribedComponent<T>>
+
+const props = defineProps<
+  {
+    extensionPoint: ExtensionPoint<CustomComponentExtension<T>>
+    componentProps?: Props
+  } & /* @vue-ignore */ {
+    [K in Record<never, never> extends Props ? never : 'componentProps']: Props
+  }
+>()
+defineSlots<Slots>()
 
 const extensionRegistry = useExtensionRegistry()
 const extensionPreferences = useExtensionPreferencesStore()
 
 const allExtensions = computed(() => {
-  return extensionRegistry.requestExtensions(props.extensionPoint)
+  return extensionRegistry.requestExtensions<CustomComponentExtension<T>>(props.extensionPoint)
 })
 
 const defaultExtensionIds = extensionPreferences.extractDefaultExtensionIds(
@@ -33,7 +50,7 @@ const defaultExtensionIds = extensionPreferences.extractDefaultExtensionIds(
   unref(allExtensions)
 )
 
-const extensions = computed<CustomComponentExtension[]>(() => {
+const extensions = computed<CustomComponentExtension<T>[]>(() => {
   // TODO: for `multiple` we want to respect the selected extensions as well in the future.
   if (props.extensionPoint.multiple || unref(allExtensions).length <= 1) {
     return unref(allExtensions)

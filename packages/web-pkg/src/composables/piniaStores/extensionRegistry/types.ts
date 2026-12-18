@@ -3,7 +3,7 @@ import { SearchProvider, SideBarPanel } from '../../../components'
 import { AppNavigationItem } from '../../../apps'
 import { Item, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { FolderView } from '../../../ui'
-import { Component, Slot } from 'vue'
+import { Component, EmitsOptions, FunctionalComponent, Slot } from 'vue'
 import type { Icon } from '@opencloud-eu/design-system/helpers'
 import { RouteLocationNamedRaw } from 'vue-router'
 import { StringUnionOrAnyString } from '../../../utils'
@@ -61,10 +61,32 @@ export interface FolderViewExtension extends Extension {
   folderView: FolderView
 }
 
-export interface CustomComponentExtension extends Extension {
+type ComponentFunction = (props: any, ctx: any) => any
+
+export type AnyComponent = ComponentFunction | (new (...args: any) => any)
+
+/**
+ * Describes the component an extension point takes: the props it is handed, the slots it may offer
+ * and the events it may emit. It only describes the interface, the component itself can be defined
+ * in any way.
+ */
+export type CustomComponent<
+  Props = Record<never, never>,
+  Slots extends Record<string, any> = any,
+  Emits extends EmitsOptions | Record<string, any[]> = Record<never, never>
+> = FunctionalComponent<Props, Emits, Slots>
+
+export type DescribedComponent<T> = AnyComponent extends T
+  ? CustomComponent<Record<string, unknown>>
+  : T
+
+// `__component` and `__extension` never exist at runtime. They keep the type parameter readable
+// through aliases, spreads and sub-interfaces. Being methods, they do not restrict assignability.
+export interface CustomComponentExtension<T extends AnyComponent = AnyComponent> extends Extension {
   type: 'customComponent'
-  content: Slot | Component
+  content: Slot | Component | ComponentFunction
   componentProps?: () => Record<string, unknown>
+  __component?(component: T): void
 }
 
 export interface AccountExtension extends Extension {
@@ -290,11 +312,12 @@ export interface ResourceIndicatorExtension extends Extension {
 
 export type ExtensionPoint<T extends Extension = Extension> = {
   id: string
-  extensionType: ExtensionType
+  extensionType: T['type']
   multiple?: boolean
   defaultExtensionId?: string
   userPreference?: {
     label: string
     description?: string
   }
+  __extension?(extension: T): void
 }

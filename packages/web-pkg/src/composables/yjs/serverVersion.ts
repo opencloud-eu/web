@@ -5,7 +5,7 @@ import { compareVersions } from '../../utils'
  * connection is set up. Mirrors `SERVER_VERSION_MESSAGE_PREFIX` in
  * `services/yjs/src/lib/version.ts`, keep the two in sync.
  */
-export const SERVER_VERSION_MESSAGE_PREFIX = '_oc_server_version:'
+const SERVER_VERSION_MESSAGE_PREFIX = '_oc_server_version:'
 
 /**
  * The oldest Yjs server this client collaborates through. Raise it when the

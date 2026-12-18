@@ -17,7 +17,7 @@ const RECIPIENTS_LIMIT = 1000
 const RECIPIENTS_CACHE_MS = 5 * 60 * 1000
 // failed requests are retried after a short time instead of on every key stroke
 const FAILED_RECIPIENTS_CACHE_MS = 30 * 1000
-export const MIN_SEARCH_TERM_LENGTH = 2
+const MIN_SEARCH_TERM_LENGTH = 2
 
 const SuggestionContactSchema = z.object({
   id: z.string(),

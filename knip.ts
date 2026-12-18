@@ -61,14 +61,13 @@ const config: KnipConfig = {
       ]
     },
     'packages/design-system': {
-      entry: ['docs/.vitepress/**/*.{ts,vue}', 'docs/**/*.vue']
+      entry: ['docs/.vitepress/**/*.{ts,vue}', 'docs/**/*.vue', 'tests/types/**/*.vue']
     },
     'services/yjs': {
       entry: ['src/healthcheck.ts']
     },
     'packages/extension-sdk': {
-      // vitest.setup.ts is a second lib entry in vite.config.ts that knip can't read from there
-      entry: ['src/index.ts', 'src/vitest.setup.ts', 'src/tailwind.css']
+      entry: ['src/tailwind.css']
     },
     'packages/web-pkg': {
       ignoreDependencies: ['@vue/shared']

@@ -176,5 +176,3 @@ export const useAppointmentsStore = defineStore('appointments', () => {
     goToToday
   }
 })
-
-export type AppointmentsStore = ReturnType<typeof useAppointmentsStore>

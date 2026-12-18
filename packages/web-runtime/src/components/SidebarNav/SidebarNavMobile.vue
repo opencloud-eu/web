@@ -59,6 +59,7 @@
 import { computed, nextTick, ref, unref, useTemplateRef, watch } from 'vue'
 import {
   CustomComponentExtension,
+  ExtensionPoint,
   useActiveApp,
   useExtensionRegistry,
   useNavItems
@@ -118,22 +119,22 @@ function handleOverlayClick(event: MouseEvent) {
 }
 
 const isVisible = computed(() => {
-  const topExtensionPoint = {
+  const topExtensionPoint: ExtensionPoint<CustomComponentExtension> = {
     id: `app.${unref(activeApp)}.sidebar-nav.top`,
     extensionType: 'customComponent'
   }
-  const mainExtensionPoint = {
+  const mainExtensionPoint: ExtensionPoint<CustomComponentExtension> = {
     id: `app.${unref(activeApp)}.sidebar-nav.main`,
     extensionType: 'customComponent'
   }
-  const bottomExtensionPoint = {
+  const bottomExtensionPoint: ExtensionPoint<CustomComponentExtension> = {
     id: `app.${unref(activeApp)}.sidebar-nav.bottom`,
     extensionType: 'customComponent'
   }
   return (
-    (requestExtensions<CustomComponentExtension>(topExtensionPoint).length > 0 ||
-      requestExtensions<CustomComponentExtension>(mainExtensionPoint).length > 0 ||
-      requestExtensions<CustomComponentExtension>(bottomExtensionPoint).length > 0 ||
+    (requestExtensions(topExtensionPoint).length > 0 ||
+      requestExtensions(mainExtensionPoint).length > 0 ||
+      requestExtensions(bottomExtensionPoint).length > 0 ||
       unref(navItems).length > 0) &&
     unref(isTablet)
   )
