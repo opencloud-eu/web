@@ -1,4 +1,5 @@
 import { defineComponent, onUnmounted } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { mock } from 'vitest-mock-extended'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
@@ -52,15 +53,25 @@ export function registerMoveAction(action: FileAction | null = getMoveAction()) 
   ])
 }
 
-/** follows own changes, transfers and uploads like the files app does, while it is mounted */
 /** a drag event of the given data types, by default one of resources */
 export function getDragEvent(types: string[] = [resourceDragDataType]) {
   return { dataTransfer: { types } } as unknown as DragEvent
 }
 
+/** follows own changes, transfers and uploads like the files app does, while it is mounted */
 export const NavTreeSync = defineComponent({
   setup() {
     onUnmounted(useNavTreeSync().subscribe())
     return (): null => null
   }
 })
+
+/**
+ * runs the refreshes of tree folders, they wait until the task that asked for them is done. flushes
+ * first, so refreshes a watcher asks for get scheduled, and afterwards, so their loads finish.
+ */
+export async function runRefreshes() {
+  await flushPromises()
+  await new Promise((resolve) => setTimeout(resolve))
+  await flushPromises()
+}

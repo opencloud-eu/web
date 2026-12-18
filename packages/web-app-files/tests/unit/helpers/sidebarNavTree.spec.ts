@@ -1,8 +1,4 @@
-import {
-  getNavTreeAncestorPaths,
-  getNavTreeNodeKey,
-  isNavTreeKeyAtOrBelow
-} from '../../../src/helpers/sidebarNavTree'
+import { getNavTreeAncestorPaths, getNavTreeNodeKey } from '../../../src/helpers/sidebarNavTree'
 
 describe('sidebarNavTree helpers', () => {
   describe('getNavTreeNodeKey', () => {
@@ -12,18 +8,6 @@ describe('sidebarNavTree helpers', () => {
     })
   })
 
-  describe('isNavTreeKeyAtOrBelow', () => {
-    it.each([
-      { key: 's:/a', folderKey: 's:/a', expected: true },
-      { key: 's:/a/b', folderKey: 's:/a', expected: true },
-      { key: 's:/ab', folderKey: 's:/a', expected: false },
-      { key: 's:/a', folderKey: 's:/', expected: true },
-      { key: 's:/', folderKey: 's:/a', expected: false },
-      { key: 'other:/a', folderKey: 's:/', expected: false }
-    ])('$key at or below $folderKey: $expected', ({ key, folderKey, expected }) => {
-      expect(isNavTreeKeyAtOrBelow(key, folderKey)).toBe(expected)
-    })
-  })
   describe('getNavTreeAncestorPaths', () => {
     it('returns all folders above the given one, starting at the space root', () => {
       expect(getNavTreeAncestorPaths('/a/b/c')).toEqual(['/', '/a', '/a/b'])

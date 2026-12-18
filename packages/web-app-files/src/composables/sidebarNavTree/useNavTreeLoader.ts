@@ -1,3 +1,4 @@
+import differenceBy from 'lodash-es/differenceBy'
 import {
   dirname,
   HttpError,
@@ -36,20 +37,16 @@ export function useNavTreeLoader() {
   const navTreeStore = useSidebarNavTreeStore()
   const spacesStore = useSpacesStore()
 
-  // loading without a reload, known already without a reload or filled from the resources store
-  function shouldSkipLoading(key: string, reload: boolean) {
-    if ((navTreeStore.isLoading(key) || navTreeStore.getNode(key)?.folders) && !reload) {
-      return true
-    }
-    return navTreeStore.syncFromResources(key)
-  }
-
   // the subfolders the tree lists, vaults stay out
-  async function listSubfolders(space: SpaceResource, path: string): Promise<Resource[]> {
+  async function listSubfolders(
+    space: SpaceResource,
+    path: string,
+    signal?: AbortSignal
+  ): Promise<Resource[]> {
     const { children = [] } = await clientService.webdav.listFiles(
       space,
       { path },
-      { depth: 1, davProperties }
+      { depth: 1, davProperties, signal }
     )
     return children.filter((child) => {
       return child.isFolder && !isNavTreeVaultPath(extensionRegistry, space, child.path)
@@ -69,74 +66,78 @@ export function useNavTreeLoader() {
   }
 
   /**
-   * Loads the subfolders of a folder into the sidebar nav tree store. Without `reload` it's only
-   * loaded if its subfolders are unknown and not loading already, otherwise the latest load wins.
-   * Never rejects: a failed listing collapses the node, the next expand retries it. Only loads
-   * the user asked for (`notifyOnFailure`) tell about failing, others just log it.
-   *
-   * The folder open in the main view doesn't get requested: its node gets filled from the
-   * resources store, which keeps it up to date from then on.
+   * Loads the subfolders of a folder into the sidebar nav tree store, a newer load of the folder
+   * replaces a running one. The loads of all trees share one queue: an aborted load (`signal`), e.g.
+   * of a folder the tree collapsed meanwhile, leaves it quietly, also while it is running. Never
+   * rejects: a failed listing collapses the node, the next expand retries it. Only loads the user
+   * asked for (`notifyOnFailure`) tell about failing, others just log it.
    */
   async function loadFolders(
     space: SpaceResource,
     path: string,
-    { reload = true, notifyOnFailure = false }: { reload?: boolean; notifyOnFailure?: boolean } = {}
+    { notifyOnFailure = false, signal }: { notifyOnFailure?: boolean; signal?: AbortSignal } = {}
   ): Promise<void> {
     const key = getNavTreeNodeKey(space.id, path)
-    if (shouldSkipLoading(key, reload)) {
-      return
-    }
-
     const loadId = navTreeStore.setLoading(key)
     if (normalizePath(path) === '/') {
       loadSpacePermissions(space)
     }
     try {
-      const folders = await listSubfolders(space, path)
-      // a newer load replaced this one, or the tree got collapsed and forgotten in the meantime
+      const folders = await navTreeStore.enqueueLoad(
+        (queueSignal) => listSubfolders(space, path, queueSignal),
+        signal
+      )
+      // a newer load replaced this one
+      if (navTreeStore.isLatestLoad(key, loadId)) {
+        forgetGoneFolders(space, key, folders)
+        navTreeStore.setFolders(key, folders)
+      }
+    } catch (error) {
       if (!navTreeStore.isLatestLoad(key, loadId)) {
         return
       }
-      // the folders changed while loading, e.g. one got renamed, the result is outdated
-      if (navTreeStore.getNode(key).isOutdated) {
-        return loadFolders(space, path, { notifyOnFailure })
+      if (signal?.aborted) {
+        navTreeStore.stopLoading(key)
+        return
       }
-      navTreeStore.setFolders(key, folders)
-    } catch (error) {
-      if (navTreeStore.isLatestLoad(key, loadId)) {
-        onLoadFailed(space, path, error, notifyOnFailure)
-      }
+      onLoadFailed(space, path, error, notifyOnFailure)
     }
   }
 
-  // a folder that is gone, e.g. moved or renamed in another tab, leaves the tree and its parent
-  // shows where it went. otherwise the node collapses, the next expand retries it.
+  // folders that are gone since the last load, e.g. deleted, renamed or replaced: what was known
+  // below them doesn't apply to another folder that shows up at their path later
+  function forgetGoneFolders(space: SpaceResource, key: string, folders: Resource[]) {
+    const loaded = navTreeStore.getLoadedFolders(key) ?? []
+    differenceBy(loaded, folders, ({ id, path }) => `${id}:${path}`).forEach(({ path }) => {
+      navTreeStore.forgetFolder(getNavTreeNodeKey(space.id, path))
+    })
+  }
+
+  // a folder that is gone, e.g. moved or renamed in another tab, collapses and its parent shows
+  // where it went. otherwise the node collapses as well, the next expand retries it.
   function onLoadFailed(space: SpaceResource, path: string, error: Error, notify: boolean) {
     console.error(error)
     if (notify) {
       showErrorMessage({ title: $gettext('Failed to load folders'), errors: [error] })
     }
-    if (error instanceof HttpError && error.statusCode === 404 && path !== '/') {
-      navTreeStore.removeFolder(space.id, path)
-      refreshFolder(space, dirname(path))
-      return
-    }
     navTreeStore.setFailed(getNavTreeNodeKey(space.id, path))
+    if (error instanceof HttpError && error.statusCode === 404 && path !== '/') {
+      refreshFolder(space, dirname(path))
+    }
   }
 
   /**
-   * reloads a folder after its subfolders changed, if they got loaded. a load that is running
-   * started before the change, it loads again once it finished.
+   * loads a folder again after its subfolders changed, if they got loaded or are loading. it waits
+   * until the task that reported the change is done, so a change reported several times in it loads
+   * a folder once. a running load started before the change, the new one replaces it.
    */
   function refreshFolder(space: SpaceResource, path: string) {
     const key = getNavTreeNodeKey(space.id, path)
-    if (navTreeStore.isLoading(key)) {
-      navTreeStore.setOutdated(key)
-      return
-    }
-    if (navTreeStore.getNode(key)?.folders) {
-      loadFolders(space, path)
-    }
+    navTreeStore.scheduleRefresh(key, () => {
+      if (navTreeStore.areFoldersKnown(key) || navTreeStore.isLoading(key)) {
+        loadFolders(space, path)
+      }
+    })
   }
 
   return { loadFolders, refreshFolder, loadSpacePermissions }

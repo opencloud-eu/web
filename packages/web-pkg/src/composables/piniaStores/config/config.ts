@@ -14,7 +14,8 @@ const defaultOptions = {
       list: 2
     },
     sse: 4,
-    avatars: 4
+    avatars: 4,
+    folderTree: 4
   },
   contextHelpers: true,
   contextHelpersReadMore: true,

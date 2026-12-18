@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, unref } from 'vue'
+import { computed, unref } from 'vue'
 import type { TreeItemPropsGetter, TreeLoadReason } from '@opencloud-eu/design-system/helpers'
 import { isSpaceResource, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import {
@@ -77,20 +77,17 @@ function setExpanded(node: NavTreeNode, expanded: boolean) {
   navTreeStore.setExpanded(getKey(node), expanded)
 }
 
-// a tree that gets shown again loads what it shows
-onUnmounted(() => navTreeStore.setLoadedAhead([]))
-
-// the tree asks whenever a folder gets expanded, so nothing stale shows up. the folders go into
-// the store. a running load is fresh already, e.g. the one after a transfer into the folder, and
-// so is a folder that got loaded ahead of being shown.
-function loadChildren(node: NavTreeNode, { reason }: { reason: TreeLoadReason }) {
-  const key = getKey(node)
-  const isLoadedAhead = navTreeStore.takeLoadedAhead(key)
-  if (isLoadedAhead || navTreeStore.isLoading(key)) {
-    return
-  }
+// the tree asks whenever a folder gets shown expanded, so nothing stale shows up, and aborts what
+// it doesn't need any more. the folders go into the store.
+function loadChildren(
+  node: NavTreeNode,
+  { reason, signal }: { reason: TreeLoadReason; signal: AbortSignal }
+) {
   // only a load the user asked for tells about failing
-  return loadFolders(node.space, node.resource.path, { notifyOnFailure: reason === 'expand' })
+  return loadFolders(node.space, node.resource.path, {
+    notifyOnFailure: reason === 'expand',
+    signal
+  })
 }
 
 function isDragged(resource: Resource) {
