@@ -8,6 +8,7 @@
 
 ### 🐛 Bug Fixes
 
+- fix(web-runtime): show the apps illustration on the empty account apps page [[#4873](https://github.com/opencloud-eu/web/pull/4873)]
 - fix: rename the calendar entry to calendar setup [[#4853](https://github.com/opencloud-eu/web/pull/4853)]
 - fix: keep focus inside the versions sidebar [[#4833](https://github.com/opencloud-eu/web/pull/4833)]
 - fix(admin-settings): polish the encrypted spaces filter [[#4847](https://github.com/opencloud-eu/web/pull/4847)]
