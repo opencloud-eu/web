@@ -1,6 +1,7 @@
 import { Locator, Page, expect } from '@playwright/test'
 import util from 'util'
 import { appConfig } from '../../../playwright.config'
+import { isResourceStatResponse } from '../../utils/folderListing'
 
 const accountMenuButton = '.oc-topbar-avatar'
 const quotaValue = '.quota-information-text'
@@ -79,11 +80,7 @@ export const requestGdprExport = async (args: { page: Page }): Promise<void> => 
         resp.request().method() === 'POST'
     ),
     page.waitForResponse(
-      (resp) =>
-        resp.url().endsWith('.personal_data_export.json') &&
-        resp.status() === 207 &&
-        resp.request().method() === 'PROPFIND' &&
-        resp.text().then((text) => text.includes('HTTP/1.1 200 OK')),
+      (resp) => isResourceStatResponse(resp) && resp.url().includes('.personal_data_export.json'),
       // generating GDPR report can take a while
       // so we need to increase the timeout to 60 seconds
       { timeout: appConfig.timeout * 1000 }

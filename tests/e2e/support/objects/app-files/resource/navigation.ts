@@ -18,6 +18,7 @@ import {
   selectBatchAction,
   subContextMenuAction
 } from './shared'
+import { isFolderListingResponse } from '../../../utils/folderListing'
 
 const breadcrumbLastResourceNameSelector = '.oc-breadcrumb-item-text-last'
 const breadcrumbResourceSelector = `${breadcrumbResourceNameSelector}//ancestor::li`
@@ -80,9 +81,7 @@ export const clickResourceFromBreadcrumb = async ({
   await Promise.all([
     page.waitForResponse(
       (resp) =>
-        (resp.status() === 207 &&
-          resp.request().method() === 'PROPFIND' &&
-          resp.url().endsWith(encodeURIComponent(resource))) ||
+        isFolderListingResponse(resp) ||
         resp.url().endsWith(itemId) ||
         resp.url().endsWith(encodeURIComponent(itemId))
     ),
