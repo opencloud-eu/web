@@ -29,7 +29,10 @@ export default defineConfig({
   plugins: [
     viteStaticCopy({
       targets: (() => {
-        return [{ src: './src/tailwind.css', dest: '.', rename: { stripBase: 1 } }]
+        return [
+          { src: './src/tailwind.css', dest: '.', rename: { stripBase: 1 } },
+          { src: './src/l10n.d.ts', dest: '.', rename: { stripBase: 1 } }
+        ]
       })()
     })
   ]
