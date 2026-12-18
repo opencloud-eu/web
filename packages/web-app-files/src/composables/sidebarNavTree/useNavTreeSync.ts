@@ -1,4 +1,3 @@
-import uniqBy from 'lodash-es/uniqBy'
 import { computed, unref, watch } from 'vue'
 import { dirname, SpaceResource, urlJoin } from '@opencloud-eu/web-client'
 import {
@@ -23,6 +22,8 @@ import {
   getNavTreeNodeKey,
   isNavTreeVaultPath
 } from '../../helpers/sidebarNavTree'
+import { useSidebarNavTreeStore } from '../piniaStores'
+import { normalizePath } from '../../helpers/path'
 import { useNavTreeLoader } from './useNavTreeLoader'
 
 interface FolderRef {
@@ -46,14 +47,11 @@ export function useNavTreeSync() {
   const routeName = useRouteName()
   const extensionRegistry = useExtensionRegistry()
   const uppyService = useService<UppyService>('$uppyService')
+  const navTreeStore = useSidebarNavTreeStore()
   const { refreshFolder } = useNavTreeLoader()
 
   function refreshFolders(folders: FolderRef[]) {
-    uniqBy(folders, ({ space, path }) => getNavTreeNodeKey(space.id, path)).forEach(
-      ({ space, path }) => {
-        refreshFolder(space, path)
-      }
-    )
+    folders.forEach(({ space, path }) => refreshFolder(space, path))
   }
 
   function syncChange(event: ResourcesChangedEvent) {
@@ -86,13 +84,22 @@ export function useNavTreeSync() {
     }
   }
 
-  // the targets and their parents, which might list a target created on the way (e.g. in the
-  // location picker), the old parents of moved folders and folders that got replaced
+  // whether the loaded subfolders of the parent of a folder list it
+  function isListed(space: SpaceResource, path: string) {
+    const folders = navTreeStore.getLoadedFolders(getNavTreeNodeKey(space.id, dirname(path)))
+    return !!folders?.some((folder) => normalizePath(folder.path) === normalizePath(path))
+  }
+
+  // the targets, the parents of targets created on the way (e.g. in the location picker), the old
+  // parents of moved folders and folders that got replaced
   function syncTransfer({ transferData, successful }: TransferFinishedEvent) {
-    const folders = transferData.flatMap(({ targetSpace, targetFolder }) => [
-      { space: targetSpace, path: targetFolder.path },
-      { space: targetSpace, path: dirname(targetFolder.path) }
-    ])
+    const folders = transferData.flatMap(({ targetSpace, targetFolder }) => {
+      const target = { space: targetSpace, path: targetFolder.path }
+      if (isListed(targetSpace, targetFolder.path)) {
+        return [target]
+      }
+      return [target, { space: targetSpace, path: dirname(targetFolder.path) }]
+    })
     for (const transfer of getSucceededTransfers(transferData, successful)) {
       const { resource, sourceSpace, targetSpace, path, overwrite, transferType } = transfer
       if (!resource.isFolder) {

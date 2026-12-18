@@ -44,6 +44,10 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
   >
   const expandedKeys = ref(new Set<string>())
   let lastLoadId = 0
+  // the folders to load again once the current task is done. one change often gets reported more
+  // than once in the same task, e.g. by its event and by the folder open in the main view, it loads
+  // a folder once.
+  const pendingRefreshes = new Map<string, () => void>()
 
   const loadQueue = new PQueue({
     concurrency: configStore.options.concurrentRequests.folderTree
@@ -122,8 +126,12 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     return !!getNode(key)?.folders
   }
 
-  /** starts a load of the node, returns its id, which tells whether it's still the latest */
+  /**
+   * starts a load of the node, returns its id, which tells whether it's still the latest. it makes a
+   * pending refresh of the node unnecessary, the load starts after the change.
+   */
   function setLoading(key: string) {
+    pendingRefreshes.delete(key)
     lastLoadId += 1
     nodes.value[key] = { folders: getNode(key)?.folders, loadId: lastLoadId }
     return lastLoadId
@@ -157,6 +165,20 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
   /** ends the load of the node, e.g. an aborted one, it keeps the folders it knows */
   function stopLoading(key: string) {
     nodes.value[key] = { folders: getNode(key)?.folders }
+  }
+
+  /** runs the refresh of a folder once the current task is done, once per folder */
+  function scheduleRefresh(key: string, refresh: () => void) {
+    if (!pendingRefreshes.size) {
+      setTimeout(runPendingRefreshes)
+    }
+    pendingRefreshes.set(key, refresh)
+  }
+
+  function runPendingRefreshes() {
+    const refreshes = [...pendingRefreshes.values()]
+    pendingRefreshes.clear()
+    refreshes.forEach((refresh) => refresh())
   }
 
   /** collapses the node as well, so the next expand retries it */
@@ -195,6 +217,7 @@ export const useSidebarNavTreeStore = defineStore('sidebarNavTree', () => {
     stopLoading,
     setFailed,
     isExpanded,
-    setExpanded
+    setExpanded,
+    scheduleRefresh
   }
 })

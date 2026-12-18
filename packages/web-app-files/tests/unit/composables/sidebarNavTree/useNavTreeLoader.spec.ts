@@ -14,7 +14,7 @@ import { RouteLocationNormalizedLoaded } from 'vue-router'
 import { useNavTreeLoader } from '../../../../src/composables/sidebarNavTree'
 import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
 import { getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
-import { folder } from '../../__fixtures__/sidebarNavTree'
+import { folder, runRefreshes } from '../../__fixtures__/sidebarNavTree'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@opencloud-eu/web-pkg')>()),
@@ -190,7 +190,7 @@ describe('useNavTreeLoader', () => {
     })
 
     await loadFolders(space, '/a', { notifyOnFailure: true })
-    await flushPromises()
+    await runRefreshes()
 
     expect(store.isExpanded(key)).toBe(false)
     expect(store.isLoading(key)).toBe(false)
@@ -208,20 +208,54 @@ describe('useNavTreeLoader', () => {
       expect.objectContaining({ title: 'Failed to load folders' })
     )
   })
-  it('refreshes folders whose subfolders got loaded or are loading, nothing else', async () => {
-    const { refreshFolder, mocks, store } = getWrapper()
-    mocks.$clientService.webdav.listFiles.mockResolvedValue({ resource: mock<Resource>() })
-    store.setFolders(key, [])
-    store.setLoading(getNavTreeNodeKey(space.id, '/b'))
+  describe('refreshFolder', () => {
+    function getRefreshWrapper() {
+      const wrapper = getWrapper()
+      wrapper.mocks.$clientService.webdav.listFiles.mockResolvedValue({
+        resource: mock<Resource>()
+      })
+      return wrapper
+    }
+    function listedPaths(mocks: ReturnType<typeof getWrapper>['mocks']) {
+      return mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
+    }
 
-    refreshFolder(space, '/a')
-    refreshFolder(space, '/b')
-    refreshFolder(space, '/c')
-    await flushPromises()
+    it('refreshes folders whose subfolders got loaded or are loading, nothing else', async () => {
+      const { refreshFolder, mocks, store } = getRefreshWrapper()
+      store.setFolders(key, [])
+      store.setLoading(getNavTreeNodeKey(space.id, '/b'))
 
-    const paths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
-    expect(paths).toEqual(['/a', '/b'])
+      refreshFolder(space, '/a')
+      refreshFolder(space, '/b')
+      refreshFolder(space, '/c')
+      await runRefreshes()
+
+      expect(listedPaths(mocks)).toEqual(['/a', '/b'])
+    })
+    it('refreshes a folder once after a change that got reported several times', async () => {
+      const { refreshFolder, mocks, store } = getRefreshWrapper()
+      store.setFolders(key, [])
+
+      // e.g. by the event of a rename and by the folder open in the main view
+      refreshFolder(space, '/a')
+      refreshFolder(space, '/a')
+      expect(listedPaths(mocks)).toEqual([])
+      await runRefreshes()
+
+      expect(listedPaths(mocks)).toEqual(['/a'])
+    })
+    it('does not refresh a folder that started loading after the change, e.g. expanded by a drop', async () => {
+      const { refreshFolder, loadFolders, mocks, store } = getRefreshWrapper()
+      store.setFolders(key, [])
+
+      refreshFolder(space, '/a')
+      loadFolders(space, '/a')
+      await runRefreshes()
+
+      expect(listedPaths(mocks)).toEqual(['/a'])
+    })
   })
+
   it('leaves vaults out of the subfolders', async () => {
     vi.mocked(getVaultClaim).mockImplementation((_registry, _space, path) => {
       return path === '/a/secret.vault' ? mock<VaultClaim>({ vaultRoot: path }) : null

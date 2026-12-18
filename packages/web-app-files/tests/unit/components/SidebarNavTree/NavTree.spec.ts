@@ -327,27 +327,6 @@ describe('NavTree', () => {
       expect(wrapper.find(selectors.item).attributes('aria-expanded')).toBe('true')
       expect(wrapper.findAll(selectors.item).map((item) => item.text())).toEqual(['target', 'a'])
     })
-    it('reloads the target and the old parent of a moved folder after a drop', async () => {
-      const { wrapper, mocks } = getWrapper({ resource: folder('/target') })
-      const navTreeStore = useSidebarNavTreeStore()
-      const moved = folder('/target/src/k1')
-      const subfolders = [folder('/target/src'), folder('/target/dst')]
-      navTreeStore.setFolders(key('/target'), subfolders)
-      navTreeStore.setFolders(key('/target/src'), [moved])
-      navTreeStore.setFolders(key('/target/dst'), [])
-      navTreeStore.setExpanded(key('/target'), true)
-      mockListing(mocks, subfolders)
-      mockMove([moved])
-      prepareDrag([moved])
-      // the tree shows the state before the drag starts, and loaded what it shows expanded
-      await flushPromises()
-      mocks.$clientService.webdav.listFiles.mockClear()
-
-      await drop(wrapper)
-
-      const paths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
-      expect(paths.sort()).toEqual(['/target', '/target/src'])
-    })
     describe('files of the operating system', () => {
       function dragFiles(wrapper: Wrapper, type: string) {
         return dispatchDrag(wrapper.find(selectors.row).element, type, ['Files'])

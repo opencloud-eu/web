@@ -12,7 +12,7 @@ import { mock } from 'vitest-mock-extended'
 import { defineComponent, h, reactive } from 'vue'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
 import PersonalNavTree from '../../../../src/components/SidebarNavTree/PersonalNavTree.vue'
-import { folder, NavTreeSync, personalSpace } from '../../__fixtures__/sidebarNavTree'
+import { folder, NavTreeSync, personalSpace, runRefreshes } from '../../__fixtures__/sidebarNavTree'
 
 describe('PersonalNavTree', () => {
   it('loads and shows the folders of the personal space', async () => {
@@ -62,9 +62,9 @@ describe('PersonalNavTree', () => {
       '/a'
     ])
   })
-  it('reloads the folder open in the main view when its folders change there', async () => {
+  it('reloads the folder open in the main view once when its folders change there', async () => {
     const folders = { '/': [folder('/a')], '/a': [folder('/a/existing')] }
-    const { wrapper, resourcesStore } = getWrapper({
+    const { wrapper, resourcesStore, mocks } = getWrapper({
       driveAliasAndItem: 'personal/admin/a',
       folders,
       currentFolder: folder('/a'),
@@ -74,13 +74,16 @@ describe('PersonalNavTree', () => {
     await flushPromises()
     await wrapper.find('.oc-tree-item-toggle').trigger('click')
     await flushPromises()
+    mocks.$clientService.webdav.listFiles.mockClear()
 
     // like "New folder": the folder exists on the server and the list in the main view shows it
     folders['/a'].push(folder('/a/created'))
     resourcesStore.resources.push(folder('/a/created'))
-    await flushPromises()
+    await runRefreshes()
 
     expect(linkNames(wrapper)).toEqual(['a', 'created', 'existing'])
+    const paths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
+    expect(paths).toEqual(['/a'])
   })
   it('shows the new name of the current folder renamed via the breadcrumb, still revealed', async () => {
     const folders = { '/': [folder('/a')], '/a': [folder('/a/b')] }
@@ -104,7 +107,7 @@ describe('PersonalNavTree', () => {
       oldPath: '/a/b'
     })
     route.params.driveAliasAndItem = 'personal/admin/a/c'
-    await flushPromises()
+    await runRefreshes()
 
     expect(linkNames(wrapper)).toEqual(['a', 'c'])
     expect(wrapper.find('[aria-current="location"]').text()).toBe('c')

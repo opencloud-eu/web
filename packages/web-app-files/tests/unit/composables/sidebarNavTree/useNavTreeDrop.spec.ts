@@ -190,15 +190,6 @@ describe('useNavTreeDrop', () => {
       expect(drop.notAllowedMessage(event)).toBe("You don't have permission to upload here")
       expect(drop.expandsOnDragOver(event)).toBe(false)
     })
-    it('waits for the permissions of the root of a project space, expanding meanwhile', () => {
-      const root = projectSpaceRoot(undefined)
-      const { drop } = getWrapper({ draggedResources: [], target: root, targetSpace: root })
-      const event = osFileDrag()
-
-      expect(drop.isAllowed(event)).toBe(false)
-      expect(drop.notAllowedMessage(event)).toBe('')
-      expect(drop.expandsOnDragOver(event)).toBe(true)
-    })
     it.each([
       { name: 'a folder', target: folder('/target'), targetSpace: personalSpace },
       { name: 'the root of a project space', target: projectSpaceRoot(['createUpload']) }
@@ -270,22 +261,35 @@ describe('useNavTreeDrop', () => {
       expect(drop.expandsOnDragOver(getDragEvent())).toBe(false)
     })
     describe('the root of a project space', () => {
-      it('expands while its permissions are unknown, without taking the drop or a hint', () => {
-        const root = projectSpaceRoot(undefined)
-        const { drop } = getWrapper({ target: root, targetSpace: root })
-        const event = getDragEvent()
+      it.each([
+        { name: 'resources', draggedResources: [folder('/source/a')], types: undefined },
+        { name: 'files of the operating system', draggedResources: [], types: ['Files'] }
+      ])(
+        'expands for $name while its permissions are unknown, without taking the drop or a hint, and asks for them once',
+        ({ draggedResources, types }) => {
+          const root = projectSpaceRoot(undefined)
+          const { drop, loadSpacePermissions } = getWrapper({
+            draggedResources,
+            target: root,
+            targetSpace: root
+          })
+          const event = getDragEvent(types)
 
-        expect(drop.expandsOnDragOver(event)).toBe(true)
-        expect(drop.isAllowed(event)).toBe(false)
-        expect(drop.notAllowedMessage(event)).toBe('')
-      })
+          expect(drop.expandsOnDragOver(event)).toBe(true)
+          expect(drop.isAllowed(event)).toBe(false)
+          expect(drop.notAllowedMessage(event)).toBe('')
+          drop.isAllowed(getDragEvent(types))
+          expect(loadSpacePermissions).toHaveBeenCalledExactlyOnceWith(root)
+        }
+      )
       it('does not expand when the user must not move items into the space', () => {
         const root = projectSpaceRoot([])
-        const { drop } = getWrapper({ target: root, targetSpace: root })
+        const { drop, loadSpacePermissions } = getWrapper({ target: root, targetSpace: root })
         const event = getDragEvent()
 
         expect(drop.expandsOnDragOver(event)).toBe(false)
         expect(drop.notAllowedMessage(event)).toBe("You don't have permission to move items here")
+        expect(loadSpacePermissions).not.toHaveBeenCalled()
       })
     })
   })
@@ -311,7 +315,12 @@ function getWrapper({
   const moveResources = vi.fn().mockResolvedValue(undefined)
   vi.mocked(useResourcesMove).mockReturnValue({ moveResources })
   const refreshFolder = vi.fn()
-  vi.mocked(useNavTreeLoader).mockReturnValue({ loadFolders: vi.fn(), refreshFolder })
+  const loadSpacePermissions = vi.fn()
+  vi.mocked(useNavTreeLoader).mockReturnValue({
+    loadFolders: vi.fn(),
+    refreshFolder,
+    loadSpacePermissions
+  })
   const moveAction = getMoveAction({ isMovable: isMoveVisible })
 
   const mocks = defaultComponentMocks({ currentRoute: mock<RouteLocation>({ name: routeName }) })
@@ -333,6 +342,7 @@ function getWrapper({
     moveAction,
     moveResources,
     refreshFolder,
+    loadSpacePermissions,
     uppyService: mocks.$uppyService
   }
 }

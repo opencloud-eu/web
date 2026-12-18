@@ -18,6 +18,8 @@ import { mock } from 'vitest-mock-extended'
 import { RouteLocationNormalizedLoaded } from 'vue-router'
 import { useNavTreeSync } from '../../../../src/composables/sidebarNavTree'
 import { useNavTreeLoader } from '../../../../src/composables/sidebarNavTree/useNavTreeLoader'
+import { useSidebarNavTreeStore } from '../../../../src/composables/piniaStores'
+import { getNavTreeNodeKey } from '../../../../src/helpers/sidebarNavTree'
 import { folder } from '../../__fixtures__/sidebarNavTree'
 
 vi.mock('../../../../src/composables/sidebarNavTree/useNavTreeLoader')
@@ -61,8 +63,9 @@ function transfer(
 // subscriptions on the global event bus, removed even when a test fails
 const unsubscribes: (() => void)[] = []
 
+// the folders that get refreshed, refreshFolder loads each once anyway
 function refreshed(refreshFolder: ReturnType<typeof getWrapper>['refreshFolder']) {
-  return refreshFolder.mock.calls.map(([{ id }, path]) => `${id}:${path}`).sort()
+  return [...new Set(refreshFolder.mock.calls.map(([{ id }, path]) => `${id}:${path}`))].sort()
 }
 
 describe('useNavTreeSync', () => {
@@ -84,7 +87,7 @@ describe('useNavTreeSync', () => {
       reportChange({ kind: 'renamed', space, resource: file('/A/b.txt'), oldPath: '/A/a.txt' })
       expect(refreshFolder).not.toHaveBeenCalled()
     })
-    it('refreshes the parents of deleted folders once each, e.g. deleted out of search results', () => {
+    it('refreshes the parents of deleted folders, e.g. deleted out of search results', () => {
       const { reportChange, refreshFolder } = getWrapper()
 
       reportChange({
@@ -147,6 +150,14 @@ describe('useNavTreeSync', () => {
       })
 
       expect(refreshed(refreshFolder)).toEqual(['space-2:/B', 'space-2:/B/New'])
+    })
+    it('leaves out the parent of a target its loaded subfolders already list', () => {
+      const { reportTransfer, refreshFolder } = getWrapper()
+      useSidebarNavTreeStore().setFolders(getNavTreeNodeKey(space.id, '/'), [folder('/B')])
+
+      reportTransfer({ transferData: [transfer(file('/A/a.txt'))], successful: [file('/A/a.txt')] })
+
+      expect(refreshed(refreshFolder)).toEqual(['space-1:/B'])
     })
     it('refreshes the old parents of moved folders', () => {
       const { reportTransfer, refreshFolder } = getWrapper()
@@ -290,7 +301,8 @@ function getWrapper({
   const refreshFolder = vi.fn()
   vi.mocked(useNavTreeLoader).mockReturnValue({
     loadFolders: vi.fn(),
-    refreshFolder
+    refreshFolder,
+    loadSpacePermissions: vi.fn()
   })
   const mocks = defaultComponentMocks({
     currentRoute: mock<RouteLocationNormalizedLoaded>({ name: routeName })

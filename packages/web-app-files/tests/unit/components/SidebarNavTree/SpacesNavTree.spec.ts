@@ -94,7 +94,7 @@ describe('SpacesNavTree', () => {
     const listedPaths = mocks.$clientService.webdav.listFiles.mock.calls.map(([, { path }]) => path)
     expect(listedPaths).toEqual(['/'])
   })
-  it('expands a space with unknown permissions when a drag rests on it, which loads them', async () => {
+  it('asks for the permissions of a space when a drag is over its root, and expands it when the drag rests there', async () => {
     vi.useFakeTimers()
     const marketing = space('Marketing')
     const { wrapper, spacesStore } = getWrapper({ spaces: [marketing] })
@@ -104,15 +104,36 @@ describe('SpacesNavTree', () => {
     // Vue ignores a bubbled event in listeners attached in the same millisecond
     vi.advanceTimersByTime(1)
 
-    const event = new Event('dragover', { bubbles: true, cancelable: true })
-    Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], items: [] } })
-    wrapper.find('.oc-tree-item-row').element.dispatchEvent(event)
+    const event = osFileDragOver(wrapper)
     await flushPromises()
     expect(event.defaultPrevented).toBe(false)
-    expect(loadGraphPermissions).not.toHaveBeenCalled()
+    expect(loadGraphPermissions).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ids: [marketing.id] })
+    )
 
     vi.runOnlyPendingTimers()
     await flushPromises()
+
+    expect(wrapper.find('[role="treeitem"]').attributes('aria-expanded')).toBe('true')
+  })
+  it('asks for the permissions of an expanded space again after the spaces got reloaded', async () => {
+    vi.useFakeTimers()
+    const marketing = { ...space('Marketing'), graphPermissions: [] } as SpaceResource
+    const { wrapper, spacesStore } = getWrapper({ spaces: [marketing] })
+    const loadGraphPermissions = vi
+      .spyOn(spacesStore, 'loadGraphPermissions')
+      .mockResolvedValue(undefined)
+    await wrapper.find('.oc-tree-item-toggle').trigger('click')
+    await flushPromises()
+    vi.advanceTimersByTime(1)
+    osFileDragOver(wrapper)
+    loadGraphPermissions.mockClear()
+
+    // e.g. by the Spaces overview, the reloaded spaces come without permissions
+    spacesStore.spaces = [space('Marketing')]
+    await flushPromises()
+    vi.advanceTimersByTime(1)
+    osFileDragOver(wrapper)
 
     expect(wrapper.find('[role="treeitem"]').attributes('aria-expanded')).toBe('true')
     expect(loadGraphPermissions).toHaveBeenCalledExactlyOnceWith(
@@ -136,6 +157,14 @@ describe('SpacesNavTree', () => {
     expect(marketingNode.find('[role="treeitem"]').attributes('aria-expanded')).toBe('false')
   })
 })
+
+// a drag of files of the operating system over the row of the first root
+function osFileDragOver(wrapper: ReturnType<typeof getWrapper>['wrapper']) {
+  const event = new Event('dragover', { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], items: [] } })
+  wrapper.find('.oc-tree-item-row').element.dispatchEvent(event)
+  return event
+}
 
 function getWrapper({
   spaces,

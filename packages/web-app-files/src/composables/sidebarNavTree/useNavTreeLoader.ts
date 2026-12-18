@@ -1,3 +1,4 @@
+import differenceBy from 'lodash-es/differenceBy'
 import {
   dirname,
   HttpError,
@@ -53,7 +54,8 @@ export function useNavTreeLoader() {
   }
 
   // the root of a project space tells via the permissions of its space whether resources can be
-  // dropped into it. those only come with opening the space or with listing its root here.
+  // dropped into it. those only come with opening the space, with listing its root here, or with
+  // a drag onto it.
   function loadSpacePermissions(space: SpaceResource) {
     if (!isProjectSpaceResource(space)) {
       return
@@ -105,11 +107,10 @@ export function useNavTreeLoader() {
   // folders that are gone since the last load, e.g. deleted, renamed or replaced: what was known
   // below them doesn't apply to another folder that shows up at their path later
   function forgetGoneFolders(space: SpaceResource, key: string, folders: Resource[]) {
-    const listed = new Set(folders.map(({ id, path }) => `${id}:${path}`))
-    navTreeStore
-      .getLoadedFolders(key)
-      ?.filter(({ id, path }) => !listed.has(`${id}:${path}`))
-      .forEach(({ path }) => navTreeStore.forgetFolder(getNavTreeNodeKey(space.id, path)))
+    const loaded = navTreeStore.getLoadedFolders(key) ?? []
+    differenceBy(loaded, folders, ({ id, path }) => `${id}:${path}`).forEach(({ path }) => {
+      navTreeStore.forgetFolder(getNavTreeNodeKey(space.id, path))
+    })
   }
 
   // a folder that is gone, e.g. moved or renamed in another tab, collapses and its parent shows
@@ -126,15 +127,18 @@ export function useNavTreeLoader() {
   }
 
   /**
-   * loads a folder again after its subfolders changed, if they got loaded or are loading. a running
-   * load started before the change, the new one replaces it.
+   * loads a folder again after its subfolders changed, if they got loaded or are loading. it waits
+   * until the task that reported the change is done, so a change reported several times in it loads
+   * a folder once. a running load started before the change, the new one replaces it.
    */
   function refreshFolder(space: SpaceResource, path: string) {
     const key = getNavTreeNodeKey(space.id, path)
-    if (navTreeStore.areFoldersKnown(key) || navTreeStore.isLoading(key)) {
-      loadFolders(space, path)
-    }
+    navTreeStore.scheduleRefresh(key, () => {
+      if (navTreeStore.areFoldersKnown(key) || navTreeStore.isLoading(key)) {
+        loadFolders(space, path)
+      }
+    })
   }
 
-  return { loadFolders, refreshFolder }
+  return { loadFolders, refreshFolder, loadSpacePermissions }
 }
