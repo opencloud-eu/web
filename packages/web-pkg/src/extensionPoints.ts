@@ -1,4 +1,9 @@
-import { CustomComponentExtension, ExtensionPoint, ResourceIndicatorExtension } from './composables'
+import {
+  CustomComponent,
+  CustomComponentExtension,
+  ExtensionPoint,
+  ResourceIndicatorExtension
+} from './composables'
 import { computed } from 'vue'
 import { $gettext } from './utils/dummyGettext'
 
@@ -22,6 +27,10 @@ export type ProgressBarProps = {
   updateInterval?: number
 }
 
+export type ProgressBarComponent = CustomComponent<ProgressBarProps>
+
+export type ProgressBarExtension = CustomComponentExtension<ProgressBarComponent>
+
 /**
  * The progress bar the user picked. Its component gets `ProgressBarProps` as props. Apps show it
  * for a progress of their own with `CustomComponentTarget` and hand the props over as its
@@ -33,7 +42,7 @@ export type ProgressBarProps = {
  * top bar. A bar is free to ignore it. A place that keeps room of its own for the bar does not set
  * it.
  */
-export const progressBarExtensionPoint: ExtensionPoint<CustomComponentExtension> = {
+export const progressBarExtensionPoint: ExtensionPoint<ProgressBarExtension> = {
   id: 'app.runtime.global-progress-bar',
   extensionType: 'customComponent',
   multiple: false,

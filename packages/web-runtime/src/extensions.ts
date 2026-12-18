@@ -4,8 +4,8 @@ import AppTokens from './components/Account/AppTokens.vue'
 import {
   AccountExtension,
   AppMenuItemExtension,
-  CustomComponentExtension,
   DefaultProgressBar,
+  defineExtension,
   progressBarExtensionPoint,
   useCapabilityStore,
   useUserStore,
@@ -30,15 +30,13 @@ export const extensions = () => {
       extensionPointIds: [preferencesPanelExtensionPoint.id],
       content: AppTokens
     } as AccountExtension,
-    {
+    defineExtension(progressBarExtensionPoint, {
       id: 'com.github.opencloud-eu.web.runtime.default-progress-bar',
-      type: 'customComponent',
-      extensionPointIds: [progressBarExtensionPoint.id],
       content: markRaw(DefaultProgressBar),
       userPreference: {
         optionLabel: $gettext('Default progress bar')
       }
-    } as CustomComponentExtension,
+    }),
     ...(unref(showCalender)
       ? [
           {
