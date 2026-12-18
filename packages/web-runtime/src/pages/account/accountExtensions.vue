@@ -7,7 +7,7 @@
     <no-content-message
       v-if="!extensionPointsWithUserPreferences.length"
       id="account-extensions-empty"
-      icon="store"
+      img-src="images/illustrations/apps.svg"
     >
       <template #message>
         <span v-text="$gettext('No apps available')" />
