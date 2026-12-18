@@ -16,7 +16,7 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { unref } from 'vue'
 import { extractNameWithoutExtension, Resource } from '@opencloud-eu/web-client'
-import { useCreateFileHandler } from '../composables'
+import { useCreateFileHandler } from '../composables/createFileHandler'
 import { useGettext } from 'vue3-gettext'
 
 export const useActionExtensionCreateFromTemplate = (

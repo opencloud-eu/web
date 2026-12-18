@@ -1,11 +1,3 @@
-import FileDetails from '../../components/SideBar/Details/FileDetails.vue'
-import FileDetailsMultiple from '../../components/SideBar/Details/FileDetailsMultiple.vue'
-import ExifPanel from '../../components/SideBar/Exif/ExifPanel.vue'
-import FileVersions from '../../components/SideBar/Versions/FileVersions.vue'
-import SharesPanel from '../../components/SideBar/Shares/SharesPanel.vue'
-import NoSelection from '../../components/SideBar/NoSelection.vue'
-import TrashNoSelection from '../../components/SideBar/TrashNoSelection.vue'
-import ActivitiesPanel from '../../components/SideBar/ActivitiesPanel.vue'
 import {
   SpaceDetails,
   SpaceDetailsMultiple,
@@ -22,15 +14,40 @@ import {
   useCanListShares,
   useCanListVersions,
   useResourcesStore,
-  useAuthStore
+  useAuthStore,
+  defineLazyComponent
 } from '@opencloud-eu/web-pkg'
 import { isProjectSpaceResource, SpaceResource } from '@opencloud-eu/web-client'
 import { isPublicSpaceResource, Resource } from '@opencloud-eu/web-client'
 import { useGettext } from 'vue3-gettext'
 import { markRaw, unref } from 'vue'
 import { fileSideBarExtensionPoint } from '../../extensionPoints'
-import AudioMetaPanel from '../../components/SideBar/Audio/AudioMetaPanel.vue'
 import { isEmpty } from 'lodash-es'
+
+// Loaded once a panel is shown, so the panels stay out of the app's entry.
+const FileDetails = defineLazyComponent(
+  () => import('../../components/SideBar/Details/FileDetails.vue')
+)
+const FileDetailsMultiple = defineLazyComponent(
+  () => import('../../components/SideBar/Details/FileDetailsMultiple.vue')
+)
+const ExifPanel = defineLazyComponent(() => import('../../components/SideBar/Exif/ExifPanel.vue'))
+const FileVersions = defineLazyComponent(
+  () => import('../../components/SideBar/Versions/FileVersions.vue')
+)
+const SharesPanel = defineLazyComponent(
+  () => import('../../components/SideBar/Shares/SharesPanel.vue')
+)
+const NoSelection = defineLazyComponent(() => import('../../components/SideBar/NoSelection.vue'))
+const TrashNoSelection = defineLazyComponent(
+  () => import('../../components/SideBar/TrashNoSelection.vue')
+)
+const ActivitiesPanel = defineLazyComponent(
+  () => import('../../components/SideBar/ActivitiesPanel.vue')
+)
+const AudioMetaPanel = defineLazyComponent(
+  () => import('../../components/SideBar/Audio/AudioMetaPanel.vue')
+)
 
 export const useSideBarPanels = (): SidebarPanelExtension<SpaceResource, Resource, Resource>[] => {
   const router = useRouter()

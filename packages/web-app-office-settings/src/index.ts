@@ -2,7 +2,6 @@ import { defineWebApplication, SidebarNavExtension, useAbility } from '@openclou
 import translations from 'virtual:l10n/web-app-office-settings'
 import { useGettext } from 'vue3-gettext'
 import { computed } from 'vue'
-import App from './App.vue'
 
 export default defineWebApplication({
   setup() {
@@ -37,7 +36,7 @@ export default defineWebApplication({
       {
         path: '/',
         name: 'office',
-        component: App,
+        component: () => import('./App.vue'),
         beforeEnter: () => {
           if (!canManageFonts()) {
             return { path: '/' }

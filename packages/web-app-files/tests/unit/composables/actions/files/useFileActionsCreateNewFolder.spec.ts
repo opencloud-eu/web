@@ -175,51 +175,53 @@ describe('useFileActionsCreateNewFolder', () => {
   })
 
   describe('createNewFolderModal', () => {
-    it('should show modal', () => {
+    it('should show modal', async () => {
       const space = mock<SpaceResource>({ id: '1' })
-      getWrapper({
-        space,
-        setup: ({ actions }) => {
-          const { dispatchModal } = useModals()
-          unref(actions)[0].handler({ space })
+      const { actions, dispatchModal } = getModalWrapper({ space })
+      await unref(actions)[0].handler({ space })
 
-          expect(dispatchModal).toHaveBeenCalledWith(
-            expect.objectContaining({ customComponent: expect.anything() })
-          )
-        }
-      })
+      expect(dispatchModal).toHaveBeenCalledWith(
+        expect.objectContaining({ customComponent: expect.anything() })
+      )
     })
 
-    it('passes the registered scheme’s creation bits to the modal', () => {
+    it('passes the registered scheme’s creation bits to the modal', async () => {
       const space = mock<SpaceResource>({ id: '1' })
-      getWrapper({
-        space,
-        setup: ({ actions }) => {
-          const { dispatchModal } = useModals()
-          unref(actions)[0].handler({ space })
+      const { actions, dispatchModal } = getModalWrapper({ space })
+      await unref(actions)[0].handler({ space })
 
-          const { customComponentAttrs } = vi.mocked(dispatchModal).mock.calls[0][0]
-          expect(customComponentAttrs().vaultCreation).toBe(vaultCreation)
-        }
-      })
+      const { customComponentAttrs } = vi.mocked(dispatchModal).mock.calls[0][0]
+      expect(customComponentAttrs().vaultCreation).toBe(vaultCreation)
     })
 
-    it('offers no encryption inside a vault', () => {
+    it('offers no encryption inside a vault', async () => {
       const space = mock<SpaceResource>({ id: '1' })
-      getWrapper({
+      const { actions, dispatchModal } = getModalWrapper({
         space,
-        currentFolder: mock<Resource>({ id: '1', path: '/my.vault', isInVault: true }),
-        setup: ({ actions }) => {
-          const { dispatchModal } = useModals()
-          unref(actions)[0].handler({ space })
-
-          const { customComponentAttrs } = vi.mocked(dispatchModal).mock.calls[0][0]
-          expect(customComponentAttrs().vaultCreation).toBeUndefined()
-        }
+        currentFolder: mock<Resource>({ id: '1', path: '/my.vault', isInVault: true })
       })
+      await unref(actions)[0].handler({ space })
+
+      const { customComponentAttrs } = vi.mocked(dispatchModal).mock.calls[0][0]
+      expect(customComponentAttrs().vaultCreation).toBeUndefined()
     })
   })
 })
+
+function getModalWrapper(
+  options: Pick<Parameters<typeof getWrapper>[0], 'space' | 'currentFolder'>
+) {
+  let actions: ReturnType<typeof useFileActionsCreateNewFolder>['actions']
+  let dispatchModal: ReturnType<typeof useModals>['dispatchModal']
+  getWrapper({
+    ...options,
+    setup: (instance) => {
+      actions = instance.actions
+      dispatchModal = useModals().dispatchModal
+    }
+  })
+  return { actions, dispatchModal }
+}
 
 function getWrapper({
   resolveCreateFolder = true,

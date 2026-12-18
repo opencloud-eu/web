@@ -1,10 +1,9 @@
 import { useGettext } from 'vue3-gettext'
-import { defineAsyncComponent, type Component } from 'vue'
+import { type Component } from 'vue'
 import translations from 'virtual:l10n/web-app-text-editor'
 import {
   ApplicationFileExtension,
   ApplicationInformation,
-  AppLoadingSpinner,
   AppWrapperRoute,
   defineWebApplication
 } from '@opencloud-eu/web-pkg'
@@ -219,11 +218,7 @@ export default defineWebApplication({
     const routes = [
       {
         path: '/:driveAliasAndItem(.*)?',
-        component: defineAsyncComponent({
-          loader: () => loadTextEditorRoute(appId),
-          loadingComponent: AppLoadingSpinner,
-          delay: 0
-        }),
+        component: () => loadTextEditorRoute(appId),
         name: 'text-editor',
         meta: {
           authContext: 'hybrid',

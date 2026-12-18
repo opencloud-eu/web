@@ -1,6 +1,13 @@
-import ListComponent from '../../components/Search/List.vue'
-import { SearchFunction, SearchList, SearchResult } from '@opencloud-eu/web-pkg'
+import {
+  defineLazyComponent,
+  SearchFunction,
+  SearchList,
+  SearchResult
+} from '@opencloud-eu/web-pkg'
 import { Component } from 'vue'
+
+// Loaded once the search results are shown, so it stays out of the app's entry.
+const ListComponent = defineLazyComponent(() => import('../../components/Search/List.vue'))
 
 export const searchLimit = 200
 
