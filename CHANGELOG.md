@@ -75,6 +75,8 @@
 
 ### 📦️ Dependencies
 
+- fix(deps): update dependency vue-router to v5.7.4 [[#4875](https://github.com/opencloud-eu/web/pull/4875)]
+- chore(deps): update dependency vue-component-type-helpers to v3.4.3 [[#4874](https://github.com/opencloud-eu/web/pull/4874)]
 - chore(deps): update dependency vue-tsc to v3.4.3 [[#4867](https://github.com/opencloud-eu/web/pull/4867)]
 - fix(deps): update dependency vue-router to v5.7.3 [[#4872](https://github.com/opencloud-eu/web/pull/4872)]
 - chore(deps): update dependency filesize to v11.0.37 [[#4871](https://github.com/opencloud-eu/web/pull/4871)]
