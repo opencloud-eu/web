@@ -66,7 +66,7 @@ const navItems = computed(() => {
       ? [
           {
             key: 'calendar',
-            name: $gettext('Calendar'),
+            name: $gettext('Calendar Setup'),
             route: { name: 'account-calendar' },
             icon: 'calendar',
             active: unref(isAccountCalendarActive),

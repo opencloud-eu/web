@@ -40,7 +40,7 @@ describe('account calendar page', () => {
     await flushPromises()
     await nextTick()
 
-    expect(wrapper.text()).toContain('Calendar')
+    expect(wrapper.text()).toContain('Calendar Setup')
     expect(wrapper.text()).toContain('CalDAV URL')
     expect(wrapper.text()).toContain(
       'Here, you can access your personal calendar for integration with third-party apps like Thunderbird, Apple Calendar, and others.'

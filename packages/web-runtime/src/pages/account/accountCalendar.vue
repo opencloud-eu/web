@@ -3,7 +3,7 @@
     <app-loading-spinner v-if="isCalDavLoading" />
     <template v-else>
       <account-heading
-        :title="$gettext('Calendar')"
+        :title="$gettext('Calendar Setup')"
         :subtitle="
           isCalDavAvailable
             ? $gettext(
