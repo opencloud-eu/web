@@ -10,6 +10,7 @@ import {
   markVaultStatus,
   useClientService,
   useExtensionRegistry,
+  useLoadingService,
   useMessages,
   useModals,
   useResourcesStore,
@@ -17,7 +18,6 @@ import {
   withExtension,
   withoutExtension
 } from '@opencloud-eu/web-pkg'
-import CreateFolderModal from '../../../components/Modals/CreateFolderModal.vue'
 
 export const useFileActionsCreateNewFolder = () => {
   const { showMessage, showErrorMessage } = useMessages()
@@ -30,6 +30,7 @@ export const useFileActionsCreateNewFolder = () => {
 
   const clientService = useClientService()
   const extensionRegistry = useExtensionRegistry()
+  const loadingService = useLoadingService()
 
   // The registered vault extension, or undefined when there is none - which
   // is what hides the encryption switch.
@@ -104,7 +105,12 @@ export const useFileActionsCreateNewFolder = () => {
     }
   }
 
-  const handler = ({ space }: FileActionOptions) => {
+  const handler = async ({ space }: FileActionOptions) => {
+    // lazy, so the modal stays out of the app's entry
+    const { default: CreateFolderModal } = await loadingService.addTask(
+      () => import('../../../components/Modals/CreateFolderModal.vue'),
+      { warnBeforeUnload: false }
+    )
     dispatchModal({
       title: $gettext('Create a new folder'),
       focusTrapInitial: '#create-folder-input',

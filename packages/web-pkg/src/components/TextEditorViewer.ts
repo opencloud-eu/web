@@ -1,4 +1,4 @@
-import { defineAsyncComponent } from 'vue'
+import { defineLazyComponent } from './defineLazyComponent'
 import type TextEditorViewerComponent from '../editor/components/TextEditorViewer.vue'
 
 function loadEditor() {
@@ -21,6 +21,6 @@ export async function preloadTextEditor(): Promise<void> {
  * Read-only editor view. Loaded async, so importing it does not pull the editor
  * (tiptap, prosemirror, highlight.js) into the importing chunk.
  */
-export const TextEditorViewer = defineAsyncComponent(
+export const TextEditorViewer = defineLazyComponent(
   async () => (await loadEditor()).TextEditorViewer
 ) as unknown as typeof TextEditorViewerComponent
