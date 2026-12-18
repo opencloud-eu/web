@@ -5,6 +5,8 @@ export const additionalTranslations = {
   spaceAdmin: $gettext('Space Admin'),
   user: $gettext('User'),
   userLight: $gettext('User Light'),
+  userE2ee: $gettext('User (E2EE)'),
+  userE2eePersonal: $gettext('User (E2EE in personal space)'),
   guest: $gettext('Guest'),
   activities: $gettext('Activities'),
   noActivities: $gettext('No activities'),

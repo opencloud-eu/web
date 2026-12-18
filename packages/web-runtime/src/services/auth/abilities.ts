@@ -60,7 +60,9 @@ export const getAbilities = (
       { action: 'update-all', subject: 'Drive' }
     ],
     'Drives.List.all': [{ action: 'read-all', subject: 'Drive' }],
-    'Drives.ReadWriteProjectQuota.all': [{ action: 'set-quota-all', subject: 'Drive' }]
+    'Drives.ReadWriteProjectQuota.all': [{ action: 'set-quota-all', subject: 'Drive' }],
+    'Vaults.Create.all': [{ action: 'create-all', subject: 'Vault' }],
+    'Vaults.Create.own': [{ action: 'create', subject: 'Vault' }]
   }
 
   return Object.keys(abilities).reduce((acc, permission) => {
