@@ -5,10 +5,14 @@ import type { Editor } from '@tiptap/core'
 import { printEditorContent } from '../../../../src/editor/helpers/print'
 
 const renderMermaidMock = vi.fn()
+const releaseSandboxMock = vi.fn()
 vi.mock('../../../../src/editor/helpers/mermaid', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../../src/editor/helpers/mermaid')>()),
-  renderMermaid: (...args: unknown[]) => renderMermaidMock(...args)
+  renderMermaid: (...args: unknown[]) => renderMermaidMock(...args),
+  retainMermaidSandbox: () => releaseSandboxMock
 }))
+
+const diagram = { src: 'data:image/svg+xml,diagram', style: { width: '200px' } }
 
 function createEditor(content: string): Editor {
   return {
@@ -45,6 +49,13 @@ function createMockWindow(readyState: DocumentReadyState = 'complete') {
   }
 }
 
+/** the mocked print document never loads its images */
+async function loadDiagrams(mockWindow: ReturnType<typeof createMockWindow>) {
+  await vi.waitFor(() => expect(mockWindow.document.body.append).toHaveBeenCalled())
+  const content: HTMLElement = mockWindow.document.body.append.mock.calls[0][0]
+  content.querySelectorAll('img').forEach((image) => image.dispatchEvent(new Event('load')))
+}
+
 describe('printEditorContent', () => {
   let windowOpenSpy: ReturnType<typeof vi.spyOn>
 
@@ -55,6 +66,7 @@ describe('printEditorContent', () => {
   afterEach(() => {
     windowOpenSpy.mockRestore()
     renderMermaidMock.mockReset()
+    releaseSandboxMock.mockReset()
   })
 
   it('embeds editor html in the print document', async () => {
@@ -139,23 +151,70 @@ describe('printEditorContent', () => {
     expect(mockWindow.close).not.toHaveBeenCalled()
   })
 
-  it('prints mermaid code blocks as rendered diagrams', async () => {
+  it('prints mermaid code blocks as images', async () => {
     const mockWindow = createMockWindow()
     windowOpenSpy.mockReturnValue(mockWindow as any)
-    renderMermaidMock.mockResolvedValue('<svg id="diagram"></svg>')
+    renderMermaidMock.mockResolvedValue(diagram)
 
-    await printEditorContent(
+    const printed = printEditorContent(
       createEditor(
         '<pre><code class="language-mermaid">pie\n"A" : 1</code></pre><pre><code class="language-js">x</code></pre>'
       ),
       'My document'
     )
+    await loadDiagrams(mockWindow)
+    await printed
 
     expect(renderMermaidMock).toHaveBeenCalledWith('pie\n"A" : 1')
-    const { innerHTML } = mockWindow.document.body.append.mock.calls[0][0]
-    expect(innerHTML).toContain('<div class="mermaid-diagram"><svg id="diagram"></svg></div>')
-    expect(innerHTML).not.toContain('language-mermaid')
-    expect(innerHTML).toContain('<code class="language-js">x</code>')
+    const content: HTMLElement = mockWindow.document.body.append.mock.calls[0][0]
+    const image = content.querySelector<HTMLImageElement>('.mermaid-diagram > img')
+    expect(image.getAttribute('src')).toBe('data:image/svg+xml,diagram')
+    expect(image.style.width).toBe('200px')
+    expect(content.querySelector('svg')).toBeNull()
+    expect(content.innerHTML).not.toContain('language-mermaid')
+    expect(content.innerHTML).toContain('<code class="language-js">x</code>')
+  })
+
+  it('releases the sandbox after rendering, also if a diagram fails', async () => {
+    const mockWindow = createMockWindow()
+    windowOpenSpy.mockReturnValue(mockWindow as any)
+    let releasedBeforeRendering = true
+    renderMermaidMock.mockImplementation(() => {
+      releasedBeforeRendering = releaseSandboxMock.mock.calls.length > 0
+      return Promise.reject(new Error('Parse error'))
+    })
+
+    await printEditorContent(
+      createEditor('<pre><code class="language-mermaid">invalid</code></pre>'),
+      'My document'
+    )
+
+    expect(releasedBeforeRendering).toBe(false)
+    expect(releaseSandboxMock).toHaveBeenCalledOnce()
+  })
+
+  it('waits for the diagrams to load before printing', async () => {
+    const mockWindow = createMockWindow()
+    windowOpenSpy.mockReturnValue(mockWindow as any)
+    renderMermaidMock.mockResolvedValue(diagram)
+    // the test environment never loads images, but reports them as complete
+    const completeSpy = vi
+      .spyOn(HTMLImageElement.prototype, 'complete', 'get')
+      .mockReturnValue(false)
+
+    const printed = printEditorContent(
+      createEditor('<pre><code class="language-mermaid">pie</code></pre>'),
+      'My document'
+    )
+    await vi.waitFor(() => expect(mockWindow.document.close).toHaveBeenCalled())
+
+    expect(mockWindow.print).not.toHaveBeenCalled()
+
+    await loadDiagrams(mockWindow)
+    await printed
+
+    expect(mockWindow.print).toHaveBeenCalledOnce()
+    completeSpy.mockRestore()
   })
 
   it('prints the code of mermaid diagrams that fail to render', async () => {
@@ -170,22 +229,6 @@ describe('printEditorContent', () => {
 
     const { innerHTML } = mockWindow.document.body.append.mock.calls[0][0]
     expect(innerHTML).toContain('<code class="language-mermaid">invalid</code>')
-  })
-
-  it('passes rendered diagrams on as nodes instead of parsing their html again', async () => {
-    const mockWindow = createMockWindow()
-    windowOpenSpy.mockReturnValue(mockWindow as any)
-    renderMermaidMock.mockResolvedValue('<svg id="diagram"></svg>')
-    const innerHTMLSetter = vi.spyOn(Element.prototype, 'innerHTML', 'set')
-
-    await printEditorContent(
-      createEditor('<p>text</p><pre><code class="language-mermaid">pie</code></pre>'),
-      'My document'
-    )
-
-    // only the diagram itself gets parsed, once
-    expect(innerHTMLSetter.mock.calls).toEqual([['<svg id="diagram"></svg>']])
-    innerHTMLSetter.mockRestore()
   })
 
   it('returns early when window.open fails', async () => {

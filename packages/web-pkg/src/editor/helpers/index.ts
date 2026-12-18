@@ -1,5 +1,5 @@
 export * from './actionState'
 export * from './link'
 export * from './print'
-export * from './mermaid'
+export { mermaidLanguage } from './mermaid'
 export * from './mermaidTemplates'
