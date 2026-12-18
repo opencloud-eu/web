@@ -139,10 +139,10 @@ const routes: readonly RouteRecordRaw[] = [
         meta: { title: $gettext('Apps'), authContext: 'user' }
       },
       {
-        path: 'calendar',
+        path: 'calendar-setup',
         name: locationAccountCalendar.name,
         component: AccountCalendar,
-        meta: { title: $gettext('Calendar') }
+        meta: { title: $gettext('Calendar Setup') }
       },
       {
         path: 'gdpr',

@@ -42,10 +42,10 @@ export const extensions = () => {
           {
             id: 'com.github.opencloud-eu.web.runtime.app-menu-item.Calendar',
             type: 'appMenuItem',
-            label: () => $gettext('Calendar'),
+            label: () => $gettext('Calendar Setup'),
             color: '#0478d4',
             icon: 'calendar',
-            path: '/account/calendar'
+            path: '/account/calendar-setup'
           } as AppMenuItemExtension
         ]
       : [])
