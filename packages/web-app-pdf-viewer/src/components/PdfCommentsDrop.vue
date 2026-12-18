@@ -31,7 +31,7 @@
       v-else
       ref="list"
       raw
-      class="flex max-h-[60vh] flex-col gap-2 overflow-y-auto px-3 pb-3"
+      class="flex max-h-[60dvh] flex-col gap-2 overflow-y-auto px-3 pb-3"
       :class="{ 'pt-3': isMobile }"
     >
       <li v-for="comment in comments" :key="comment.id">

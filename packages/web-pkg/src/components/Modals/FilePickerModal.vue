@@ -94,7 +94,7 @@ useEventListener(window, 'message', [onFilePick, onCancel])
     @apply p-0;
   }
   .file-picker-modal .oc-modal-body-message {
-    @apply m-0 h-[70vh] max-sm:h-full;
+    @apply m-0 h-[70dvh] max-sm:h-full;
   }
 }
 </style>

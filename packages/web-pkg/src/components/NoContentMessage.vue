@@ -56,7 +56,7 @@ const imgSrcWithVersion = computed(() => {
 
 @layer components {
   .no-content-message {
-    height: 65vh;
+    height: 65dvh;
   }
 
   .no-content-message-image :deep(.background-splash) {

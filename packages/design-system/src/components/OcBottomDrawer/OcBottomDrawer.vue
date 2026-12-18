@@ -56,7 +56,7 @@ export interface Props {
   hasFullHeight?: boolean
   /**
    * @docs The maximum height of the bottom drawer element, given as a Tailwind CSS class.
-   * @default 'max-h-[66vh]'
+   * @default 'max-h-[66dvh]'
    */
   maxHeight?: string
 }
@@ -67,7 +67,7 @@ const {
   isDrawerActive = true,
   isFocusTrapActive = true,
   hasFullHeight = false,
-  maxHeight = 'max-h-[66vh]'
+  maxHeight = 'max-h-[66dvh]'
 } = defineProps<Props>()
 
 const { $gettext } = useGettext()

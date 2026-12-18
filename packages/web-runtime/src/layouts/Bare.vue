@@ -1,11 +1,11 @@
 <template>
-  <div class="min-h-screen overflow-y-auto flex flex-col bg-role-surface-container h-full">
+  <div class="min-h-dvh overflow-y-auto flex flex-col bg-role-surface-container h-full">
     <announcement />
-    <h1 class="sr-only" v-text="pageTitle" />
-    <div class="flex grow items-center justify-center">
+    <main id="web-content-main" class="flex grow items-center justify-center">
+      <h1 class="sr-only" v-text="pageTitle" />
       <oc-spinner v-if="pathIsRoot" size="large" :aria-label="$gettext('Loading')" />
       <router-view v-else />
-    </div>
+    </main>
   </div>
 </template>
 

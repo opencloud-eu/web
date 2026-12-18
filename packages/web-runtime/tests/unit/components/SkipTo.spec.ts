@@ -1,4 +1,3 @@
-import { DOMWrapper } from '@vue/test-utils'
 import SkipTo from '../../../src/components/SkipTo.vue'
 import { shallowMount } from '@opencloud-eu/web-test-helpers'
 
@@ -7,30 +6,56 @@ const selectors = {
 }
 
 describe('SkipTo component', () => {
-  const el = document.createElement('div')
-  vi.spyOn(document, 'getElementById').mockReturnValue(el)
-
-  let wrapper: ReturnType<typeof getShallowWrapper>['wrapper']
-  let skipButton: DOMWrapper<Element>
-  beforeEach(() => {
-    wrapper = getShallowWrapper().wrapper
-    skipButton = wrapper.find(selectors.skipButton)
+  afterEach(() => {
+    document.body.innerHTML = ''
   })
 
   it('should render provided text in the slot', () => {
-    expect(skipButton.text()).toEqual('Skip to main')
+    const { wrapper } = getShallowWrapper()
+    expect(wrapper.find(selectors.skipButton).text()).toEqual('Skip to main')
   })
-  it('should call "skipToTarget" method on click', async () => {
-    await skipButton.trigger('click')
-    expect(document.getElementById).toHaveBeenCalled()
+  it('focuses the target element on click', async () => {
+    const target = addTarget()
+    const { wrapper } = getShallowWrapper()
+
+    await wrapper.find(selectors.skipButton).trigger('click')
+
+    expect(document.activeElement).toBe(target)
+    expect(target.getAttribute('tabindex')).toBe('-1')
+    expect(target.scrollIntoView).toHaveBeenCalled()
+  })
+  it('ignores a missing target and finds it once it is added or replaced', async () => {
+    const errorHandler = vi.fn()
+    window.addEventListener('error', errorHandler)
+    const { wrapper } = getShallowWrapper()
+    await wrapper.find(selectors.skipButton).trigger('click')
+    window.removeEventListener('error', errorHandler)
+    expect(errorHandler).not.toHaveBeenCalled()
+
+    const target = addTarget()
+    await wrapper.find(selectors.skipButton).trigger('click')
+    expect(document.activeElement).toBe(target)
+
+    target.remove()
+    const newTarget = addTarget()
+    await wrapper.find(selectors.skipButton).trigger('click')
+    expect(document.activeElement).toBe(newTarget)
   })
 })
+
+function addTarget() {
+  const el = document.createElement('main')
+  el.id = 'web-content-main'
+  el.scrollIntoView = vi.fn()
+  document.body.appendChild(el)
+  return el
+}
 
 function getShallowWrapper() {
   return {
     wrapper: shallowMount(SkipTo, {
       props: {
-        target: ''
+        target: 'web-content-main'
       },
       slots: {
         default: 'Skip to main'

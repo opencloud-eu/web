@@ -206,7 +206,7 @@ useEventListener(window, 'message', [onLocationPick, onCancel])
   }
 
   .oc-modal.save-as-modal .oc-modal-body-message {
-    @apply m-0 h-[70vh] max-sm:h-full;
+    @apply m-0 h-[70dvh] max-sm:h-full;
   }
 }
 </style>
