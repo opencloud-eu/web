@@ -72,6 +72,9 @@
 
 ### 📦️ Dependencies
 
+- fix(deps): update dependency vue-router to v5.7.3 [[#4872](https://github.com/opencloud-eu/web/pull/4872)]
+- chore(deps): update dependency filesize to v11.0.37 [[#4871](https://github.com/opencloud-eu/web/pull/4871)]
+- chore(deps): update node.js to v26.15.1 [[#4868](https://github.com/opencloud-eu/web/pull/4868)]
 - fix(deps): update dependency vue-router to v5.7.2 [[#4862](https://github.com/opencloud-eu/web/pull/4862)]
 - chore(deps): update dependency @pinia/testing to v2.0.3 [[#4860](https://github.com/opencloud-eu/web/pull/4860)]
 - fix(deps): update dependency pinia to v4.1.1 [[#4861](https://github.com/opencloud-eu/web/pull/4861)]
