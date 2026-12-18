@@ -22,7 +22,10 @@
       "default": "./dist/extension-sdk.js",
       "types": "./dist/src/index.d.ts"
     },
-    "./tailwind.css": "./dist/tailwind.css"
+    "./tailwind.css": "./dist/tailwind.css",
+    "./l10n": {
+      "types": "./dist/l10n.d.ts"
+    }
   },
   "scripts": {
     "build": "vite build && vue-tsc --project tsconfig.build.json",

@@ -10,7 +10,7 @@ import vue from '@vitejs/plugin-vue'
 import { ViteUserConfig } from 'vitest/config'
 import { federation } from '@module-federation/vite'
 import { externalModules } from './externalModules'
-import { federationRegistrationClient, manifestPlugin, manifestPath } from './plugins'
+import { federationRegistrationClient, l10nPlugin, manifestPlugin, manifestPath } from './plugins'
 import { deepMerge } from './utils'
 
 const distDir = process.env.OPENCLOUD_EXTENSION_DIST_DIR || 'dist'
@@ -135,6 +135,7 @@ export function defineConfig(overrides: ExtensionConfigOverrides = {}) {
               ]
             : []),
           tailwindcss(),
+          l10nPlugin(),
           manifestPlugin(remoteEntryName, packageJson),
           federationRegistrationClient({
             hostUrl,
