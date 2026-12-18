@@ -12,13 +12,10 @@
         :resource="resource"
         :link="link"
         :is-resource-clickable="isResourceClickable"
-        class="relative"
+        class="oc-resource-icon-link relative"
         :class="{ 'hover:underline': isResourceClickable }"
-        :aria-label="
-          isResourceClickable
-            ? $gettext('Open »%{name}«', { name: resource?.name ?? '' })
-            : undefined
-        "
+        tabindex="-1"
+        aria-hidden="true"
         @click="emitClick"
       >
         <oc-image
@@ -29,15 +26,12 @@
           :data-test-thumbnail-resource-name="resource.name"
           class="rounded-xs size-6 object-cover max-w-fit"
           draggable="false"
-          :aria-label="tooltipLabelIcon"
           alt=""
           decoding="async"
         />
         <resource-icon
           v-else
           v-oc-tooltip="tooltipLabelIcon"
-          :aria-label="tooltipLabelIcon"
-          aria-hidden="true"
           :resource="resource"
           size-class="size-6"
           class="rounded-xs"

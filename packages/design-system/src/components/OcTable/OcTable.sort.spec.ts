@@ -4,7 +4,6 @@ import { SortDir } from '../../helpers'
 
 const ASC = 'ascending'
 const DESC = 'descending'
-const NONE = 'none'
 
 const tableFieldId = {
   name: 'id',
@@ -64,13 +63,18 @@ describe('OcTable.sort', () => {
       }
     })
     const headers = wrapper.findAll('thead th')
-    it('has any [aria-sort] attribute on all sortable column headers', () => {
+    it('lacks an [aria-sort] attribute on sortable column headers without active sorting', () => {
       const sortableFields = tableFields.filter((f) => f.sortable).map((f) => f.name)
       tableFields.forEach((field, index) => {
         if (!sortableFields.includes(field.name)) {
           return
         }
-        expect(headers.at(index).attributes()['aria-sort']).toBeTruthy()
+        expect(headers.at(index).attributes()['aria-sort']).toBeUndefined()
+      })
+    })
+    it('does not override the accessible name of sort buttons', () => {
+      wrapper.findAll('.oc-button-sort').forEach((button) => {
+        expect(button.attributes('aria-label')).toBeUndefined()
       })
     })
     it('lacks an [aria-sort] attribute on non-sortable column headers', () => {
@@ -100,15 +104,15 @@ describe('OcTable.sort', () => {
         }
       ],
       [
-        NONE,
+        'no',
         {
           sortBy: tableFieldResource.name,
           sortDir: SortDir.Asc,
-          ariaSort: NONE
+          ariaSort: undefined
         }
       ]
     ])(
-      'has the correct [aria-sort] = %s attribute according to the active sort direction of the ID column',
+      'has %s [aria-sort] attribute according to the active sort direction of the ID column',
       async (name, { sortBy, sortDir, ariaSort }) => {
         await wrapper.setProps({
           sortBy,

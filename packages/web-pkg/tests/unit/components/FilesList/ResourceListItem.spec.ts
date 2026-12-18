@@ -105,6 +105,26 @@ describe('OcResource', () => {
     expect(wrapper.find('router-link-stub').exists()).toBeFalsy()
   })
 
+  it('keeps the icon link out of the tab order and the accessibility tree', () => {
+    const wrapper = getWrapper({ resource: fileResource, link: { name: 'files-spaces-generic' } })
+
+    const iconLink = wrapper.find('.oc-resource-icon-link')
+    expect(iconLink.attributes('tabindex')).toBe('-1')
+    expect(iconLink.attributes('aria-hidden')).toBe('true')
+    expect(iconLink.attributes('aria-label')).toBeUndefined()
+    expect(
+      wrapper.find('.oc-resource-name-line .oc-resource-link').attributes('tabindex')
+    ).toBeUndefined()
+  })
+
+  it('opens the resource when clicking the icon', async () => {
+    const wrapper = getWrapper({ resource: fileResource })
+
+    await wrapper.find('.oc-resource-icon-link').trigger('click')
+
+    expect(wrapper.emitted('click')).toHaveLength(1)
+  })
+
   it('displays parent folder name default if calculated name is empty', () => {
     const wrapper = getWrapper({
       resource: fileResourceWithoutParentFoldername,

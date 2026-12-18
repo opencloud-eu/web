@@ -142,11 +142,11 @@ const fileIcon = {
   },
   drawio: {
     icon: 'resource-type-drawio',
-    extensions: ['drawio']
+    extensions: ['drawio', 'vsd', 'vsdm', 'vsdx', 'vss', 'vssm', 'vssx', 'vst', 'vstm', 'vstx']
   },
   document: {
     icon: 'resource-type-document',
-    extensions: ['doc', 'docm', 'docx', 'dot', 'dotx', 'lwp', 'odt', 'one', 'vsd', 'wpd']
+    extensions: ['doc', 'docm', 'docx', 'dot', 'dotx', 'lwp', 'odt', 'one', 'wpd']
   },
   ifc: {
     icon: 'resource-type-ifc',

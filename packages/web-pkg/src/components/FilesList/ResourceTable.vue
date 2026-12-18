@@ -26,6 +26,7 @@
     :sort-dir="sortDir"
     :lazy="lazy"
     :scroll-container="scrollContainer"
+    :caption="tableCaption"
     padding-x="medium"
     @highlight="fileContainerClicked({ resource: $event[0], event: $event[1] })"
     @contextmenu-clicked="
@@ -211,11 +212,7 @@
       <slot name="remainingQuota" :resource="item" />
     </template>
     <template #mdate="{ item }">
-      <span
-        v-oc-tooltip="formatDate(item.mdate)"
-        tabindex="0"
-        v-text="formatDateRelative(item.mdate)"
-      />
+      <span v-oc-tooltip="formatDate(item.mdate)" v-text="formatDateRelative(item.mdate)" />
     </template>
     <template #indicators="{ item }">
       <slot name="indicators" :resource="item">
@@ -227,16 +224,11 @@
       </slot>
     </template>
     <template #sdate="{ item }">
-      <span
-        v-oc-tooltip="formatDate(item.sdate)"
-        tabindex="0"
-        v-text="formatDateRelative(item.sdate)"
-      />
+      <span v-oc-tooltip="formatDate(item.sdate)" v-text="formatDateRelative(item.sdate)" />
     </template>
     <template #ddate="{ item }">
       <p
         v-oc-tooltip="formatDate(item.ddate)"
-        tabindex="0"
         class="m-0"
         v-text="formatDateRelative(item.ddate)"
       />
@@ -465,6 +457,9 @@ const {
 } = useFolderLink({ space: ref(space) })
 const { isSticky } = useIsTopBarSticky()
 const { $gettext, $ngettext, current: currentLanguage } = useGettext()
+const tableCaption = computed(() =>
+  resourceType === 'space' ? $gettext('Spaces') : $gettext('Files')
+)
 const { isLocationPicker, isFilePicker } = useEmbedMode()
 const {
   disabledResources,
