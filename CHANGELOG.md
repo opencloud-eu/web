@@ -8,6 +8,7 @@
 
 ### 📈 Enhancement
 
+- feat(extension-sdk): load the translations of an extension per language [[#4865](https://github.com/opencloud-eu/web/pull/4865)]
 - feat: lazy load the views of the remaining built-in apps [[#4863](https://github.com/opencloud-eu/web/pull/4863)]
 - feat: typed custom component extension points [[#4849](https://github.com/opencloud-eu/web/pull/4849)]
 - feat: independent progress bars for apps [[#4845](https://github.com/opencloud-eu/web/pull/4845)]
