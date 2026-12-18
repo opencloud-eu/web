@@ -1,13 +1,13 @@
 import { z } from 'zod'
 
-export const AddressBookRightsSchema = z.object({
+const AddressBookRightsSchema = z.object({
   mayAdmin: z.boolean(),
   mayDelete: z.boolean(),
   mayRead: z.boolean(),
   mayWrite: z.boolean()
 })
 
-export const AddressBookSchema = z.object({
+const AddressBookSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().optional(),
@@ -16,32 +16,29 @@ export const AddressBookSchema = z.object({
   myRights: AddressBookRightsSchema
 })
 
-export const AddressBooksListResponseSchema = z.object({
+const AddressBooksListResponseSchema = z.object({
   accountId: z.string().optional(),
   state: z.string().optional(),
   list: z.array(AddressBookSchema),
   notFound: z.array(z.string()).optional()
 })
 
-export const AddressBooksArrayResponseSchema = z.array(AddressBookSchema)
+const AddressBooksArrayResponseSchema = z.array(AddressBookSchema)
 
-export const AddressBook = AddressBookSchema
 export type AddressBook = z.infer<typeof AddressBookSchema>
-export type AddressBookRights = z.infer<typeof AddressBookRightsSchema>
-export type AddressBooksListResponse = z.infer<typeof AddressBooksListResponseSchema>
 
 // Contact schemas
-export const AddressBookIdsSchema = z.record(z.string(), z.boolean())
-export const KeywordsSchema = z.record(z.string(), z.boolean())
+const AddressBookIdsSchema = z.record(z.string(), z.boolean())
+const KeywordsSchema = z.record(z.string(), z.boolean())
 
-export const AddressComponentSchema = z
+const AddressComponentSchema = z
   .object({
     kind: z.string(),
     value: z.string()
   })
   .loose()
 
-export const ContextsSchema = z.record(z.string(), z.boolean())
+const ContextsSchema = z.record(z.string(), z.boolean())
 
 // Schemas of properties that can be edited keep unknown fields (`loose`), so saving a contact
 // doesn't drop data the web UI doesn't know about.
@@ -53,26 +50,26 @@ export const AddressSchema = z
   })
   .loose()
 
-export const PartialDateSchema = z.object({
+const PartialDateSchema = z.object({
   '@type': z.string().optional(),
   day: z.number().optional(),
   month: z.number().optional(),
   year: z.number().optional()
 })
 
-export const AnniversarySchema = z.object({
+const AnniversarySchema = z.object({
   date: PartialDateSchema.optional(),
   kind: z.string().optional()
 })
 
-export const EmailSchema = z
+const EmailSchema = z
   .object({
     address: z.string(),
     contexts: ContextsSchema.optional()
   })
   .loose()
 
-export const MediaSchema = z.object({
+const MediaSchema = z.object({
   blobId: z.string().optional(),
   uri: z.string().optional(),
   contexts: ContextsSchema.optional(),
@@ -80,7 +77,7 @@ export const MediaSchema = z.object({
   mediaType: z.string().optional()
 })
 
-export const NameComponentSchema = z
+const NameComponentSchema = z
   .object({
     kind: z.string(),
     value: z.string()
@@ -97,18 +94,18 @@ export const NameSchema = z
   })
   .loose()
 
-export const NicknameSchema = z
+const NicknameSchema = z
   .object({
     name: z.string(),
     contexts: ContextsSchema.optional()
   })
   .loose()
 
-export const NoteAuthorSchema = z.object({
+const NoteAuthorSchema = z.object({
   name: z.string().optional()
 })
 
-export const NoteSchema = z
+const NoteSchema = z
   .object({
     author: NoteAuthorSchema.optional(),
     created: z.string().optional(),
@@ -116,14 +113,14 @@ export const NoteSchema = z
   })
   .loose()
 
-export const OnlineServiceSchema = z.object({
+const OnlineServiceSchema = z.object({
   service: z.string().optional(),
   uri: z.string().optional(),
   user: z.string().optional(),
   contexts: ContextsSchema.optional()
 })
 
-export const LinkSchema = z
+const LinkSchema = z
   .object({
     uri: z.string(),
     kind: z.string().optional(),
@@ -132,13 +129,13 @@ export const LinkSchema = z
   })
   .loose()
 
-export const OrganizationUnitSchema = z
+const OrganizationUnitSchema = z
   .object({
     name: z.string()
   })
   .loose()
 
-export const OrganizationSchema = z
+const OrganizationSchema = z
   .object({
     // JSContact allows organizations with units only
     name: z.string().optional(),
@@ -146,7 +143,7 @@ export const OrganizationSchema = z
   })
   .loose()
 
-export const PhoneSchema = z
+const PhoneSchema = z
   .object({
     number: z.string(),
     contexts: ContextsSchema.optional(),
@@ -154,24 +151,24 @@ export const PhoneSchema = z
   })
   .loose()
 
-export const PreferredLanguageSchema = z.object({
+const PreferredLanguageSchema = z.object({
   language: z.string(),
   pref: z.number().optional(),
   contexts: ContextsSchema.optional()
 })
 
-export const RelationSchema = z.record(z.string(), z.boolean())
+const RelationSchema = z.record(z.string(), z.boolean())
 
-export const RelatedToSchema = z.object({
+const RelatedToSchema = z.object({
   relation: RelationSchema.optional()
 })
 
-export const SpeakToAsSchema = z.object({
+const SpeakToAsSchema = z.object({
   grammaticalGender: z.string().optional(),
   pronouns: z.string().optional()
 })
 
-export const TitleSchema = z
+const TitleSchema = z
   .object({
     name: z.string(),
     kind: z.string().optional(),
@@ -208,7 +205,7 @@ export const ContactSchema = z.object({
   titles: z.record(z.string(), TitleSchema).optional()
 })
 
-export const ContactSearchResultsSchema = z.object({
+const ContactSearchResultsSchema = z.object({
   results: z.array(ContactSchema),
   canCalculateChanges: z.boolean().optional(),
   position: z.number().optional(),
@@ -216,25 +213,18 @@ export const ContactSearchResultsSchema = z.object({
   total: z.number().optional()
 })
 
-export const ContactListResponseSchema = z.object({
+const ContactListResponseSchema = z.object({
   accountId: z.string().optional(),
   state: z.string().optional(),
   list: z.array(ContactSchema),
   notFound: z.array(z.string()).optional()
 })
 
-export const ContactsArrayResponseSchema = z.array(ContactSchema)
+const ContactsArrayResponseSchema = z.array(ContactSchema)
 
-export const Contact = ContactSchema
 export type Contact = z.infer<typeof ContactSchema>
 export type ContactName = z.infer<typeof NameSchema>
-export type ContactEmail = z.infer<typeof EmailSchema>
-export type ContactPhone = z.infer<typeof PhoneSchema>
 export type ContactAddress = z.infer<typeof AddressSchema>
-export type ContactOrganization = z.infer<typeof OrganizationSchema>
-export type ContactMedia = z.infer<typeof MediaSchema>
-export type ContactSearchResults = z.infer<typeof ContactSearchResultsSchema>
-export type ContactListResponse = z.infer<typeof ContactListResponseSchema>
 
 export const parseAddressBooksResponse = (data: unknown): AddressBook[] => {
   const listResponse = AddressBooksListResponseSchema.safeParse(data)

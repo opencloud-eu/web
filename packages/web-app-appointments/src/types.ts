@@ -24,21 +24,18 @@ export const CalendarEventParticipantSchema = z.object({
   roles: z.record(z.string(), z.boolean()).nullish()
 })
 
-export const CalendarEventLocationSchema = z.object({
+const CalendarEventLocationSchema = z.object({
   name: optionalString
 })
 
 export const RecurrenceRuleSchema = z.union([z.string(), z.record(z.string(), z.unknown())])
 
-export const CalendarEventParticipantsSchema = z.union([
+const CalendarEventParticipantsSchema = z.union([
   z.array(CalendarEventParticipantSchema),
   z.record(z.string(), CalendarEventParticipantSchema)
 ])
 
-export const CalendarEventAlertsSchema = z.union([
-  z.array(z.unknown()),
-  z.record(z.string(), z.unknown())
-])
+const CalendarEventAlertsSchema = z.union([z.array(z.unknown()), z.record(z.string(), z.unknown())])
 
 export const CalendarEventSchema = z.object({
   id: z.string(),
@@ -74,14 +71,14 @@ export const CalendarEventSchema = z.object({
   useDefaultAlerts: optionalBoolean
 })
 
-export const CalendarEventListResponseSchema = z.object({
+const CalendarEventListResponseSchema = z.object({
   accountId: z.string().optional(),
   state: z.string().optional(),
   list: z.array(CalendarEventSchema),
   notFound: z.array(z.string()).optional()
 })
 
-export const CalendarEventSearchResultsSchema = z
+const CalendarEventSearchResultsSchema = z
   .object({
     results: z.array(CalendarEventSchema).optional().default([]),
     canCalculateChanges: optionalBoolean,
@@ -100,7 +97,7 @@ export const CalendarEventSearchResultsSchema = z
     { message: 'Not a calendar event query response' }
   )
 
-export const CalendarEventsArrayResponseSchema = z.array(CalendarEventSchema)
+const CalendarEventsArrayResponseSchema = z.array(CalendarEventSchema)
 
 export const CalendarSchema = z.object({
   id: optionalString,
@@ -117,22 +114,21 @@ export const CalendarSchema = z.object({
     .transform((value) => value ?? undefined)
 })
 
-export const CalendarListResponseSchema = z.object({
+const CalendarListResponseSchema = z.object({
   accountId: z.string().optional(),
   state: z.string().optional(),
   list: z.array(CalendarSchema),
   notFound: z.array(z.string()).optional()
 })
 
-export const CalendarObjectResponseSchema = z.object({
+const CalendarObjectResponseSchema = z.object({
   calendars: z.record(z.string(), CalendarSchema)
 })
 
-export const CalendarsArrayResponseSchema = z.array(CalendarSchema)
+const CalendarsArrayResponseSchema = z.array(CalendarSchema)
 
 export type CalendarEvent = z.infer<typeof CalendarEventSchema>
 export type CalendarEventParticipant = z.infer<typeof CalendarEventParticipantSchema>
-export type CalendarEventListResponse = z.infer<typeof CalendarEventListResponseSchema>
 export type RawCalendar = z.infer<typeof CalendarSchema>
 
 export type AppointmentParticipant = {

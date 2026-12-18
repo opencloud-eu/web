@@ -4,7 +4,7 @@ import type { Action, ActionOptions, KeyboardActions, Message } from '@opencloud
 import { isMacOs, Key, Modifier, useKeyboardActions, useMessages } from '@opencloud-eu/web-pkg'
 
 // messages offering an undo close after this time (in seconds), the undo shortcut is removed along with them
-export const undoMessageTimeout = 7
+const undoMessageTimeout = 7
 
 export type UndoMessageOptions = Pick<Message, 'timeout' | 'actions' | 'actionOptions'>
 
