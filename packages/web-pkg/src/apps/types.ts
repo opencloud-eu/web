@@ -117,6 +117,12 @@ export interface ApplicationFileExtension {
   routeName?: string
   secureView?: boolean
   /**
+   * Whether the app can open files that are still being processed (e.g. scanned for viruses),
+   * read-only until that is finished. The files list lets users open such files only if this app is
+   * their default.
+   */
+  canOpenWhileProcessing?: boolean
+  /**
    * Narrows the matching resources the app is offered for, e.g. to those with a server preview.
    * Also decides whether the app wrapper loads a resource opened directly via the app route, so it
    * must only rely on data `getFileInfo` returns.
