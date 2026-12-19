@@ -199,7 +199,7 @@ services:
       - ${OC_WEB_CONFIG:-./dev/docker/opencloud.web-federated.config.json}:/web/config.json:ro
 
   collabora:
-    image: collabora/code:26.04.6.2.1
+    image: collabora/code:26.04.7.1.1
     environment:
       aliasgroup1: ${OC_URL:-https://host.docker.internal:9200}
       aliasgroup2: https://oc.opencloud.test:10200
