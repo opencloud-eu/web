@@ -76,7 +76,7 @@ const {
   name,
   accessibleLabel = '',
   background = 'var(--oc-role-secondary)',
-  icon,
+  icon = undefined,
   iconColor = 'var(--oc-role-on-secondary)',
   iconFillType = 'fill',
   iconSize = 'small',

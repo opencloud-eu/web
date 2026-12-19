@@ -108,9 +108,9 @@ export interface Props {
 
 const {
   disabled = false,
-  generatePasswordMethod,
+  generatePasswordMethod = undefined,
   hasError = false,
-  passwordPolicy,
+  passwordPolicy = undefined,
   value = '',
   teleportId = ''
 } = defineProps<Props>()

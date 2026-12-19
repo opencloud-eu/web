@@ -1,10 +1,9 @@
 import { SpaceResource } from '../helpers'
-import { WebDavOptions } from './types'
 import { urlJoin } from '../utils'
 import { DAV, DAVRequestOptions } from './client'
 import { getWebDavPath } from './utils'
 
-export const RestoreFileVersionFactory = (dav: DAV, options: WebDavOptions) => {
+export const RestoreFileVersionFactory = (dav: DAV) => {
   return {
     restoreFileVersion(
       space: SpaceResource,

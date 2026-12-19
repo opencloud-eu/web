@@ -1,6 +1,5 @@
 import { SpaceResource } from '../helpers'
 import { GetFileInfoFactory } from './getFileInfo'
-import { WebDavOptions } from './types'
 import { DAV, DAVRequestOptions } from './client'
 import { getWebDavPath } from './utils'
 
@@ -15,8 +14,7 @@ type PutFileContentsOptions = {
 
 export const PutFileContentsFactory = (
   dav: DAV,
-  getFileInfoFactory: ReturnType<typeof GetFileInfoFactory>,
-  options: WebDavOptions
+  getFileInfoFactory: ReturnType<typeof GetFileInfoFactory>
 ) => {
   return {
     async putFileContents(

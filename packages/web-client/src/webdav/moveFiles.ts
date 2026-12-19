@@ -1,9 +1,8 @@
 import { SpaceResource } from '../helpers'
-import { WebDavOptions } from './types'
 import { DAV, DAVRequestOptions } from './client'
 import { getWebDavPath } from './utils'
 
-export const MoveFilesFactory = (dav: DAV, options: WebDavOptions) => {
+export const MoveFilesFactory = (dav: DAV) => {
   return {
     moveFiles(
       sourceSpace: SpaceResource,

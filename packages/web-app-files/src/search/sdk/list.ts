@@ -7,7 +7,9 @@ import {
 import { Component } from 'vue'
 
 // Loaded once the search results are shown, so it stays out of the app's entry.
-const ListComponent = defineLazyComponent(() => import('../../components/Search/List.vue'))
+const ListComponent = defineLazyComponent(
+  () => import('../../components/Search/SearchResultList.vue')
+)
 
 export const searchLimit = 200
 

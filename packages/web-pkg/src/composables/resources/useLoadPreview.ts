@@ -103,7 +103,7 @@ export const useLoadPreview = (viewMode?: Ref<string>) => {
   })
 
   const loadPreview = async (options: LoadPreviewOptions) => {
-    const { resource, cancelRunning, updateStore = true } = options
+    const { resource, cancelRunning } = options
     if (cancelRunning) {
       cancelTasks()
     }

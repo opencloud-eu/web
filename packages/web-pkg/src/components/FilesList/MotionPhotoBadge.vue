@@ -41,7 +41,7 @@ const {
   muted = false,
   loading = false,
   icon = 'play-circle',
-  label: labelProp,
+  label: labelProp = undefined,
   loadingLabel: loadingLabelProp = undefined
 } = defineProps<{
   sizeClass?: string

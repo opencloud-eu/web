@@ -1,5 +1,5 @@
 import { nextTick, reactive } from 'vue'
-import Users from '../../../src/views/Users.vue'
+import UsersView from '../../../src/views/UsersView.vue'
 import { ItemFilter, OptionsConfig, useAppDefaults } from '@opencloud-eu/web-pkg'
 import { mock, mockDeep } from 'vitest-mock-extended'
 import {
@@ -714,7 +714,7 @@ function getMountedWrapper({
 
   return {
     mocks,
-    wrapper: mountType(Users, {
+    wrapper: mountType(UsersView, {
       global: {
         plugins: [
           ...defaultPlugins({

@@ -1,13 +1,13 @@
 import App from './App.vue'
-import Favorites from './views/Favorites.vue'
+import Favorites from './views/FavoritesView.vue'
 import FilesDrop from './views/FilesDrop.vue'
 import GuestSharedWithMe from './views/shares/GuestSharedWithMe.vue'
 import SharedWithMe from './views/shares/SharedWithMe.vue'
 import SharedWithOthers from './views/shares/SharedWithOthers.vue'
 import SharedViaLink from './views/shares/SharedViaLink.vue'
 import SpaceDriveResolver from './views/spaces/DriveResolver.vue'
-import SpaceProjects from './views/spaces/Projects.vue'
-import TrashOverview from './views/trash/Overview.vue'
+import SpaceProjects from './views/spaces/ProjectsView.vue'
+import TrashOverview from './views/trash/TrashOverview.vue'
 import translations from 'virtual:l10n/web-app-files'
 import {
   AppNavigationItem,
@@ -25,7 +25,7 @@ import { extensions } from './extensions'
 import { buildRoutes } from '@opencloud-eu/web-pkg'
 
 // dirty: importing view from other extension within project
-import SearchResults from '../../web-app-search/src/views/List.vue'
+import SearchResults from '../../web-app-search/src/views/SearchListView.vue'
 import { isPersonalSpaceResource } from '@opencloud-eu/web-client'
 import { markRaw, Ref, unref } from 'vue'
 import { extensionPoints } from './extensionPoints'

@@ -93,7 +93,7 @@ const {
   label,
   disabled = false,
   id = uniqueId('oc-checkbox-'),
-  option,
+  option = undefined,
   labelHidden = false,
   size = 'medium'
 } = defineProps<Props>()

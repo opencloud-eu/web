@@ -1,6 +1,6 @@
 import translations from 'virtual:l10n/web-app-contacts'
 import { useGettext } from 'vue3-gettext'
-import Contacts from './views/Contacts.vue'
+import Contacts from './views/ContactsView.vue'
 import LayoutContainer from './LayoutContainer.vue'
 
 import { defineWebApplication } from '@opencloud-eu/web-pkg'

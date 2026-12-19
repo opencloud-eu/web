@@ -58,8 +58,8 @@ export interface Props {
 const {
   id = uniqueId('oc-textarea-'),
   label,
-  errorMessage,
-  descriptionMessage,
+  errorMessage = undefined,
+  descriptionMessage = undefined,
   fixMessageLine = false
 } = defineProps<Props>()
 const model = defineModel<string>({ default: '' })

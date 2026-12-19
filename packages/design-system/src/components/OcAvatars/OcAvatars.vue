@@ -110,9 +110,9 @@ export interface Props {
 
 const {
   items,
-  accessibleDescription,
+  accessibleDescription = undefined,
   isTooltipDisplayed = false,
-  maxDisplayed,
+  maxDisplayed = undefined,
   stacked = false,
   gapSize = 'xsmall',
   iconSize = 'small',

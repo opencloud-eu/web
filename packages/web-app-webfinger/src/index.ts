@@ -2,7 +2,7 @@ import { useGettext } from 'vue3-gettext'
 import translations from 'virtual:l10n/web-app-webfinger'
 import { defineWebApplication } from '@opencloud-eu/web-pkg'
 import { RouteRecordRaw } from 'vue-router'
-import Resolve from './views/Resolve.vue'
+import Resolve from './views/ResolveView.vue'
 
 export default defineWebApplication({
   setup() {

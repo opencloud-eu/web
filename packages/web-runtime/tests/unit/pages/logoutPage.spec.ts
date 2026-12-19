@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { useRouteQuery } from '@opencloud-eu/web-pkg'
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
-import Logout from '../../../src/pages/logout.vue'
+import LogoutPage from '../../../src/pages/logoutPage.vue'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<any>()),
@@ -42,7 +42,7 @@ function getWrapper(query: Record<string, string> = {}) {
 
   return {
     mocks,
-    wrapper: mount(Logout, {
+    wrapper: mount(LogoutPage, {
       global: {
         plugins: [...defaultPlugins()],
         mocks,

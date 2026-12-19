@@ -29,7 +29,7 @@ export interface Props {
   scrollContainer?: Element
 }
 
-const { lazy, scrollContainer } = defineProps<Props>()
+const { lazy = undefined, scrollContainer = undefined } = defineProps<Props>()
 
 const emit = defineEmits([
   'contextmenu',

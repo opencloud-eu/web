@@ -102,7 +102,7 @@ describe('CreateFolderModal', () => {
   })
 
   describe('two-step flow', () => {
-    it('creates in one step when encryption is off, with no back button', async () => {
+    it('creates in one step when encryption is off, with no back button', () => {
       const { wrapper } = getWrapper()
 
       expect(primary(wrapper).text()).toBe('Create')

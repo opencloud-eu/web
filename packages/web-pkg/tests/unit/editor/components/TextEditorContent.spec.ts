@@ -12,7 +12,7 @@ vi.mock('@tiptap/vue-3', async (importOriginal) => {
     ...actual,
     EditorContent: defineComponent({
       name: 'EditorContent',
-      props: { editor: { type: Object, required: false } },
+      props: { editor: { type: Object, required: false, default: undefined } },
       template: '<div class="mock-editor-content" />'
     })
   }
@@ -27,7 +27,7 @@ vi.mock('@tiptap/vue-3/menus', () => ({
 vi.mock('@tiptap/extension-drag-handle-vue-3', () => ({
   DragHandle: defineComponent({
     name: 'DragHandle',
-    props: { editor: { type: Object, required: false } },
+    props: { editor: { type: Object, required: false, default: undefined } },
     emits: ['node-change'],
     template: '<div class="mock-drag-handle"><slot /></div>'
   })

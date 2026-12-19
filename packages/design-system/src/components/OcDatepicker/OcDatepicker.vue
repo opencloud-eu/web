@@ -63,10 +63,10 @@ export interface Emits {
 
 const {
   label,
-  currentDate,
+  currentDate = undefined,
   isClearable = true,
-  minDate,
-  maxDate,
+  minDate = undefined,
+  maxDate = undefined,
   isDark = false,
   requiredMark = false
 } = defineProps<Props>()

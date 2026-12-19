@@ -11,7 +11,7 @@ vi.mock('../../../../src/editor/composables', () => ({
 vi.mock('../../../../src/editor/components/TextEditorContent.vue', () => ({
   default: defineComponent({
     name: 'TextEditorContent',
-    props: { editor: { type: Object, required: false } },
+    props: { editor: { type: Object, required: false, default: undefined } },
     template: '<div class="mock-editor-content" />'
   })
 }))

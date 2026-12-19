@@ -1,9 +1,8 @@
 import { urlJoin } from '../utils'
 import { SpaceResource } from '../helpers'
-import { WebDavOptions } from './types'
 import { DAV, DAVRequestOptions, DavPropertyRecord } from './client'
 
-export const SetPropertiesFactory = (dav: DAV, options: WebDavOptions) => {
+export const SetPropertiesFactory = (dav: DAV) => {
   return {
     /**
      * Write WebDAV properties onto a resource via PROPPATCH.

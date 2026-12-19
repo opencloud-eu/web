@@ -68,7 +68,7 @@ export interface Slots {
 
 const {
   tag = 'div',
-  title,
+  title = undefined,
   titleTag = 'h2',
   headerClass = '',
   bodyClass = '',

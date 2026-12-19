@@ -92,8 +92,8 @@ export interface Slots {
 
 const {
   title,
-  errorLogContent,
-  message,
+  errorLogContent = undefined,
+  message = undefined,
   status = 'passive',
   timeout = 5,
   showInfoIcon = true

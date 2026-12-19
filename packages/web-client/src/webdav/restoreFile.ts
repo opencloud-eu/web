@@ -1,9 +1,8 @@
 import { isPublicSpaceResource, SpaceResource } from '../helpers'
-import { WebDavOptions } from './types'
 import { urlJoin } from '../utils'
 import { DAV, DAVRequestOptions } from './client'
 
-export const RestoreFileFactory = (dav: DAV, options: WebDavOptions) => {
+export const RestoreFileFactory = (dav: DAV) => {
   return {
     restoreFile(
       space: SpaceResource,

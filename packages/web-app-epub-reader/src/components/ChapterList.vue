@@ -51,7 +51,7 @@ import { ComponentPublicInstance, computed, nextTick, ref, unref, useTemplateRef
 import type { Chapter } from '../types'
 import { useGettext } from 'vue3-gettext'
 
-const { chapters, currentChapter } = defineProps<{
+const { chapters, currentChapter = undefined } = defineProps<{
   chapters: Chapter[]
   currentChapter?: Chapter
 }>()

@@ -53,7 +53,7 @@ export const webdav = (
     dav.extraProps.push(name)
   }
 
-  const pathForFileIdFactory = GetPathForFileIdFactory(dav, options)
+  const pathForFileIdFactory = GetPathForFileIdFactory(dav)
   const { getPathForFileId } = pathForFileIdFactory
 
   const listFilesFactory = ListFilesFactory(dav, pathForFileIdFactory, options)
@@ -62,10 +62,10 @@ export const webdav = (
   const getFileInfoFactory = GetFileInfoFactory(listFilesFactory, options)
   const { getFileInfo } = getFileInfoFactory
 
-  const { createFolder } = CreateFolderFactory(dav, getFileInfoFactory, options)
+  const { createFolder } = CreateFolderFactory(dav, getFileInfoFactory)
   const getFileContentsFactory = GetFileContentsFactory(dav, options)
   const { getFileContents } = getFileContentsFactory
-  const { putFileContents } = PutFileContentsFactory(dav, getFileInfoFactory, options)
+  const { putFileContents } = PutFileContentsFactory(dav, getFileInfoFactory)
 
   const { getFileUrl, revokeUrl } = GetFileUrlFactory(
     dav,
@@ -76,19 +76,19 @@ export const webdav = (
   const { getPublicFileUrl } = GetPublicFileUrlFactory(dav, options)
   const { getPublicLinkSignature } = GetPublicLinkSignatureFactory(dav, options)
 
-  const { copyFiles } = CopyFilesFactory(dav, options)
-  const { moveFiles } = MoveFilesFactory(dav, options)
+  const { copyFiles } = CopyFilesFactory(dav)
+  const { moveFiles } = MoveFilesFactory(dav)
 
-  const { deleteFile } = DeleteFileFactory(dav, options)
-  const { restoreFile } = RestoreFileFactory(dav, options)
+  const { deleteFile } = DeleteFileFactory(dav)
+  const { restoreFile } = RestoreFileFactory(dav)
 
-  const { listFileVersions } = ListFileVersionsFactory(dav, options)
-  const { restoreFileVersion } = RestoreFileVersionFactory(dav, options)
+  const { listFileVersions } = ListFileVersionsFactory(dav)
+  const { restoreFileVersion } = RestoreFileVersionFactory(dav)
 
-  const { clearTrashBin } = ClearTrashBinFactory(dav, options)
+  const { clearTrashBin } = ClearTrashBinFactory(dav)
 
-  const { setFavorite } = SetFavoriteFactory(dav, options)
-  const { setProperties } = SetPropertiesFactory(dav, options)
+  const { setFavorite } = SetFavoriteFactory(dav)
+  const { setProperties } = SetPropertiesFactory(dav)
 
   return {
     copyFiles,

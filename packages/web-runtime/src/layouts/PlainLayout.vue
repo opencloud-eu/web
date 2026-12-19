@@ -11,7 +11,7 @@
 import { computed, unref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { useRouteMeta } from '@opencloud-eu/web-pkg'
-import Announcement from '../components/Announcement.vue'
+import Announcement from '../components/AnnouncementBanner.vue'
 import PlainShell from '../components/PlainShell.vue'
 
 const { $gettext } = useGettext()
