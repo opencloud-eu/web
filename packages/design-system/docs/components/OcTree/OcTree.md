@@ -80,6 +80,8 @@ The tree takes the type of the nodes from `data`: the keys, the functions, the e
 
 With `multiple` the user selects several nodes: one more or less with `Ctrl` or `Meta`, all shown nodes up to a node with `Shift`. `selected` is a list of ids then, in the order of the tree. A range starts at the node selected last, or at the first selected node once that one isn't selected any more, e.g. because `selected` got replaced. `select` and `deselect` tell about every node whose selection the user changed, in the order of the tree.
 
+Here the selected fruits can be dragged into another basket together. A fruit that isn't selected gets dragged on its own.
+
 ::: livecode {path=/components/OcTree/multiple.vue}
 <<< @/components/OcTree/multiple.vue
 :::
