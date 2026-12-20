@@ -655,10 +655,5 @@ watch(
   #files-global-search .oc-search-input {
     @apply inline sm:block transition-none bg-role-surface;
   }
-
-  #files-global-search-options .preview-component button,
-  #files-global-search-options .preview-component a {
-    @apply p-0 w-auto gap-0;
-  }
 }
 </style>

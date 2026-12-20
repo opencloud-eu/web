@@ -1,5 +1,5 @@
 <template>
-  <div class="min-w-0 max-w-full">
+  <div class="resource-preview min-w-0 max-w-full">
     <resource-list-item
       ref="resourceListItem"
       :resource="resource"
@@ -167,3 +167,13 @@ onMounted(() => {
   }
 })
 </script>
+<style>
+@reference '@opencloud-eu/design-system/tailwind';
+
+@layer utilities {
+  .resource-preview .oc-resource button,
+  .resource-preview .oc-resource a {
+    @apply p-0 w-auto gap-0;
+  }
+}
+</style>
