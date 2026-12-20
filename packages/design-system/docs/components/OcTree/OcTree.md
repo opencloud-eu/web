@@ -18,6 +18,14 @@ Given `data`, the tree renders the items from it and keeps their state, see [Ren
 
 See [OcTreeItem](./OcTreeItem) for the properties, events and slots of an item.
 
+The row of an item is indented by its level. `--oc-tree-item-indent` holds that indentation, for anything drawn in the row that should start where its content does, e.g. a line above it:
+
+```css
+.my-tree-row::before {
+  inset-inline: var(--oc-tree-item-indent) 0;
+}
+```
+
 ### Keyboard
 
 | Key           | Action                                                                               |

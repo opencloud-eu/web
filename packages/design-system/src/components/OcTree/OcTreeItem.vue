@@ -6,7 +6,7 @@
       v-bind="$attrs"
       class="oc-tree-item-row flex min-h-[32px] items-center gap-0.5 rounded-sm mb-0.5 pe-2"
       :class="rowClass"
-      :style="{ paddingInlineStart: indent }"
+      :style="{ '--oc-tree-item-indent': indent, paddingInlineStart: 'var(--oc-tree-item-indent)' }"
       v-on="dropListeners"
       @dragenter="dragOverExpandListeners.dragenter"
       @dragover="dragOverExpandListeners.dragover"
