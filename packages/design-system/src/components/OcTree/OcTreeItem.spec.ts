@@ -38,6 +38,12 @@ describe('OcTreeItem', () => {
     const wrapper = getWrapper({ props: { level: 1 } })
     expect(wrapper.find(selectors.row).attributes('style')).toContain('min(28px')
   })
+  it('tells its indentation to what is drawn in its row', () => {
+    const wrapper = getWrapper({ props: { level: 1 } })
+    const { style } = wrapper.find(selectors.row).element as HTMLElement
+    expect(style.getPropertyValue('--oc-tree-item-indent')).toContain('min(28px')
+    expect(style.paddingInlineStart).toBe('var(--oc-tree-item-indent)')
+  })
   it('applies attributes and listeners to the row and exposes it', async () => {
     const onDragstart = vi.fn()
     const wrapper = getWrapper({ attrs: { draggable: 'true', class: 'custom', onDragstart } })
