@@ -36,7 +36,7 @@ interface Basket {
 
 type Node = Basket | Fruit
 
-const baskets = ref<Basket[]>([
+const baskets = ref<Node[]>([
   { name: 'Apples', fruits: [{ name: 'Boskoop' }, { name: 'Elstar' }, { name: 'Gala' }] },
   { name: 'Pears', fruits: [{ name: 'Conference' }, { name: 'Williams' }] },
   { name: 'Mixed fruits', fruits: [] }
@@ -55,6 +55,7 @@ function tell(event: string) {
 
 function getSelectedFruits() {
   return unref(baskets)
+    .filter(isBasket)
     .flatMap(({ fruits }) => fruits)
     .filter(({ name }) => unref(selected).includes(name))
 }
@@ -85,9 +86,11 @@ const getItemProps: TreeItemPropsGetter<Node> = (node) => {
         isAllowed: () => unref(dragged).some((fruit) => !node.fruits.includes(fruit)),
         handler: (event: DragEvent, context?: { expand?: () => void }) => {
           const moving = unref(dragged)
-          unref(baskets).forEach((basket) => {
-            basket.fruits = basket.fruits.filter((fruit) => !moving.includes(fruit))
-          })
+          unref(baskets)
+            .filter(isBasket)
+            .forEach((basket) => {
+              basket.fruits = basket.fruits.filter((fruit) => !moving.includes(fruit))
+            })
           node.fruits.push(...moving)
           context?.expand?.()
         }
