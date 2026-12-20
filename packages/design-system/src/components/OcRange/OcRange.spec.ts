@@ -58,6 +58,25 @@ describe('OcRange', () => {
     expect(wrapper.find(rangeSelector).attributes('class')).toContain('grow')
   })
 
+  it('stands upright if vertical', () => {
+    const wrapper = mount(OcRange, {
+      props: {
+        label: 'Range input',
+        min: 0,
+        max: 10,
+        vertical: true,
+        inlineLabel: true
+      }
+    })
+
+    expect(wrapper.classes()).toContain('flex-col')
+    expect(wrapper.classes()).toContain('h-full')
+    const range = wrapper.find(rangeSelector)
+    expect(range.attributes('class')).toContain('[writing-mode:vertical-lr]')
+    expect(range.attributes('class')).toContain('[direction:rtl]')
+    expect(range.attributes('class')).not.toContain('h-1.5')
+  })
+
   it('renders the provided label for the input', () => {
     const wrapper = mount(OcRange, {
       props: {

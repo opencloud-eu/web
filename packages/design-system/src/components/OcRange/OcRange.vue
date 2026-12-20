@@ -1,8 +1,9 @@
 <template>
   <span
-    class="oc-range-wrapper flex w-full"
+    class="oc-range-wrapper flex"
     :class="[
-      inlineLabel ? 'items-center justify-between gap-3' : 'flex-col gap-2',
+      vertical ? 'h-full flex-col items-center gap-2' : 'w-full',
+      !vertical && (inlineLabel ? 'items-center justify-between gap-3' : 'flex-col gap-2'),
       hideLabel && 'gap-0',
       $attrs.class
     ]"
@@ -17,8 +18,12 @@
       :max="max"
       :step="step"
       :disabled="disabled"
-      class="oc-range h-1.5 appearance-none rounded-sm bg-role-outline outline-0 outline-role-secondary hover:opacity-100 focus-visible:outline not-disabled:cursor-pointer disabled:cursor-not-allowed"
-      :class="[inlineLabel ? 'grow basis-0' : 'w-full', inputClass]"
+      class="oc-range appearance-none rounded-sm bg-role-outline outline-0 outline-role-secondary hover:opacity-100 focus-visible:outline not-disabled:cursor-pointer disabled:cursor-not-allowed"
+      :class="[
+        vertical ? 'w-1.5 min-h-0 grow [direction:rtl] [writing-mode:vertical-lr]' : 'h-1.5',
+        !vertical && (inlineLabel ? 'grow basis-0' : 'w-full'),
+        inputClass
+      ]"
       @input="onInput"
       @change="onChange"
     />
@@ -70,6 +75,11 @@ export interface Props {
    */
   inlineLabel?: boolean
   /**
+   * @docs Determines if the range input stands upright, with its minimum at the bottom. It takes the height of its parent, the label stays above it and `inlineLabel` has no effect.
+   * @default false
+   */
+  vertical?: boolean
+  /**
    * @docs Determines if the label should be visually hidden. Note that it will still be accessible to screen readers.
    * @default false
    */
@@ -101,6 +111,7 @@ const {
   step = 1,
   disabled = false,
   inlineLabel = false,
+  vertical = false,
   hideLabel = false,
   inputClass = ''
 } = defineProps<Props>()
