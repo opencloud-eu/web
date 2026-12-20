@@ -1,4 +1,6 @@
-import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
+import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
+import { ApplicationInformation } from '@opencloud-eu/web-pkg'
+import { mock } from 'vitest-mock-extended'
 
 import { useSidebarNavStore } from '../../../../src/composables/sidebarNav'
 import SidebarNavResizeHandle from '../../../../src/components/SidebarNav/SidebarNavResizeHandle.vue'
@@ -105,6 +107,22 @@ describe('SidebarNavResizeHandle', () => {
       expect(store.width).toBe(defaultWidth)
     })
   })
+  describe('in an app with a default width', () => {
+    const apps = {
+      music: { id: 'music', name: 'Music', sidebarNav: { defaultWidth: 'max' } }
+    } as Record<string, ApplicationInformation>
+
+    it('starts from the default width of the app and keeps the new width for the app', async () => {
+      const { wrapper, store } = getWrapper({ route: '/music', apps })
+      expect(wrapper.find(grip).attributes('aria-valuenow')).toBe('395')
+
+      await wrapper.find(grip).trigger('pointerdown', { button: 0, clientX: 395 })
+      await wrapper.find(grip).trigger('pointermove', { clientX: 300 })
+
+      expect(store.appWidths).toEqual({ music: 300 })
+      expect(store.width).toBe(defaultWidth)
+    })
+  })
   it('gets wider towards the content in a right-to-left layout', async () => {
     const { wrapper, store } = getWrapper()
     document.documentElement.dir = 'rtl'
@@ -115,9 +133,17 @@ describe('SidebarNavResizeHandle', () => {
   })
 })
 
-function getWrapper() {
+function getWrapper({
+  route = '/files/spaces',
+  apps = {} as Record<string, ApplicationInformation>
+} = {}) {
+  const mocks = defaultComponentMocks({ currentRoute: mock({ path: route, matched: [] }) })
   const wrapper = mount(SidebarNavResizeHandle, {
-    global: { plugins: [...defaultPlugins({ piniaOptions: { stubActions: false } })] }
+    global: {
+      plugins: [...defaultPlugins({ piniaOptions: { stubActions: false, appsState: { apps } } })],
+      mocks,
+      provide: mocks
+    }
   })
   return { wrapper, store: useSidebarNavStore() }
 }
