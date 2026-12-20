@@ -7,7 +7,7 @@
     tabindex="0"
     data-custom-key-bindings-disabled="true"
     :aria-label="$gettext('Resize sidebar')"
-    :aria-valuenow="sidebarNavStore.width"
+    :aria-valuenow="width"
     :aria-valuemin="sidebarNavMinWidth"
     :aria-valuemax="sidebarNavMaxWidth"
     @pointerdown="onPointerDown"
@@ -21,8 +21,9 @@
 </template>
 
 <script setup lang="ts">
+import { unref } from 'vue'
 import {
-  useSidebarNavStore,
+  useSidebarNavWidth,
   sidebarNavMinWidth,
   sidebarNavMaxWidth
 } from '../../composables/sidebarNav'
@@ -30,9 +31,9 @@ import { isRtl } from '@opencloud-eu/design-system/helpers'
 
 // the edge between the sidebar nav and the content: dragging it makes the nav wider, up to a limit,
 // and back to its default width. a double click and the keyboard do the same (window splitter of
-// the WAI-ARIA authoring practices). the width is kept for the session only. the handle takes no
+// the WAI-ARIA authoring practices). the width is kept for the session only, see useSidebarNavWidth for the apps with a width of their own. the handle takes no
 // room, it lies over the edge, and only the cursor and the focus tell about it.
-const sidebarNavStore = useSidebarNavStore()
+const { width, setWidth } = useSidebarNavWidth()
 
 const KEYBOARD_STEP = 20
 
@@ -47,14 +48,14 @@ function onPointerDown(event: PointerEvent) {
   // the drag goes on over the content, also over the iframe of an app
   const handle = event.currentTarget as HTMLElement
   handle.setPointerCapture?.(event.pointerId)
-  dragStart = { x: event.clientX, width: sidebarNavStore.width, direction: isRtl() ? -1 : 1 }
+  dragStart = { x: event.clientX, width: unref(width), direction: isRtl() ? -1 : 1 }
 }
 
 function onPointerMove(event: PointerEvent) {
   if (!dragStart) {
     return
   }
-  sidebarNavStore.setWidth(dragStart.width + (event.clientX - dragStart.x) * dragStart.direction)
+  setWidth(dragStart.width + (event.clientX - dragStart.x) * dragStart.direction)
 }
 
 function stop() {
@@ -63,16 +64,16 @@ function stop() {
 
 // for pointers that can't drag
 function toggle() {
-  const isWidened = sidebarNavStore.width > sidebarNavMinWidth
-  sidebarNavStore.setWidth(isWidened ? sidebarNavMinWidth : sidebarNavMaxWidth)
+  const isWidened = unref(width) > sidebarNavMinWidth
+  setWidth(isWidened ? sidebarNavMinWidth : sidebarNavMaxWidth)
 }
 
 function onKeydown(event: KeyboardEvent) {
   // the arrow that points to the content widens the nav
   const step = isRtl() ? -KEYBOARD_STEP : KEYBOARD_STEP
   const widths: Record<string, number> = {
-    ArrowRight: sidebarNavStore.width + step,
-    ArrowLeft: sidebarNavStore.width - step,
+    ArrowRight: unref(width) + step,
+    ArrowLeft: unref(width) - step,
     Home: sidebarNavMinWidth,
     End: sidebarNavMaxWidth
   }
@@ -80,6 +81,6 @@ function onKeydown(event: KeyboardEvent) {
     return
   }
   event.preventDefault()
-  sidebarNavStore.setWidth(widths[event.key])
+  setWidth(widths[event.key])
 }
 </script>

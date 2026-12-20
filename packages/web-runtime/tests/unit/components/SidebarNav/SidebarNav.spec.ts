@@ -41,6 +41,33 @@ describe('OcSidebarNav', () => {
 
     expect(aside.attributes('style')).toContain('min-width: 320px; max-width: 320px')
   })
+  describe('in an app with a default width', () => {
+    const apps = {
+      music: { id: 'music', name: 'Music', sidebarNav: { defaultWidth: 'max' } },
+      files: { id: 'files', name: 'Files' }
+    } as Record<string, ApplicationInformation>
+
+    it('starts at the default width of the app, whatever the other apps got dragged to', () => {
+      const { wrapper } = getWrapper({ route: '/music', apps })
+      useSidebarNavStore().setWidth(300)
+      expect(wrapper.find('#web-nav-sidebar').attributes('style')).toContain(
+        'min-width: 395px; max-width: 395px'
+      )
+    })
+    it('keeps the width the user dragged it to in the app, apart from the other apps', async () => {
+      const { wrapper } = getWrapper({ route: '/music', apps })
+      useSidebarNavStore().setWidth(320, 'music')
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('#web-nav-sidebar').attributes('style')).toContain(
+        'min-width: 320px; max-width: 320px'
+      )
+
+      const { wrapper: inFiles } = getWrapper({ route: '/files/spaces', apps })
+      expect(inFiles.find('#web-nav-sidebar').attributes('style')).toContain(
+        'min-width: 230px; max-width: 230px'
+      )
+    })
+  })
   it('keeps its own width in the mobile nav, whatever the user dragged on the desktop', async () => {
     mockIsTablet.value = true
     const { wrapper } = getWrapper()
