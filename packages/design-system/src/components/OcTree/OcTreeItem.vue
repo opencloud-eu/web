@@ -78,7 +78,7 @@ import {
   useDragDropTarget,
   useDragOverExpand
 } from '../../composables'
-import { getTreeIndent } from '../../helpers'
+import { getTreeIndent, type TreeSelectMode } from '../../helpers'
 import { useTreeAnnouncer } from './useTreeAnnouncer'
 import { useTreeItem } from './useTreeItem'
 
@@ -155,9 +155,9 @@ export interface Emits {
    */
   (e: 'collapse'): void
   /**
-   * @docs Emitted when an item without a route gets selected.
+   * @docs Emitted when an item without a route gets selected. The mode tells what the user asked for: only this item (`only`), this item more or less (`toggle`, with Ctrl or Meta) or all items up to this one (`range`, with Shift). A tree that takes one selected item ignores it.
    */
-  (e: 'select'): void
+  (e: 'select', mode: TreeSelectMode): void
 }
 
 export interface Slots {
@@ -208,8 +208,15 @@ function toggle() {
 // an item without a route can be selected instead of followed
 const isSelectable = computed(() => !to)
 
-function select() {
-  emit('select')
+function select(mode: TreeSelectMode = 'only') {
+  emit('select', mode)
+}
+
+function getSelectMode({ shiftKey, ctrlKey, metaKey }: MouseEvent): TreeSelectMode {
+  if (shiftKey) {
+    return 'range'
+  }
+  return ctrlKey || metaKey ? 'toggle' : 'only'
 }
 
 // a click on a control within the content of the item belongs to that control
@@ -218,7 +225,7 @@ function onClick(event: MouseEvent) {
   if (control && control !== event.currentTarget) {
     return
   }
-  select()
+  select(getSelectMode(event))
 }
 
 const itemListeners = computed(() => (unref(isSelectable) ? { click: onClick } : {}))

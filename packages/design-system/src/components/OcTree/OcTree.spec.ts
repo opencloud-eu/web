@@ -115,6 +115,251 @@ describe('OcTree', () => {
       expect(wrapper.emitted('update:selected')[0]).toEqual(['b'])
       expect(wrapper.emitted('select')[0]).toEqual([data[1]])
     })
+    it('selects one node, whatever keys the click comes with', async () => {
+      const wrapper = getDataWrapper()
+
+      await item(wrapper, 'A').trigger('click')
+      await item(wrapper, 'B').trigger('click', { ctrlKey: true })
+
+      expect(wrapper.find('.oc-tree').attributes('aria-multiselectable')).toBeUndefined()
+      expect(wrapper.emitted('update:selected')).toEqual([['a'], ['b']])
+      expect(item(wrapper, 'A').attributes('aria-selected')).toBe('false')
+    })
+    describe('selecting several nodes', () => {
+      const getSelected = (wrapper: ReturnType<typeof getDataWrapper>) =>
+        wrapper.emitted('update:selected').at(-1)[0]
+
+      // the items register with the tree once they got rendered
+      async function getMultiWrapper(props = {}) {
+        const wrapper = mount(OcTree, {
+          props: { data, expanded: ['a'], multiple: true, ...props },
+          attachTo: document.body,
+          global: { plugins: defaultPlugins() }
+        })
+        await flushPromises()
+        return wrapper
+      }
+
+      async function press(
+        wrapper: ReturnType<typeof getDataWrapper>,
+        text: string,
+        init: KeyboardEventInit
+      ) {
+        const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+        item(wrapper, text).element.dispatchEvent(event)
+        await flushPromises()
+        return event
+      }
+
+      it('tells assistive technology about it', async () => {
+        const wrapper = await getMultiWrapper()
+        expect(wrapper.find('.oc-tree').attributes('aria-multiselectable')).toBe('true')
+        wrapper.unmount()
+      })
+      it('selects only the node that gets clicked', async () => {
+        const wrapper = await getMultiWrapper()
+
+        await item(wrapper, 'A').trigger('click')
+        await item(wrapper, 'B').trigger('click')
+
+        expect(getSelected(wrapper)).toEqual(['b'])
+        expect(item(wrapper, 'A').attributes('aria-selected')).toBe('false')
+        expect(item(wrapper, 'B').attributes('aria-selected')).toBe('true')
+        wrapper.unmount()
+      })
+      it('selects one node more or less with Ctrl, in the order of the tree', async () => {
+        const wrapper = await getMultiWrapper()
+
+        await item(wrapper, 'B').trigger('click')
+        await item(wrapper, 'A').trigger('click', { ctrlKey: true })
+        expect(getSelected(wrapper)).toEqual(['a', 'b'])
+        expect(wrapper.emitted('select')).toEqual([[data[1]], [data[0]]])
+
+        await item(wrapper, 'B').trigger('click', { metaKey: true })
+        expect(getSelected(wrapper)).toEqual(['a'])
+        expect(wrapper.emitted('select')).toHaveLength(2)
+        expect(wrapper.emitted('deselect')).toEqual([[data[1]]])
+        wrapper.unmount()
+      })
+      it('tells which nodes got selected and deselected, in the order of the tree', async () => {
+        const wrapper = await getMultiWrapper()
+
+        await item(wrapper, 'B').trigger('click')
+        await item(wrapper, 'A').trigger('click', { shiftKey: true })
+        expect(wrapper.emitted('select')).toEqual([[data[1]], [data[0]], [data[0].children[0]]])
+
+        await item(wrapper, 'A1').trigger('click')
+        expect(wrapper.emitted('deselect')).toEqual([[data[0]], [data[1]]])
+        expect(wrapper.emitted('select').at(-1)).toEqual([data[0].children[0]])
+        wrapper.unmount()
+      })
+      it('selects all shown nodes up to the one clicked with Shift', async () => {
+        const wrapper = await getMultiWrapper()
+
+        await item(wrapper, 'B').trigger('click')
+        await item(wrapper, 'A').trigger('click', { shiftKey: true })
+        expect(getSelected(wrapper)).toEqual(['a', 'a1', 'b'])
+
+        await item(wrapper, 'A1').trigger('click', { shiftKey: true })
+        expect(getSelected(wrapper)).toEqual(['a1', 'b'])
+        wrapper.unmount()
+      })
+      it('leaves the nodes below a collapsed node out of a range', async () => {
+        const wrapper = await getMultiWrapper({ expanded: [] })
+
+        await item(wrapper, 'A').trigger('click')
+        await item(wrapper, 'B').trigger('click', { shiftKey: true })
+
+        expect(getSelected(wrapper)).toEqual(['a', 'b'])
+        wrapper.unmount()
+      })
+      it('keeps a selected node that is not shown any more', async () => {
+        const wrapper = await getMultiWrapper()
+
+        await item(wrapper, 'A1').trigger('click')
+        await wrapper.setProps({ expanded: [] })
+        await item(wrapper, 'B').trigger('click', { ctrlKey: true })
+
+        expect(getSelected(wrapper)).toEqual(['b', 'a1'])
+        wrapper.unmount()
+      })
+      it('starts a range at the first selected node once its start is not selected any more', async () => {
+        const wrapper = await getMultiWrapper()
+
+        await item(wrapper, 'A').trigger('click')
+        await wrapper.setProps({ selected: ['b'] })
+        await item(wrapper, 'A1').trigger('click', { shiftKey: true })
+
+        expect(getSelected(wrapper)).toEqual(['a1', 'b'])
+        wrapper.unmount()
+      })
+      it('selects only the node clicked with Shift when nothing is selected', async () => {
+        const wrapper = await getMultiWrapper()
+
+        await item(wrapper, 'A').trigger('click')
+        await wrapper.setProps({ selected: [] })
+        await item(wrapper, 'B').trigger('click', { shiftKey: true })
+
+        expect(getSelected(wrapper)).toEqual(['b'])
+        wrapper.unmount()
+      })
+      it('takes the selection it gets', async () => {
+        const wrapper = await getMultiWrapper({ selected: ['a1', 'b'] })
+
+        expect(item(wrapper, 'A').attributes('aria-selected')).toBe('false')
+        expect(item(wrapper, 'A1').attributes('aria-selected')).toBe('true')
+        expect(item(wrapper, 'B').attributes('aria-selected')).toBe('true')
+        wrapper.unmount()
+      })
+      it('selects up to the next and the previous item with Shift and the arrow keys', async () => {
+        const wrapper = await getMultiWrapper()
+        item(wrapper, 'A').element.focus()
+
+        const event = await press(wrapper, 'A', { key: 'ArrowDown', shiftKey: true })
+        expect(event.defaultPrevented).toBe(true)
+        expect(document.activeElement.textContent.trim()).toBe('A1')
+        expect(getSelected(wrapper)).toEqual(['a', 'a1'])
+
+        await press(wrapper, 'A1', { key: 'ArrowDown', shiftKey: true })
+        expect(getSelected(wrapper)).toEqual(['a', 'a1', 'b'])
+
+        await press(wrapper, 'B', { key: 'ArrowUp', shiftKey: true })
+        expect(document.activeElement.textContent.trim()).toBe('A1')
+        expect(getSelected(wrapper)).toEqual(['a', 'a1'])
+        wrapper.unmount()
+      })
+      it('extends the selection it comes from with Shift and the arrow keys', async () => {
+        const wrapper = await getMultiWrapper()
+        await item(wrapper, 'A').trigger('click')
+        await item(wrapper, 'A1').trigger('click', { shiftKey: true })
+        item(wrapper, 'A1').element.focus()
+
+        await press(wrapper, 'A1', { key: 'ArrowDown', shiftKey: true })
+
+        expect(getSelected(wrapper)).toEqual(['a', 'a1', 'b'])
+        wrapper.unmount()
+      })
+      it('selects up to the focused item with Shift+Space', async () => {
+        const wrapper = await getMultiWrapper()
+        await item(wrapper, 'A').trigger('click')
+
+        const event = await press(wrapper, 'B', { key: ' ', shiftKey: true })
+
+        expect(event.defaultPrevented).toBe(true)
+        expect(getSelected(wrapper)).toEqual(['a', 'a1', 'b'])
+        wrapper.unmount()
+      })
+      it('selects up to the first and the last item with Ctrl+Shift+Home and End', async () => {
+        const wrapper = await getMultiWrapper()
+        await item(wrapper, 'A1').trigger('click')
+        item(wrapper, 'A1').element.focus()
+
+        await press(wrapper, 'A1', { key: 'End', ctrlKey: true, shiftKey: true })
+        expect(document.activeElement.textContent.trim()).toBe('B')
+        expect(getSelected(wrapper)).toEqual(['a1', 'b'])
+
+        await item(wrapper, 'A1').trigger('click')
+        await press(wrapper, 'A1', { key: 'Home', ctrlKey: true, shiftKey: true })
+        expect(document.activeElement.textContent.trim()).toBe('A')
+        expect(getSelected(wrapper)).toEqual(['a', 'a1'])
+        wrapper.unmount()
+      })
+      it('selects one node more or less with Ctrl+Space', async () => {
+        const wrapper = await getMultiWrapper()
+        await item(wrapper, 'A').trigger('click')
+
+        await press(wrapper, 'B', { key: ' ', ctrlKey: true })
+        expect(getSelected(wrapper)).toEqual(['a', 'b'])
+
+        await press(wrapper, 'A', { key: ' ', ctrlKey: true })
+        expect(getSelected(wrapper)).toEqual(['b'])
+        wrapper.unmount()
+      })
+      it('selects all shown nodes with Ctrl+A', async () => {
+        const wrapper = await getMultiWrapper()
+
+        const event = await press(wrapper, 'B', { key: 'a', ctrlKey: true })
+
+        expect(event.defaultPrevented).toBe(true)
+        expect(getSelected(wrapper)).toEqual(['a', 'a1', 'b'])
+        wrapper.unmount()
+      })
+      it('selects only the item with Space and Enter', async () => {
+        const wrapper = await getMultiWrapper({ selected: ['a', 'a1'] })
+
+        await press(wrapper, 'B', { key: ' ' })
+        expect(getSelected(wrapper)).toEqual(['b'])
+
+        await press(wrapper, 'A', { key: 'Enter' })
+        expect(getSelected(wrapper)).toEqual(['a'])
+        wrapper.unmount()
+      })
+    })
+    it('leaves keys with Ctrl or Shift alone when it takes one selected node', async () => {
+      const wrapper = mount(OcTree, {
+        props: { data },
+        attachTo: document.body,
+        global: { plugins: defaultPlugins() }
+      })
+      item(wrapper, 'A').element.focus()
+
+      for (const init of [
+        { key: 'ArrowDown', shiftKey: true },
+        { key: ' ', shiftKey: true },
+        { key: 'Home', ctrlKey: true, shiftKey: true },
+        { key: 'a', ctrlKey: true },
+        { key: ' ', ctrlKey: true }
+      ]) {
+        const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+        item(wrapper, 'A').element.dispatchEvent(event)
+        await flushPromises()
+        expect(event.defaultPrevented).toBe(false)
+      }
+
+      expect(document.activeElement.textContent.trim()).toBe('A')
+      expect(wrapper.emitted('update:selected')).toBeUndefined()
+      wrapper.unmount()
+    })
     it('reads the nodes with the given keys', () => {
       const wrapper = getDataWrapper({
         data: [{ name: 'x', title: 'X', nodes: [{ name: 'y', title: 'Y' }] }],

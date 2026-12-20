@@ -30,7 +30,17 @@ See [OcTreeItem](./OcTreeItem) for the properties, events and slots of an item.
 | `Enter`       | Follows the link of an item, or selects an item without a route.                     |
 | `Space`       | Same as `Enter`.                                                                     |
 
-Keys pressed together with `Alt`, `Ctrl`, `Meta` or `Shift` are left alone, and so are keys and clicks within a control in the content of an item, e.g. an input or a button.
+A tree that takes several selected nodes (`multiple`) knows more:
+
+| Key                                        | Action                                                |
+| ------------------------------------------ | ----------------------------------------------------- |
+| `Shift` + `ArrowDown`, `Shift` + `ArrowUp` | Selects all items up to the next or the previous one. |
+| `Shift` + `Space`                          | Selects all items up to the item.                     |
+| `Ctrl` + `Shift` + `Home`, `End`           | Selects all items up to the first or the last one.    |
+| `Ctrl` + `Space`                           | Selects the item, or takes it out of the selection.   |
+| `Ctrl` + `A`                               | Selects all visible items.                            |
+
+Other keys pressed together with `Alt`, `Ctrl`, `Meta` or `Shift` are left alone, and so are keys and clicks within a control in the content of an item, e.g. an input or a button.
 
 ## Examples
 
@@ -59,6 +69,7 @@ With `data` the tree renders its items itself and keeps track of the expanded an
 - `get-children` returns the nodes below a node, so they can stay in a store and only the first level is passed as `data`. Without it they are read from the node (`children-key`).
 - `get-id` returns what identifies a node, e.g. when that is put together from several of its properties. Without it the id is read from the node (`id-key`).
 - `item-props` gives the item of a node anything an `oc-tree-item` takes.
+- `multiple` lets the user select several nodes: one more or less with `Ctrl` or `Meta`, all up to a node with `Shift`. `selected` is a list of ids then, in the order of the tree. A range starts at the node selected last, or at the first selected node once that one isn't selected any more, e.g. because `selected` got replaced. `select` and `deselect` tell about every node whose selection the user changed.
 - `load-children` loads the nodes below a node, see [Loading nodes](#loading-nodes).
 
 The ids have to be unique and stay the same. Replacing `data` then keeps the items, the expanded nodes and the focus.

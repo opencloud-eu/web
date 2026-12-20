@@ -154,7 +154,16 @@ describe('OcTreeItem', () => {
     it('asks to be selected on click', async () => {
       const wrapper = getWrapper()
       await wrapper.find(selectors.item).trigger('click')
-      expect(wrapper.emitted('select')).toHaveLength(1)
+      expect(wrapper.emitted('select')).toEqual([['only']])
+    })
+    it.each([
+      { modifier: 'ctrlKey', mode: 'toggle' },
+      { modifier: 'metaKey', mode: 'toggle' },
+      { modifier: 'shiftKey', mode: 'range' }
+    ])('tells that the click came with $modifier', async ({ modifier, mode }) => {
+      const wrapper = getWrapper()
+      await wrapper.find(selectors.item).trigger('click', { [modifier]: true })
+      expect(wrapper.emitted('select')).toEqual([[mode]])
     })
     it('leaves a click on a control within its content to that control', () => {
       const wrapper = getWrapper()
