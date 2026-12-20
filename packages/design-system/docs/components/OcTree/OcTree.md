@@ -69,12 +69,20 @@ With `data` the tree renders its items itself and keeps track of the expanded an
 - `get-children` returns the nodes below a node, so they can stay in a store and only the first level is passed as `data`. Without it they are read from the node (`children-key`).
 - `get-id` returns what identifies a node, e.g. when that is put together from several of its properties. Without it the id is read from the node (`id-key`).
 - `item-props` gives the item of a node anything an `oc-tree-item` takes.
-- `multiple` lets the user select several nodes: one more or less with `Ctrl` or `Meta`, all up to a node with `Shift`. `selected` is a list of ids then, in the order of the tree. A range starts at the node selected last, or at the first selected node once that one isn't selected any more, e.g. because `selected` got replaced. `select` and `deselect` tell about every node whose selection the user changed.
+- `multiple` lets the user select several nodes, see [Selecting several nodes](#selecting-several-nodes).
 - `load-children` loads the nodes below a node, see [Loading nodes](#loading-nodes).
 
 The ids have to be unique and stay the same. Replacing `data` then keeps the items, the expanded nodes and the focus.
 
 The tree takes the type of the nodes from `data`: the keys, the functions, the events and the `item` slot are typed with it. `TreeItemPropsGetter` and `TreeNodeId` from the helpers type what gets passed to the tree.
+
+#### Selecting several nodes
+
+With `multiple` the user selects several nodes: one more or less with `Ctrl` or `Meta`, all shown nodes up to a node with `Shift`. `selected` is a list of ids then, in the order of the tree. A range starts at the node selected last, or at the first selected node once that one isn't selected any more, e.g. because `selected` got replaced. `select` and `deselect` tell about every node whose selection the user changed, in the order of the tree.
+
+::: livecode {path=/components/OcTree/multiple.vue}
+<<< @/components/OcTree/multiple.vue
+:::
 
 #### Loading nodes
 
