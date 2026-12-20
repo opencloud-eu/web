@@ -165,6 +165,27 @@ describe('OcTreeItem', () => {
       await wrapper.find(selectors.item).trigger('click', { [modifier]: true })
       expect(wrapper.emitted('select')).toEqual([[mode]])
     })
+    it('keeps a click with Shift from selecting text, and takes the focus itself', () => {
+      const wrapper = mount(OcTreeItem, {
+        props: { level: 0 },
+        slots: { default: 'name' },
+        attachTo: document.body,
+        global: { plugins: defaultPlugins() }
+      })
+      const item = wrapper.find<HTMLElement>(selectors.item).element
+      item.tabIndex = -1
+
+      const press = (init: MouseEventInit) => {
+        const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, ...init })
+        item.dispatchEvent(event)
+        return event
+      }
+
+      expect(press({}).defaultPrevented).toBe(false)
+      expect(press({ shiftKey: true }).defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(item)
+      wrapper.unmount()
+    })
     it('leaves a click on a control within its content to that control', () => {
       const wrapper = getWrapper()
       const button = document.createElement('button')

@@ -220,15 +220,28 @@ function getSelectMode({ shiftKey, ctrlKey, metaKey }: MouseEvent): TreeSelectMo
 }
 
 // a click on a control within the content of the item belongs to that control
-function onClick(event: MouseEvent) {
+function isOnControl(event: MouseEvent) {
   const control = (event.target as HTMLElement).closest('a, button, input, select, textarea')
-  if (control && control !== event.currentTarget) {
-    return
-  }
-  select(getSelectMode(event))
+  return !!control && control !== event.currentTarget
 }
 
-const itemListeners = computed(() => (unref(isSelectable) ? { click: onClick } : {}))
+function onClick(event: MouseEvent) {
+  if (!isOnControl(event)) {
+    select(getSelectMode(event))
+  }
+}
+
+// Shift would extend the text selection of the page up to the item, which takes the focus then
+function onMousedown(event: MouseEvent) {
+  if (event.shiftKey && !isOnControl(event)) {
+    event.preventDefault()
+    ;(event.currentTarget as HTMLElement).focus()
+  }
+}
+
+const itemListeners = computed(() =>
+  unref(isSelectable) ? { click: onClick, mousedown: onMousedown } : {}
+)
 
 const row = useTemplateRef<HTMLElement>('row')
 const announce = useTreeAnnouncer()
