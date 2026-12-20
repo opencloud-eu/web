@@ -63,6 +63,15 @@ describe('OcDrop', () => {
     }
   })
 
+  it('keeps its own font weight inside bold text', async () => {
+    const { wrapper } = dom()
+    await nextTick()
+    document.querySelector<HTMLElement>('#trigger').click()
+    await flushPromises()
+    expect(document.querySelector('.oc-drop').classList).toContain('font-normal')
+    wrapper.unmount()
+  })
+
   it.each([
     [undefined, 'true'],
     ['listbox', 'listbox']
