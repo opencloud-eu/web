@@ -66,7 +66,12 @@ describe('useFileActionsUndoMove', () => {
     movedResource.original.canBeDeleted = () => canBeDeleted
 
     expect(
-      unref(instance.actions)[0].isVisible({ space, targetFolder, movedResources: [movedResource] })
+      unref(instance.actions)[0].isVisible({
+        space,
+        targetSpace: space,
+        targetFolder,
+        movedResources: [movedResource]
+      })
     ).toBe(canBeDeleted)
   })
 
@@ -79,7 +84,13 @@ describe('useFileActionsUndoMove', () => {
         getMovedResource({ id: '2', name: 'b.txt', movedName: 'b (1).txt' })
       ]
 
-      await unref(instance.actions)[0].handler({ space, targetFolder, movedResources, callback })
+      await unref(instance.actions)[0].handler({
+        space,
+        targetSpace: space,
+        targetFolder,
+        movedResources,
+        callback
+      })
 
       const { moveFiles } = mocks.$clientService.webdav
       expect(moveFiles).toHaveBeenCalledTimes(2)
@@ -99,6 +110,7 @@ describe('useFileActionsUndoMove', () => {
 
       void unref(instance.actions)[0].handler({
         space,
+        targetSpace: space,
         targetFolder,
         movedResources: [getMovedResource({ id: '1', name: 'a.txt' })],
         callback
@@ -115,6 +127,7 @@ describe('useFileActionsUndoMove', () => {
 
       void unref(instance.actions)[0].handler({
         space,
+        targetSpace: space,
         targetFolder,
         movedResources: [
           getMovedResource({ id: '1', name: 'a.txt' }),
@@ -130,9 +143,11 @@ describe('useFileActionsUndoMove', () => {
     it('removes the resources from the view if the target folder is the current folder', async () => {
       const { instance } = getWrapper({ currentFolder: targetFolder })
       const movedResource = getMovedResource({ id: '1', name: 'a.txt' })
+      useResourcesStore().resources = [movedResource.moved]
 
       await unref(instance.actions)[0].handler({
         space,
+        targetSpace: space,
         targetFolder,
         movedResources: [movedResource]
       })
@@ -140,6 +155,33 @@ describe('useFileActionsUndoMove', () => {
       const { removeResources, upsertResource } = useResourcesStore()
       expect(removeResources).toHaveBeenCalledWith([movedResource.moved])
       expect(upsertResource).not.toHaveBeenCalled()
+    })
+
+    it('moves the resources back from another space', async () => {
+      const { instance, mocks } = getWrapper({ currentFolder: targetFolder })
+      const targetSpace = mock<SpaceResource>({ id: 'storage$space-2' })
+      const movedResource = getMovedResource({ id: 'storage$space-1!1', name: 'a.txt' })
+      const listed = {
+        ...movedResource.moved,
+        id: 'storage$space-2!1',
+        fileId: 'storage$space-2!1'
+      }
+      resourcesAtPath.set(listed.path, listed)
+      useResourcesStore().resources = [listed]
+
+      await unref(instance.actions)[0].handler({
+        space,
+        targetSpace,
+        targetFolder,
+        movedResources: [movedResource]
+      })
+
+      const { getFileInfo, moveFiles } = mocks.$clientService.webdav
+      expect(getFileInfo).toHaveBeenCalledWith(targetSpace, { path: '/target/a.txt' })
+      expect(moveFiles).toHaveBeenCalledWith(targetSpace, { path: '/target/a.txt' }, space, {
+        path: '/source/a.txt'
+      })
+      expect(useResourcesStore().removeResources).toHaveBeenCalledWith([listed])
     })
 
     it('adds the resources to the view if their original folder is the current folder', async () => {
@@ -150,6 +192,7 @@ describe('useFileActionsUndoMove', () => {
 
       await unref(instance.actions)[0].handler({
         space,
+        targetSpace: space,
         targetFolder,
         movedResources: [movedResource]
       })
@@ -175,6 +218,7 @@ describe('useFileActionsUndoMove', () => {
 
       const pending = unref(instance.actions)[0].handler({
         space,
+        targetSpace: space,
         targetFolder,
         movedResources: [movedResource]
       })
@@ -194,6 +238,7 @@ describe('useFileActionsUndoMove', () => {
 
       await unref(instance.actions)[0].handler({
         space,
+        targetSpace: space,
         targetFolder,
         movedResources: [movedResource]
       })
@@ -211,6 +256,7 @@ describe('useFileActionsUndoMove', () => {
 
       await unref(instance.actions)[0].handler({
         space,
+        targetSpace: space,
         targetFolder,
         movedResources: [movedResource]
       })
@@ -236,6 +282,7 @@ describe('useFileActionsUndoMove', () => {
 
       await unref(instance.actions)[0].handler({
         space,
+        targetSpace: space,
         targetFolder,
         movedResources: [movedResource]
       })
@@ -272,6 +319,7 @@ describe('useFileActionsUndoMove', () => {
 
         await unref(instance.actions)[0].handler({
           space,
+          targetSpace: space,
           targetFolder,
           movedResources: [movedA, movedB]
         })
@@ -315,6 +363,7 @@ describe('useFileActionsUndoMove', () => {
 
         await unref(instance.actions)[0].handler({
           space,
+          targetSpace: space,
           targetFolder,
           movedResources: [getMovedResource({ id: '1', name: 'a' })]
         })
@@ -328,6 +377,7 @@ describe('useFileActionsUndoMove', () => {
       const { instance, mocks } = getWrapper({ currentFolder: targetFolder })
       const movedA = getMovedResource({ id: '1', name: 'a.txt' })
       const movedB = getMovedResource({ id: '2', name: 'b.txt' })
+      useResourcesStore().resources = [movedA.moved, movedB.moved]
       const callback = vi.fn()
       const error = new Error('precondition failed')
       mocks.$clientService.webdav.moveFiles.mockImplementation((_, { path }) => {
@@ -340,6 +390,7 @@ describe('useFileActionsUndoMove', () => {
 
       await unref(instance.actions)[0].handler({
         space,
+        targetSpace: space,
         targetFolder,
         movedResources: [movedA, movedB],
         callback

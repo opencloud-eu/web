@@ -59,6 +59,62 @@ describe('getNavTreeDropRefusal', () => {
   it('refuses moving into another space', () => {
     expect(getRefusal({ targetSpace: otherSpace })).toBe('otherSpace')
   })
+  describe('with spaces of the same storage provider', () => {
+    const personal = { id: 'storage$personal' } as SpaceResource
+    const project = { id: 'storage$project' } as SpaceResource
+
+    it('allows moving resources into another space', () => {
+      expect(
+        getRefusal({
+          resources: [resource('/source/a', personal.id), resource('/b', 'storage$other')],
+          targetSpace: project,
+          targetFolder: resource('/target', project.id)
+        })
+      ).toBeNull()
+    })
+    it('refuses resources of another storage provider', () => {
+      expect(
+        getRefusal({
+          resources: [resource('/a', personal.id), resource('/b', 'ocm$share')],
+          targetSpace: project
+        })
+      ).toBe('otherSpace')
+    })
+    it('takes the space of all resources from the source space, e.g. a share', () => {
+      const share = { id: 'storage$personal!shared' } as SpaceResource
+      expect(
+        getRefusal({
+          resources: [resource('/target/a', project.id)],
+          sourceSpace: share,
+          targetSpace: project,
+          targetFolder: resource('/target', project.id)
+        })
+      ).toBeNull()
+      expect(
+        getRefusal({
+          resources: [resource('/a', 'storage$owner')],
+          sourceSpace: { id: 'ocm$share' } as SpaceResource,
+          targetSpace: project
+        })
+      ).toBe('otherSpace')
+    })
+    it('ignores the paths of resources of another space', () => {
+      expect(
+        getRefusal({
+          resources: [resource('/target', personal.id)],
+          targetSpace: project,
+          targetFolder: resource('/target/sub', project.id)
+        })
+      ).toBeNull()
+      expect(
+        getRefusal({
+          resources: [resource('/target/a', personal.id)],
+          targetSpace: project,
+          targetFolder: resource('/target', project.id)
+        })
+      ).toBeNull()
+    })
+  })
   it('refuses moving a folder into itself', () => {
     expect(
       getRefusal({ resources: [resource('/target')], targetFolder: resource('/target') })

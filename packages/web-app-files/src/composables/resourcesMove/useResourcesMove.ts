@@ -41,8 +41,8 @@ export interface MoveResourcesOptions {
 
 /**
  * Moves resources into a folder: groups them by their space, moves each group and updates the
- * resource view afterwards. Moves into another space become copies. The result message offers an
- * undo where the moved resources can be moved back.
+ * resource view afterwards. Moves into a space the resources can't be moved into become copies.
+ * The result message offers an undo where the moved resources can be moved back.
  */
 export function useResourcesMove() {
   const router = useRouter()
@@ -91,12 +91,19 @@ export function useResourcesMove() {
   // where the main view goes after a move that took its open folder along: the folder got moved
   // itself or with a folder above it (e.g. one dragged in a folder tree). replacing it or a folder
   // above it gets refused before the move starts, see ResourceTransfer.
-  function getMovedOpenFolderLocation(transferData: TransferData[], successful: Resource[]) {
+  function getMovedOpenFolderLocation(
+    transferData: TransferData[],
+    successful: Resource[],
+    isMovedIntoOtherSpace: boolean
+  ) {
     const movedOpenFolder = successful.find((resource) =>
       isSameResource(resource, unref(currentFolder))
     )
     if (movedOpenFolder) {
-      return { path: movedOpenFolder.path, fileId: movedOpenFolder.fileId }
+      return {
+        path: movedOpenFolder.path,
+        ...(!isMovedIntoOtherSpace && { fileId: movedOpenFolder.fileId })
+      }
     }
     const transfers = getSucceededTransfers(transferData, successful)
     const movedAbove = transfers.find(({ resource }) =>
@@ -106,7 +113,10 @@ export function useResourcesMove() {
       return null
     }
     const { path, fileId } = unref(currentFolder)
-    return { path: rebasePath(path, movedAbove.resource.path, movedAbove.path), fileId }
+    return {
+      path: rebasePath(path, movedAbove.resource.path, movedAbove.path),
+      ...(!isMovedIntoOtherSpace && { fileId })
+    }
   }
 
   // a resource that got replaced in the open folder is listed with another id than the one that
@@ -121,32 +131,42 @@ export function useResourcesMove() {
   }
 
   // the transferred resources show up in the view if they are listed there or went into the open
-  // folder
+  // folder. a resource moved into another space is listed with the id it had before, which only
+  // its old space knows, so it gets loaded by its path.
   async function upsertTransferredResources(
     targetSpace: SpaceResource,
     targetFolder: Resource,
-    successful: Resource[]
+    successful: Resource[],
+    isMovedIntoOtherSpace: boolean
   ) {
     const loaded = await Promise.allSettled(
-      successful.map((resource) => clientService.webdav.getFileInfo(targetSpace, resource))
+      successful.map((resource) => {
+        const location = isMovedIntoOtherSpace ? { path: resource.path } : resource
+        return clientService.webdav.getFileInfo(targetSpace, location)
+      })
     )
     const isDestinationActiveFolder = isOpenFolder(targetSpace, targetFolder)
-    for (const result of loaded) {
+    loaded.forEach((result, index) => {
       if (result.status !== 'fulfilled') {
-        continue
+        return
       }
       const resource = result.value
       if (isShareSpaceResource(targetSpace)) {
         resource.remoteItemId = targetSpace.id
       }
-      const isResourceInCurrentList = resourcesStore.resources.some(({ id }) => id === resource.id)
+      const previous = resourcesStore.resources.find(({ id }) => id === successful[index].id)
+      if (previous && previous.id !== resource.id) {
+        resourcesStore.removeResources([previous])
+      }
+      const isResourceInCurrentList =
+        !!previous || resourcesStore.resources.some(({ id }) => id === resource.id)
       if (isDestinationActiveFolder) {
         removeReplacedResources(resource)
       }
       if (isResourceInCurrentList || isDestinationActiveFolder) {
         resourcesStore.upsertResource(resource)
       }
-    }
+    })
   }
 
   /**
@@ -167,11 +187,13 @@ export function useResourcesMove() {
     targetSpace: SpaceResource
     targetFolder: Resource
   }) {
-    // the transfer type is copy for a move into another space
+    const isMovedIntoOtherSpace =
+      transferData[0].transferType === TransferType.MOVE && sourceSpace.id !== targetSpace.id
+    // the transfer type is copy for a move into a space the resources can't be moved into
     if (isMoveOutOfFolderView(transferData[0].transferType)) {
-      const location = getMovedOpenFolderLocation(transferData, successful)
+      const location = getMovedOpenFolderLocation(transferData, successful, isMovedIntoOtherSpace)
       if (location) {
-        return router.push(createFileRouteOptions(sourceSpace, location))
+        return router.push(createFileRouteOptions(targetSpace, location))
       }
 
       resourcesStore.removeResources(successful)
@@ -180,7 +202,7 @@ export function useResourcesMove() {
         return
       }
     }
-    return upsertTransferredResources(targetSpace, targetFolder, successful)
+    return upsertTransferredResources(targetSpace, targetFolder, successful, isMovedIntoOtherSpace)
   }
 
   async function moveSelectedFiles({
@@ -237,6 +259,7 @@ export function useResourcesMove() {
         transferData,
         operationId,
         sourceSpace,
+        targetSpace,
         targetFolder,
         originalResources: resources,
         successful,

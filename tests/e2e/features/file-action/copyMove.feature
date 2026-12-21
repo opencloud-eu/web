@@ -296,12 +296,12 @@ Feature: Copy
       | resource | to           |
       | f3       | Shares/share |
 
-    # try to move. moving doesn't work between space -> expect copy instead
+    # move between spaces
     And "Alice" moves the following resource using dropdown-menu
-      | resource | to              | option       |
-      | f3       | Project/mySpace | copy instead |
+      | resource | to              |
+      | f3       | Project/mySpace |
     And "Alice" navigates to the project space "mySpace"
-    And "Alice" moves the following resource to a new folder "Personal/another-folder" with copy instead
+    And "Alice" moves the following resource to a new folder "Personal/another-folder"
       | resource            |
       | new-folder/test.txt |
     And "Alice" logs out
@@ -335,15 +335,15 @@ Feature: Copy
     And "Brian" moves the following resource using dropdown-menu
       | resource   | to           |
       | f1/foo.txt | Shares/f1/f2 |
-    # move between two different received shares -> not possible, expect copy instead
+    # move between two different received shares
     And "Brian" navigates to the shared with me page
     And "Brian" moves the following resource using dropdown-menu
-      | resource      | to        | option       |
-      | f1/f2/foo.txt | Shares/a1 | copy instead |
-    # move from a received share into own personal space -> not possible, expect copy instead
+      | resource      | to        |
+      | f1/f2/foo.txt | Shares/a1 |
+    # move from a received share into own personal space
     And "Brian" navigates to the shared with me page
     And "Brian" moves the following resource using dropdown-menu
-      | resource   | to       | option       |
-      | a1/foo.txt | Personal | copy instead |
+      | resource   | to       |
+      | a1/foo.txt | Personal |
     And "Brian" logs out
     

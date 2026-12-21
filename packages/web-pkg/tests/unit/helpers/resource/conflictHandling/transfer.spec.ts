@@ -250,12 +250,14 @@ describe('resourcesTransfer', () => {
       resources,
       children = [],
       answers = [],
-      source = sourceSpace
+      source = sourceSpace,
+      target = targetSpace
     }: {
       resources: Resource[]
       children?: Resource[]
       answers?: ResolveConflict[]
       source?: SpaceResource
+      target?: SpaceResource
     }) {
       clientServiceMock.webdav.listFiles.mockResolvedValue({
         resource: batchTargetFolder,
@@ -264,7 +266,7 @@ describe('resourcesTransfer', () => {
       const resourceTransfer = new ResourceTransfer(
         source,
         resources,
-        targetSpace,
+        target,
         batchTargetFolder,
         computed(() => batchTargetFolder),
         clientServiceMock,
@@ -727,6 +729,93 @@ describe('resourcesTransfer', () => {
           ['/target/report.txt', TransferType.COPY],
           ['/target/report (1).txt', TransferType.COPY]
         ])
+      })
+
+      it('moves files into another space of the same storage provider without asking', async () => {
+        const resources = [file('1', 'fa', 'a.txt')]
+        const { resourceTransfer } = getResourceTransfer({
+          resources,
+          source: buildSpace({ id: 'storage$personal' } as unknown as Drive),
+          target: buildSpace({ id: 'storage$project' } as unknown as Drive)
+        })
+
+        const transferData = await resourceTransfer.getTransferData(TransferType.MOVE)
+
+        expect(resourceTransfer.resolveDoCopyInsteadOfMoveForSpaces).not.toHaveBeenCalled()
+        expect(transferData.map(({ path, transferType }) => [path, transferType])).toEqual([
+          ['/target/a.txt', TransferType.MOVE]
+        ])
+      })
+
+      describe('moving shared items into another space', () => {
+        const personal = buildSpace({ id: 'storage$personal' } as unknown as Drive)
+        const project = buildSpace({ id: 'storage$project' } as unknown as Drive)
+        const shared = { ...file('1', 'fa', 'a.txt'), shareTypes: [0] } as Resource
+        const notShared = { ...file('2', 'fb', 'b.txt'), shareTypes: [] } as Resource
+
+        function getSharedTransfer({
+          resources = [shared, notShared],
+          target = project,
+          children = [],
+          confirmed = true
+        }: {
+          resources?: Resource[]
+          target?: SpaceResource
+          children?: Resource[]
+          confirmed?: boolean
+        } = {}) {
+          const { resourceTransfer } = getResourceTransfer({
+            resources,
+            children,
+            source: personal,
+            target
+          })
+          resourceTransfer.resolveMoveRemovingShares = vi.fn().mockResolvedValue(confirmed)
+          return resourceTransfer
+        }
+
+        it('asks before removing the shares and links of the shared items', async () => {
+          const resourceTransfer = getSharedTransfer()
+
+          const transferData = await resourceTransfer.getTransferData(TransferType.MOVE)
+
+          expect(resourceTransfer.resolveMoveRemovingShares).toHaveBeenCalledExactlyOnceWith([
+            shared
+          ])
+          expect(transferData).toHaveLength(2)
+        })
+        it('moves nothing if the user does not confirm', async () => {
+          const resourceTransfer = getSharedTransfer({ confirmed: false })
+
+          expect(await resourceTransfer.getTransferData(TransferType.MOVE)).toEqual([])
+        })
+        it('does not ask for items without shares or links', async () => {
+          const resourceTransfer = getSharedTransfer({ resources: [notShared] })
+
+          await resourceTransfer.getTransferData(TransferType.MOVE)
+
+          expect(resourceTransfer.resolveMoveRemovingShares).not.toHaveBeenCalled()
+        })
+        it.each([
+          { name: 'within the space', type: TransferType.MOVE, target: personal },
+          { name: 'when copying', type: TransferType.COPY, target: project }
+        ])('does not ask $name', async ({ type, target }) => {
+          const resourceTransfer = getSharedTransfer({ target })
+
+          await resourceTransfer.getTransferData(type)
+
+          expect(resourceTransfer.resolveMoveRemovingShares).not.toHaveBeenCalled()
+        })
+        it('does not ask for shared items that get skipped', async () => {
+          const resourceTransfer = getSharedTransfer({
+            resources: [shared],
+            children: [existing('a.txt')]
+          })
+          resourceTransfer.resolveFileExists = vi.fn().mockResolvedValue(skip)
+
+          expect(await resourceTransfer.getTransferData(TransferType.MOVE)).toEqual([])
+          expect(resourceTransfer.resolveMoveRemovingShares).not.toHaveBeenCalled()
+        })
       })
 
       const choices = { keepBoth, keepBothForAll, skip, skipForAll, replace, replaceForAll }

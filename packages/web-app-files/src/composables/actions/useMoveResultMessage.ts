@@ -21,6 +21,7 @@ export function useMoveResultMessage() {
     transferData,
     operationId,
     sourceSpace,
+    targetSpace,
     targetFolder,
     originalResources,
     successful,
@@ -30,6 +31,7 @@ export function useMoveResultMessage() {
     transferData: TransferData[]
     operationId: number
     sourceSpace: SpaceResource
+    targetSpace: SpaceResource
     targetFolder: Resource
     originalResources: Resource[]
     successful: Resource[]
@@ -44,6 +46,7 @@ export function useMoveResultMessage() {
     const undoAction = unref(undoMoveActions)[0]
     const undoOptions: UndoMoveActionOptions = {
       space: sourceSpace,
+      targetSpace,
       targetFolder,
       movedResources: successful.map((moved) => ({
         moved,
