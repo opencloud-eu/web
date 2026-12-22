@@ -6,14 +6,10 @@ import {
   SpaceAction,
   SpaceActionOptions,
   emojiToImage,
-  eventBus,
-  useClientService,
   useCreateSpace,
   useLoadingService,
   useMessages,
   useModals,
-  useSpaceHelpers,
-  useSpacesStore,
   useUserStore
 } from '@opencloud-eu/web-pkg'
 
@@ -21,12 +17,9 @@ export const useSpaceActionsSetIcon = () => {
   const userStore = useUserStore()
   const { showMessage, showErrorMessage } = useMessages()
   const { $gettext } = useGettext()
-  const clientService = useClientService()
   const loadingService = useLoadingService()
-  const spacesStore = useSpacesStore()
-  const { createDefaultMetaFolder } = useCreateSpace()
+  const { setSpaceImage } = useCreateSpace()
   const { dispatchModal } = useModals()
-  const { getDefaultMetaFolder } = useSpaceHelpers()
 
   const handler = ({ resources }: SpaceActionOptions) => {
     if (resources.length !== 1) {
@@ -44,40 +37,11 @@ export const useSpaceActionsSetIcon = () => {
   }
 
   const setIconSpace = (space: SpaceResource, emoji: string) => {
-    const graphClient = clientService.graphAuthenticated
-
     return loadingService.addTask(async () => {
-      const headers = {
-        'Content-Type': 'application/offset+octet-stream'
-      }
-
       try {
-        const content = await emojiToImage(emoji)
-
-        let metaFolder = await getDefaultMetaFolder(space)
-        if (!metaFolder) {
-          metaFolder = await createDefaultMetaFolder(space)
-        }
-
-        const { fileId } = await clientService.webdav.putFileContents(space, {
-          parentFolderId: metaFolder.id,
-          fileName: 'image.png',
-          content,
-          headers,
-          overwrite: true
-        })
-
-        const updatedSpace = await graphClient.drives.updateDrive(space.id, {
-          special: [{ specialFolder: { name: 'image' }, id: fileId }]
-        })
-
-        spacesStore.updateSpaceField({
-          id: space.id,
-          field: 'spaceImageData',
-          value: updatedSpace.spaceImageData
-        })
+        const content = (await emojiToImage(emoji)) as ArrayBuffer
+        await setSpaceImage(space, content)
         showMessage({ title: $gettext('Space icon was set successfully') })
-        eventBus.publish('app.files.spaces.uploaded-image', updatedSpace)
       } catch (error) {
         console.error(error)
 
