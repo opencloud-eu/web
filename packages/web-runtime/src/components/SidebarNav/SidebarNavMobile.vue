@@ -16,7 +16,7 @@
       <transition name="mobile-nav">
         <dialog
           v-if="isMenuOpen"
-          class="mobile-nav-overlay fixed inset-0 bg-black/40 size-full z-[var(--z-index-modal)]"
+          class="mobile-nav-overlay fixed inset-0 bg-black/40 size-full z-[calc(var(--z-index-modal)-1)]"
           open
           aria-modal="true"
           aria-labelledby="sidebar-nav-mobile-title"
