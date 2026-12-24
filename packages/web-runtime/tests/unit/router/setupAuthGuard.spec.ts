@@ -111,7 +111,8 @@ describe('setupAuthGuard', () => {
     it('reloads the page for guest routes if a user context is loaded', async () => {
       const originalLocation = window.location
       const assign = vi.fn()
-      Object.defineProperty(window, 'location', { value: { assign }, writable: true })
+      const { href, origin } = originalLocation
+      Object.defineProperty(window, 'location', { value: { assign, href, origin }, writable: true })
       const router = getRouter()
       useAuthStore().setUserContextReady(true)
       const location = { path: guestPath, query: { permissionId: 'permission-id' } }
@@ -120,6 +121,21 @@ describe('setupAuthGuard', () => {
 
       expect(assign).toHaveBeenCalledWith(router.resolve(location).href)
       expect(router.currentRoute.value.name).not.toEqual('files-guest-link')
+      Object.defineProperty(window, 'location', { value: originalLocation, writable: true })
+    })
+
+    it('does not leave the page for another host', async () => {
+      const originalLocation = window.location
+      const assign = vi.fn()
+      const { href, origin } = originalLocation
+      Object.defineProperty(window, 'location', { value: { assign, href, origin }, writable: true })
+      const router = getRouter()
+      useAuthStore().setUserContextReady(true)
+
+      await router.push('//example.com?contextRouteName=files-guest-shares')
+
+      expect(assign).not.toHaveBeenCalled()
+      expect(router.currentRoute.value.name).toEqual('accessDenied')
       Object.defineProperty(window, 'location', { value: originalLocation, writable: true })
     })
 
@@ -365,7 +381,8 @@ function getRouter() {
       { path: '/login', name: 'login', component, meta },
       { path: '/s/:token', name: 'resolvePublicLink', component, meta },
       { path: '/other', name: 'other', component, meta },
-      { path: '/access-denied', name: 'accessDenied', component, meta }
+      { path: '/access-denied', name: 'accessDenied', component, meta },
+      { path: '/:pathMatch(.*)*', name: 'notFound', component, meta: { authContext: 'hybrid' } }
     ]
   })
   setupAuthGuard(router)
