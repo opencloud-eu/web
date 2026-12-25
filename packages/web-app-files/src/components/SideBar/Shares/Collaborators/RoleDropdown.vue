@@ -3,13 +3,12 @@
     <span v-if="availableRoles.length === 1">
       <span v-text="inviteLabel" />
     </span>
-    <div v-else v-oc-tooltip="dropButtonTooltip" class="max-w-full">
+    <div v-else class="max-w-full">
       <oc-button
         :id="roleButtonId"
         class="files-recipient-role-select-btn max-w-full"
         appearance="raw"
         gap-size="none"
-        :disabled="isLocked"
         :aria-label="roleButtonLabel"
         no-hover
       >
@@ -73,14 +72,12 @@ const {
   existingSharePermissions = [],
   domSelector = undefined,
   mode = 'create',
-  isLocked = false,
   isExternal = false
 } = defineProps<{
   existingShareRole?: ShareRole
   existingSharePermissions?: string[]
   domSelector?: string
   mode?: 'create' | 'edit'
-  isLocked?: boolean
   isExternal?: boolean
 }>()
 
@@ -90,13 +87,6 @@ const emit = defineEmits<{
 
 const { $gettext } = useGettext()
 
-const dropButtonTooltip = computed(() => {
-  if (isLocked) {
-    return $gettext('Resource is temporarily locked, unable to manage share')
-  }
-
-  return ''
-})
 const customPermissionsText = computed(() =>
   $gettext('Dear user, please replace this legacy role with one of the currently available roles')
 )
