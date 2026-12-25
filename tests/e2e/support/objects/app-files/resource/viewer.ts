@@ -4,7 +4,6 @@ import path from 'path'
 import { editor, sidebar } from '../utils'
 import { appConfig } from '../../../../playwright.config'
 import { waitProcessingToFinish } from '../fileEvents'
-import { encodeWebDavPath } from '../../../utils'
 import {
   appBarContextMenu,
   collaboraDocTextAreaSelector,
@@ -19,6 +18,7 @@ import {
   resourceNameSelector,
   subContextMenuAction
 } from './shared'
+import { isFolderListingResponse, isResourceStatResponse } from '../../../utils/folderListing'
 
 const topbarFilenameSelector = '#app-top-bar-resource .oc-resource-name'
 const appBarSaveAsButton = '#oc-openfile-contextmenu .oc-files-actions-save-as-trigger'
@@ -168,7 +168,7 @@ export const editTextDocument = async ({
   await page.locator(textEditorPlainTextInput).fill(content)
   const [putRequest] = await Promise.all([
     page.waitForResponse((resp) => resp.status() === 204 && resp.request().method() === 'PUT'),
-    page.waitForResponse((resp) => resp.status() === 207 && resp.request().method() === 'PROPFIND'),
+    page.waitForResponse(isFolderListingResponse),
     page.locator(saveTextFileInEditorButton).click()
   ])
 
@@ -268,12 +268,7 @@ export const openFileInViewer = async (args: openFileInViewerArgs): Promise<void
         // shared files opened via "shared with me" don't trigger a PROPFIND at all,
         // so only wait for (and assert) it when explicitly requested
         await Promise.all([
-          page.waitForResponse(
-            (resp) =>
-              resp.status() === 207 &&
-              resp.request().method() === 'PROPFIND' &&
-              resp.url().includes(encodeWebDavPath(name))
-          ),
+          page.waitForResponse(isResourceStatResponse),
           page.locator(util.format(resourceNameSelector, name)).click()
         ])
       } else {
@@ -297,9 +292,7 @@ export const openFileInViewer = async (args: openFileInViewerArgs): Promise<void
     }
     case 'pdfviewer': {
       await Promise.all([
-        page.waitForResponse(
-          (resp) => resp.status() === 207 && resp.request().method() === 'PROPFIND'
-        ),
+        page.waitForResponse(isResourceStatResponse),
         page.locator(util.format(resourceNameSelector, name)).click()
       ])
       await page.locator(pdfViewerContainer).waitFor()
@@ -307,12 +300,7 @@ export const openFileInViewer = async (args: openFileInViewerArgs): Promise<void
     }
     case 'texteditor': {
       await Promise.all([
-        page.waitForResponse(
-          (resp) =>
-            resp.status() === 207 &&
-            resp.request().method() === 'PROPFIND' &&
-            (!verifyPropfindPath || resp.url().includes(encodeWebDavPath(name)))
-        ),
+        page.waitForResponse(isResourceStatResponse),
         page.locator(util.format(resourceNameSelector, name)).click()
       ])
       await page.locator(textEditorContainer).waitFor()
