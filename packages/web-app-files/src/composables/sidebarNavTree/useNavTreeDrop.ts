@@ -5,6 +5,7 @@ import {
   HttpError,
   isPersonalSpaceResource,
   isProjectSpaceResource,
+  isShareSpaceResource,
   Resource,
   SpaceResource
 } from '@opencloud-eu/web-client'
@@ -39,6 +40,8 @@ import { useNavTreeLoader } from './useNavTreeLoader'
 interface DropEvaluation {
   /** the dragged resources to move, none for files or folders of the operating system to upload */
   resources?: Resource[]
+  /** the space all dragged resources are in, if they come out of the folder view of a space */
+  sourceSpace?: SpaceResource
   refusal: NavTreeDropRefusal | null
 }
 
@@ -68,9 +71,9 @@ export function useNavTreeDrop() {
 
   /**
    * The resources of a drag the trees accept: folders dragged out of the trees, and resources
-   * dragged out of the folder view of a personal or project space, out of the favorites or out of
-   * search results. A drag out of a view happens on the current page, so the open view is its
-   * source. Other views with draggable resources, like shares, the trash or public links, are no
+   * dragged out of the folder view of a personal, project or share space, out of the favorites or
+   * out of search results. A drag out of a view happens on the current page, so the open view is
+   * its source. Other views with draggable resources, like the trash or public links, are no
    * sources.
    */
   function getDraggedResources(event: DragEvent): Resource[] | null {
@@ -88,7 +91,9 @@ export function useNavTreeDrop() {
     const currentSpace = spacesStore.currentSpace
     const isFolderViewOfSpace =
       unref(routeName) === locationSpacesGeneric.name &&
-      (isPersonalSpaceResource(currentSpace) || isProjectSpaceResource(currentSpace))
+      (isPersonalSpaceResource(currentSpace) ||
+        isProjectSpaceResource(currentSpace) ||
+        isShareSpaceResource(currentSpace))
     if (
       !isFolderViewOfSpace &&
       !isLocationCommonActive(router, 'files-common-favorites', 'files-common-search')
@@ -98,13 +103,22 @@ export function useNavTreeDrop() {
     return draggedResources
   }
 
+  // the paths of resources of a share are relative to the share, not to the space they're stored in
+  function getSourceSpace(event: DragEvent) {
+    if (isNavTreeDrag(event) || unref(routeName) !== locationSpacesGeneric.name) {
+      return undefined
+    }
+    return spacesStore.currentSpace
+  }
+
   /** null for drags the trees ignore */
   function evaluate(event: DragEvent, target: NavTreeNode): DropEvaluation | null {
     // drags inside the app never count as files of the operating system
     const resources = getDraggedResources(event)
     let result: DropEvaluation | null = null
     if (resources) {
-      result = { resources, refusal: getMoveRefusal(resources, target) }
+      const sourceSpace = getSourceSpace(event)
+      result = { resources, sourceSpace, refusal: getMoveRefusal(resources, sourceSpace, target) }
     } else if (isOsFileDrag(event)) {
       result = { refusal: getUploadRefusal(target) }
     }
@@ -143,7 +157,11 @@ export function useNavTreeDrop() {
     return canUpload ? null : 'noUploadPermission'
   }
 
-  function getMoveRefusal(resources: Resource[], target: NavTreeNode) {
+  function getMoveRefusal(
+    resources: Resource[],
+    sourceSpace: SpaceResource | undefined,
+    target: NavTreeNode
+  ) {
     const { space: targetSpace, resource: targetFolder } = target
     // looked up like the trash drop does, so a move action disabled by the admin disables the drop.
     // it decides about each resource itself, like for the resources of favorites or search results
@@ -152,6 +170,7 @@ export function useNavTreeDrop() {
 
     return getNavTreeDropRefusal({
       resources,
+      sourceSpace,
       areMovable,
       targetSpace,
       targetFolder,
@@ -172,7 +191,7 @@ export function useNavTreeDrop() {
 
   // only gets called for allowed drops
   function drop(event: DragEvent, target: NavTreeNode, context: DragDropContext = {}) {
-    const { resources } = evaluate(event, target)
+    const { resources, sourceSpace } = evaluate(event, target)
     if (!resources) {
       // right away, the dropped items can only be read while the drop event gets handled. the
       // upload pipeline of the files app takes it from there, the trees follow the upload.
@@ -186,13 +205,19 @@ export function useNavTreeDrop() {
       }
       return
     }
-    return move(resources, target, context)
+    return move(resources, sourceSpace, target, context)
   }
 
-  async function move(resources: Resource[], target: NavTreeNode, context: DragDropContext) {
+  async function move(
+    resources: Resource[],
+    sourceSpace: SpaceResource | undefined,
+    target: NavTreeNode,
+    context: DragDropContext
+  ) {
     // the drag state gets reset when the drag ends, the move updates the tree
     await moveResources({
       resources: [...resources],
+      sourceSpace,
       targetSpace: target.space,
       targetFolder: target.resource,
       // moved folders show up in the target, the target can't stay collapsed then. the tree follows

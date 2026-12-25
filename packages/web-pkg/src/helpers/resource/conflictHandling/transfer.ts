@@ -8,7 +8,7 @@ import {
 } from './conflictUtils'
 import type { ClientService } from '../../../services'
 import { useMessages, type Message } from '../../../composables'
-import { getSpaceDisplayName } from '../../spaces'
+import { canMoveBetweenSpaces, getSpaceDisplayName } from '../../spaces'
 import { Ref, unref } from 'vue'
 import type { Language } from 'vue3-gettext'
 import {
@@ -153,7 +153,10 @@ export class ResourceTransfer extends ConflictDialog {
       this.showRecursionErrorMessage()
       return []
     }
-    if (this.sourceSpace.id !== this.targetSpace.id && transferType === TransferType.MOVE) {
+    if (
+      transferType === TransferType.MOVE &&
+      !canMoveBetweenSpaces(this.sourceSpace.id, this.targetSpace.id)
+    ) {
       const doCopyInsteadOfMove = await this.resolveDoCopyInsteadOfMoveForSpaces()
       if (!doCopyInsteadOfMove) {
         return []
@@ -232,6 +235,15 @@ export class ResourceTransfer extends ConflictDialog {
         overwrite: overwriteTarget,
         transferType
       })
+    }
+
+    if (transferType === TransferType.MOVE && this.sourceSpace.id !== this.targetSpace.id) {
+      const sharedResources = result
+        .map(({ resource }) => resource)
+        .filter(({ shareTypes }) => shareTypes?.length)
+      if (sharedResources.length && !(await this.resolveMoveRemovingShares(sharedResources))) {
+        return []
+      }
     }
 
     return result
