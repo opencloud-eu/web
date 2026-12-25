@@ -1,4 +1,5 @@
 import { inject, InjectionKey, MaybeRefOrGetter, nextTick, provide, toValue } from 'vue'
+import type { TreeSelectMode } from '../../helpers'
 
 export interface TreeItemControls {
   /** whether the item can have children, items known to have none are end nodes */
@@ -7,7 +8,7 @@ export interface TreeItemControls {
   expand: () => void
   collapse: () => void
   /** selects the item, left out for items that are links */
-  select?: () => void
+  select?: (mode?: TreeSelectMode) => void
 }
 
 export interface TreeItemsContext {
@@ -38,9 +39,20 @@ function getLevel(item: HTMLElement) {
  * the arrow keys, Home and End move between the visible items and expand or collapse them, Enter
  * follows the link of an item or selects it, like Space. The tree is a single tab stop (roving
  * tabindex): the item focused last while the focus is in the tree, otherwise the current location,
- * the selected item or the first item.
+ * the selected item or the first item. A tree that takes several selected items also selects all
+ * up to the next or the previous item with Shift and the arrow keys, up to the focused item with
+ * Shift+Space, up to the first or the last item with Ctrl+Shift+Home or End, one item more or less
+ * with Ctrl+Space and all items with Ctrl+A.
  */
-export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement | null> }) {
+export function useTreeKeyboard({
+  tree,
+  multiple = false,
+  selectAll
+}: {
+  tree: MaybeRefOrGetter<HTMLElement | null>
+  multiple?: MaybeRefOrGetter<boolean>
+  selectAll?: () => void
+}) {
   const controls = new Map<HTMLElement, TreeItemControls>()
   let focusedItem: HTMLElement | null = null
   let isTabStopUpdateScheduled = false
@@ -172,17 +184,57 @@ export function useTreeKeyboard({ tree }: { tree: MaybeRefOrGetter<HTMLElement |
     ' ': selectOrFollowItem
   }
 
-  function onKeydown(event: KeyboardEvent) {
-    // e.g. Alt+ArrowLeft navigates back
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+  // the range starts at the item the focus comes from, unless that extends a selection
+  function selectUpTo({ item, itemControls }: TreeKeyContext, target: HTMLElement | undefined) {
+    const targetControls = target && controls.get(target)
+    if (!targetControls?.select || !itemControls.select) {
       return
     }
+    if (item.getAttribute('aria-selected') !== 'true') {
+      itemControls.select()
+    }
+    focusItem(target)
+    targetControls.select('range')
+  }
+
+  const shiftKeyHandlers: Record<string, TreeKeyHandler> = {
+    ArrowDown: (context) => selectUpTo(context, context.items[context.index + 1]),
+    ArrowUp: (context) => selectUpTo(context, context.items[context.index - 1]),
+    ' ': ({ itemControls }) => itemControls.select?.('range')
+  }
+
+  const ctrlShiftKeyHandlers: Record<string, TreeKeyHandler> = {
+    Home: (context) => selectUpTo(context, context.items[0]),
+    End: (context) => selectUpTo(context, context.items.at(-1))
+  }
+
+  const ctrlKeyHandlers: Record<string, TreeKeyHandler> = {
+    a: () => selectAll?.(),
+    ' ': ({ itemControls }) => itemControls.select?.('toggle')
+  }
+
+  function getKeyHandler(event: KeyboardEvent) {
+    const isCtrl = event.ctrlKey || event.metaKey
+    if (!event.altKey && !isCtrl && !event.shiftKey) {
+      return keyHandlers[event.key]
+    }
+    // other keys with modifiers are left alone, e.g. Alt+ArrowLeft navigates back
+    if (!toValue(multiple) || event.altKey) {
+      return undefined
+    }
+    if (isCtrl && event.shiftKey) {
+      return ctrlShiftKeyHandlers[event.key]
+    }
+    return isCtrl ? ctrlKeyHandlers[event.key.toLowerCase()] : shiftKeyHandlers[event.key]
+  }
+
+  function onKeydown(event: KeyboardEvent) {
     const item = getItemOf(event)
     // keys pressed within the content of an item belong to that content, e.g. an input
     if (!item || event.target !== item) {
       return
     }
-    const handleKey = keyHandlers[event.key]
+    const handleKey = getKeyHandler(event)
     const itemControls = controls.get(item)
     // Enter on a link is left to the browser, which follows it
     if (!handleKey || (event.key === 'Enter' && !itemControls.select)) {
