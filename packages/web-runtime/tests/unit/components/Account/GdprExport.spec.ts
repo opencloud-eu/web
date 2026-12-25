@@ -23,6 +23,12 @@ describe('GdprExport component', () => {
     const { wrapper } = getWrapper()
     expect(wrapper.find(selectors.ocSpinnerStub).exists()).toBeTruthy()
   })
+  it('labels the loading spinner for screen readers', () => {
+    const { wrapper } = getWrapper()
+    expect(wrapper.findComponent({ name: 'OcSpinner' }).props('ariaLabel')).toBe(
+      'Loading export status'
+    )
+  })
   it('shows a "in progress"-hint', async () => {
     const { wrapper } = getWrapper(mock<Resource>({ processing: true }))
     await flushPromises()

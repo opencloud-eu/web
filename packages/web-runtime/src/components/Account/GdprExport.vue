@@ -1,7 +1,7 @@
 <template>
   <div>
     <span v-if="loading">
-      <oc-spinner />
+      <oc-spinner :aria-label="$gettext('Loading export status')" />
     </span>
     <span v-else-if="exportInProgress" class="flex items-center" data-testid="export-in-process">
       <div class="flex items-center">
