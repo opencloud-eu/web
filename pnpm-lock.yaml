@@ -440,7 +440,7 @@ importers:
         version: 15.1.0(vue@3.5.47(typescript@6.0.3))
       dompurify:
         specifier: ^3.3.3
-        version: 3.5.1
+        version: 3.5.2
       emoji-mart:
         specifier: ^5.6.0
         version: 5.6.0
@@ -817,7 +817,7 @@ importers:
         version: link:../web-pkg
       dompurify:
         specifier: ^3.2.3
-        version: 3.5.1
+        version: 3.5.2
       ical.js:
         specifier: ^2.2.1
         version: 2.2.1
@@ -1207,7 +1207,7 @@ importers:
         version: 2.3.1
       dompurify:
         specifier: ^3.3.3
-        version: 3.5.1
+        version: 3.5.2
       filesize:
         specifier: ^11.0.14
         version: 11.0.37
@@ -3451,8 +3451,8 @@ packages:
   devlop@1.1.0:
     resolution: {integrity: sha512-RWmIqhcFf1lRYBvNmr7qTNuyCt/7/ns2jbpp1+PalgE/rDQcBT0fioSMUpJ93irlUhC5hrg4cYqe6U+0ImW0rA==}
 
-  dompurify@3.5.1:
-    resolution: {integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==}
+  dompurify@3.5.2:
+    resolution: {integrity: sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg==}
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -7451,7 +7451,7 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
-  dompurify@3.5.1:
+  dompurify@3.5.2:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
