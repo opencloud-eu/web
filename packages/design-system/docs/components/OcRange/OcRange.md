@@ -24,4 +24,12 @@ The default use case needs a `label` and a `v-model` to bind the selected value.
 <<< @/components/OcRange/default.vue
 :::
 
+### Vertical
+
+With `vertical`, the range stands upright with its minimum at the bottom, e.g. for a volume that folds out of a button. It takes the height of its parent.
+
+::: livecode {path=/components/OcRange/vertical.vue}
+<<< @/components/OcRange/vertical.vue
+:::
+
 ::: component-api
