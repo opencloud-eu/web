@@ -12,6 +12,7 @@ import {
 import { computed } from 'vue'
 import { describe } from 'vitest'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
+import type { ApplicationFileExtension } from '../../../../src/apps'
 
 const mockUseEmbedMode = vi.fn().mockReturnValue({ isEnabled: computed(() => false) })
 vi.mock('../../../../src/composables/embedMode', () => ({
@@ -178,6 +179,65 @@ describe('fileActions', () => {
     })
   })
 
+  describe('canOpenWhileProcessing', () => {
+    const processingOptions: GetFileActionsOptions = {
+      space: null,
+      resources: [
+        mock<Resource>({
+          id: '1',
+          canDownload: () => true,
+          mimeType: 'text/plain',
+          extension: 'txt',
+          isFolder: false,
+          processing: true
+        })
+      ]
+    }
+
+    function withProcessingSupport(apps: string[]) {
+      return defaultFileExtensions.map((fileExtension) => ({
+        ...fileExtension,
+        canOpenWhileProcessing: apps.includes(fileExtension.app)
+      }))
+    }
+
+    it('is true when the default app can open files that are being processed', () => {
+      getWrapper({
+        fileExtensions: withProcessingSupport(['text-editor']),
+        setup: ({ canOpenWhileProcessing, getDefaultAction }) => {
+          expect(getDefaultAction(processingOptions).name).toBe('editor-text-editor')
+          expect(canOpenWhileProcessing(processingOptions)).toBe(true)
+        }
+      })
+    })
+
+    it('is false when only another app than the default one can open them', () => {
+      getWrapper({
+        fileExtensions: withProcessingSupport(['external']),
+        setup: ({ canOpenWhileProcessing }) => {
+          expect(canOpenWhileProcessing(processingOptions)).toBe(false)
+        }
+      })
+    })
+
+    it('is false without an app for the file', () => {
+      getWrapper({
+        fileExtensions: withProcessingSupport(['text-editor', 'external', 'preview']),
+        setup: ({ canOpenWhileProcessing }) => {
+          const resource = mock<Resource>({
+            id: '2',
+            canDownload: () => true,
+            mimeType: 'application/octet-stream',
+            extension: 'bin',
+            isFolder: false,
+            processing: true
+          })
+          expect(canOpenWhileProcessing({ space: null, resources: [resource] })).toBe(false)
+        }
+      })
+    })
+  })
+
   describe('secure view context', () => {
     describe('getAllOpenWithActions', () => {
       it('only displays editors that support secure view', () => {
@@ -205,7 +265,38 @@ describe('fileActions', () => {
   })
 })
 
-function getWrapper({ setup }: { setup: (instance: ReturnType<typeof useFileActions>) => void }) {
+const defaultFileExtensions: ApplicationFileExtension[] = [
+  {
+    app: 'text-editor',
+    extension: 'txt',
+    hasPriority: false
+  },
+  {
+    app: 'external',
+    label: 'Open in Collabora',
+    mimeType: 'text/plain',
+    routeName: 'external-apps',
+    icon: 'https://host.docker.internal:9980/favicon.ico',
+    name: 'Collabora',
+    hasPriority: false,
+    secureView: true
+  },
+  {
+    app: 'preview',
+    mimeType: 'image/heic',
+    routeName: 'preview-media',
+    hasPriority: false,
+    canOpen: (resource: Resource) => resource.hasPreview()
+  }
+]
+
+function getWrapper({
+  setup,
+  fileExtensions = defaultFileExtensions
+}: {
+  setup: (instance: ReturnType<typeof useFileActions>) => void
+  fileExtensions?: ApplicationFileExtension[]
+}) {
   const mocks = {
     ...defaultComponentMocks({
       currentRoute: mock<RouteLocation>({ name: 'files-spaces-generic', path: '/files' })
@@ -250,30 +341,7 @@ function getWrapper({ setup }: { setup: (instance: ReturnType<typeof useFileActi
                   id: 'preview'
                 }
               },
-              fileExtensions: [
-                {
-                  app: 'text-editor',
-                  extension: 'txt',
-                  hasPriority: false
-                },
-                {
-                  app: 'external',
-                  label: 'Open in Collabora',
-                  mimeType: 'text/plain',
-                  routeName: 'external-apps',
-                  icon: 'https://host.docker.internal:9980/favicon.ico',
-                  name: 'Collabora',
-                  hasPriority: false,
-                  secureView: true
-                },
-                {
-                  app: 'preview',
-                  mimeType: 'image/heic',
-                  routeName: 'preview-media',
-                  hasPriority: false,
-                  canOpen: (resource: Resource) => resource.hasPreview()
-                }
-              ]
+              fileExtensions
             }
           }
         }
