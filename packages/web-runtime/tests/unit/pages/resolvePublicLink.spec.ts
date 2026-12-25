@@ -338,6 +338,34 @@ describe('resolvePublicLink', () => {
         'The resource could not be located, it may not exist anymore.'
       )
     })
+    describe('blocked link', () => {
+      it('should display the blocked message when opening a blocked link', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const { wrapper, mocks } = getWrapper({ getFileInfoErrorStatusCode: 429 })
+        await flushPromises()
+
+        expect(wrapper.find(selectors.errorMessage).text()).toContain('temporarily blocked')
+        expect(wrapper.find('form').exists()).toBeFalsy()
+        expect(mocks.$router.replace).not.toHaveBeenCalled()
+      })
+      it('should display the blocked message instead of the form after entering a password', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const { wrapper, mocks } = getWrapper({
+          passwordRequired: true,
+          getFileInfoErrorStatusCode: 429
+        })
+        await flushPromises()
+        ;(wrapper.vm as any).password = 'password'
+        await wrapper.vm.$nextTick()
+
+        await wrapper.find(selectors.submitButton).trigger('submit')
+        await flushPromises()
+
+        expect(wrapper.find(selectors.errorMessage).text()).toContain('temporarily blocked')
+        expect(wrapper.find('form').exists()).toBeFalsy()
+        expect(mocks.$router.replace).not.toHaveBeenCalled()
+      })
+    })
   })
 })
 
