@@ -1210,7 +1210,7 @@ importers:
         version: 3.5.1
       filesize:
         specifier: ^11.0.14
-        version: 11.0.37
+        version: 11.0.40
       fuse.js:
         specifier: ^7.1.0
         version: 7.5.0
@@ -3663,8 +3663,8 @@ packages:
   file-entry-cache@11.1.5:
     resolution: {integrity: sha512-+PFTHITI08JIGhnNpGNI8T8inUpgZfk3GNEqfT9R2zZV2iFXg3CvqzSl/uEhs7TSGujYRELEANyDvS8Fj7+S7Q==}
 
-  filesize@11.0.37:
-    resolution: {integrity: sha512-LlPL6iV6cl6E238oBqem5CDB93K/aG+uGEbDnlxzWQxkyonJeZ2Dc+cwQh8WK0Pu4uok2PjWaPlMinh/CQjmUA==}
+  filesize@11.0.40:
+    resolution: {integrity: sha512-3HLUCv/4+4dyqRWhL96lIVFN8sv5oONAz0RpCiRxQnc4TAtSe/gPaASuTmOwP7KIut7v26frdo2rqip7lD0tfQ==}
     engines: {node: '>= 10.8.0'}
 
   fill-range@7.1.1:
@@ -7694,7 +7694,7 @@ snapshots:
     dependencies:
       flat-cache: 6.1.23
 
-  filesize@11.0.37: {}
+  filesize@11.0.40: {}
 
   fill-range@7.1.1:
     dependencies:
