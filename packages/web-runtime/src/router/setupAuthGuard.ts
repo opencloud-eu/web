@@ -63,7 +63,12 @@ export const setupAuthGuard = (router: Router) => {
     if (isGuestContextRequired(router, to)) {
       // guest and user context can't share a tab, a full page load initializes the guest context alone
       if (authStore.userContextReady) {
-        window.location.assign(router.resolve(to).href)
+        const { href } = router.resolve(to)
+        // a path like `//example.com` would leave the page for another host
+        if (new URL(href, window.location.href).origin !== window.location.origin) {
+          return { name: 'accessDenied' }
+        }
+        window.location.assign(href)
         return false
       }
       if (!authStore.guestContextReady) {
