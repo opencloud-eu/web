@@ -61,7 +61,9 @@ const loadEventResource = async (
   fileId: string
 ): Promise<Resource> => {
   if (!isShareSpaceResource(space)) {
-    return clientService.webdav.getFileInfo(space, { path: '', fileId })
+    // with the id, the path is resolved again if the resource gets moved in the meantime
+    const path = await clientService.webdav.getPathForFileId(fileId)
+    return clientService.webdav.getFileInfo(space, { path, fileId })
   }
 
   const resource = await loadShareResource({ clientService, resourcesStore }, space, fileId)
