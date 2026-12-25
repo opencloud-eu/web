@@ -1,7 +1,7 @@
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { defaultPlugins } from '@opencloud-eu/web-test-helpers'
 import { defineComponent } from 'vue'
-import { vi } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import CodeBlockComponent from '../../../../src/editor/components/CodeBlockComponent.vue'
 
 vi.mock('@tiptap/vue-3', async (importOriginal) => {
@@ -26,7 +26,9 @@ vi.mock('@tiptap/vue-3', async (importOriginal) => {
   }
 })
 
-function mountCodeBlock(isEditable: boolean, language: string | null = null) {
+enableAutoUnmount(afterEach)
+
+function mountCodeBlock(isEditable: boolean, language: string | null = null, textContent = '') {
   const updateAttributes = vi.fn()
 
   const wrapper = mount(CodeBlockComponent, {
@@ -34,7 +36,7 @@ function mountCodeBlock(isEditable: boolean, language: string | null = null) {
       view: {} as any,
       selected: false,
       editor: { isEditable } as any,
-      node: { attrs: { language } } as any,
+      node: { attrs: { language }, textContent } as any,
       decorations: [],
       innerDecorations: {} as any,
       extension: {
@@ -50,8 +52,10 @@ function mountCodeBlock(isEditable: boolean, language: string | null = null) {
       HTMLAttributes: {}
     },
     global: {
-      plugins: [...defaultPlugins()]
-    }
+      plugins: [...defaultPlugins()],
+      stubs: { MermaidPreview: true }
+    },
+    attachTo: document.body
   })
 
   return { wrapper, updateAttributes }
@@ -86,5 +90,80 @@ describe('CodeBlockComponent', () => {
     const textbox = wrapper.find('pre[role="textbox"]')
 
     expect(textbox.attributes('aria-label')).toBe('Code block')
+  })
+
+  describe('mermaid diagrams', () => {
+    function findPreview(wrapper: ReturnType<typeof mountCodeBlock>['wrapper']) {
+      return wrapper.findComponent({ name: 'MermaidPreview' })
+    }
+
+    it('shows a preview below the code while editing', () => {
+      const { wrapper } = mountCodeBlock(true, 'mermaid', 'pie')
+
+      expect(findPreview(wrapper).props('code')).toBe('pie')
+      expect(wrapper.find('pre').classes()).not.toContain('sr-only')
+      expect(wrapper.find('.text-editor-code-block-select').exists()).toBe(true)
+    })
+
+    it('shows the code while editing even if the diagram fails', async () => {
+      const { wrapper } = mountCodeBlock(true, 'mermaid', 'pie oops')
+      await findPreview(wrapper).vm.$emit('update:failed', true)
+
+      expect(wrapper.find('pre').classes()).not.toContain('sr-only')
+    })
+
+    it('shows only the diagram in readonly mode, also while it renders', () => {
+      const { wrapper } = mountCodeBlock(false, 'mermaid', 'pie')
+
+      expect(findPreview(wrapper).exists()).toBe(true)
+      expect(wrapper.find('.text-editor-code-block-select').exists()).toBe(false)
+      expect(wrapper.find('span.sr-only').exists()).toBe(false)
+    })
+
+    it('keeps the code available to screen readers in readonly mode', () => {
+      const { wrapper } = mountCodeBlock(false, 'mermaid', 'pie')
+      const code = wrapper.find('pre')
+
+      expect(code.classes()).toContain('sr-only')
+      expect(code.isVisible()).toBe(true)
+      expect(code.attributes('aria-hidden')).toBeUndefined()
+    })
+
+    it('labels the code as diagram source in readonly mode, without the removed hint', () => {
+      const { wrapper } = mountCodeBlock(false, 'mermaid', 'pie')
+      const code = wrapper.find('pre')
+
+      expect(code.attributes('aria-label')).toBe('Mermaid diagram source')
+      expect(code.attributes('aria-describedby')).toBeUndefined()
+    })
+
+    it('describes the code by the exit hint while editing', () => {
+      const { wrapper } = mountCodeBlock(true, 'mermaid', 'pie')
+      const hintId = wrapper.find('span.sr-only').attributes('id')
+
+      expect(wrapper.find('pre').attributes('aria-describedby')).toBe(hintId)
+    })
+
+    it('shows the code in readonly mode if the diagram fails to render', async () => {
+      const { wrapper } = mountCodeBlock(false, 'mermaid', 'pie oops')
+      await findPreview(wrapper).vm.$emit('update:failed', true)
+
+      expect(wrapper.find('pre').classes()).not.toContain('sr-only')
+      expect(findPreview(wrapper).exists()).toBe(true)
+    })
+
+    it('hides the code again in readonly mode once the diagram renders', async () => {
+      const { wrapper } = mountCodeBlock(false, 'mermaid', 'pie')
+      await findPreview(wrapper).vm.$emit('update:failed', true)
+      await findPreview(wrapper).vm.$emit('update:failed', false)
+
+      expect(wrapper.find('pre').classes()).toContain('sr-only')
+    })
+
+    it('shows no preview for other languages', () => {
+      const { wrapper } = mountCodeBlock(true, 'javascript', 'pie')
+
+      expect(findPreview(wrapper).exists()).toBe(false)
+    })
   })
 })
