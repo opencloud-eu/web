@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import printEditorCss from '../styles/print-editor.css?raw'
-import { mermaidLanguage, renderMermaid } from './mermaid'
+import { mermaidLanguage, renderMermaid, retainMermaidSandbox } from './mermaid'
 
 /**
  * Parses the editor html and replaces mermaid code blocks with their diagrams.
@@ -11,9 +11,15 @@ async function buildPrintContent(html: string): Promise<HTMLElement> {
 
   for (const code of blocks) {
     try {
+      const { src, style } = await renderMermaid(code.textContent ?? '')
+      // an image, the diagram is untrusted and must not become part of the document
+      const image = doc.createElement('img')
+      image.src = src
+      image.alt = ''
+      Object.assign(image.style, style)
       const diagram = doc.createElement('div')
       diagram.className = 'mermaid-diagram'
-      diagram.innerHTML = await renderMermaid(code.textContent ?? '')
+      diagram.append(image)
       code.parentElement!.replaceWith(diagram)
     } catch {
       // print the code of diagrams that fail to render
@@ -31,7 +37,13 @@ export async function printEditorContent(editor: Editor, title: string): Promise
     return
   }
 
-  const printContent = await buildPrintContent(editor.getHTML())
+  const releaseSandbox = retainMermaidSandbox()
+  let printContent: HTMLElement
+  try {
+    printContent = await buildPrintContent(editor.getHTML())
+  } finally {
+    releaseSandbox()
+  }
 
   const { document } = printWindow
 
@@ -45,14 +57,28 @@ export async function printEditorContent(editor: Editor, title: string): Promise
   `
 
   const content = document.createElement('div')
-  // nodes instead of an html string, sanitized diagrams must not be parsed a second time
   for (const node of printContent.childNodes) {
     content.append(document.importNode(node, true))
   }
 
+  const diagramsLoaded = [
+    ...content.querySelectorAll<HTMLImageElement>('.mermaid-diagram > img')
+  ].map((image) => {
+    if (image.complete) {
+      return Promise.resolve()
+    }
+    return new Promise((resolve) => {
+      image.addEventListener('load', resolve, { once: true })
+      image.addEventListener('error', resolve, { once: true })
+    })
+  })
+
   document.head.append(style)
   document.body.append(content)
   document.close()
+
+  // diagrams that are still being decoded would be missing in the print
+  await Promise.all(diagramsLoaded)
 
   function startPrint() {
     printWindow.focus()
