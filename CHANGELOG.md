@@ -1,5 +1,117 @@
 # Changelog
 
+## [9.1.0](https://github.com/opencloud-eu/web/releases/tag/v9.1.0) - 2026-12-26
+
+### ❤️ Thanks to all contributors! ❤️
+
+@AlexAndBear, @JammingBen, @dschmidt, @gaupe75, @kulmann, @mammuth, @nikof7, @suse-coder, @tammi-23, @treee111, @v-scharf
+
+### 🐛 Bug Fixes
+
+- fix: show modals on top of the mobile navigation [[#4911](https://github.com/opencloud-eu/web/pull/4911)]
+- fix(web-runtime): show the apps illustration on the empty account apps page [[#4873](https://github.com/opencloud-eu/web/pull/4873)]
+- fix: rename the calendar entry to calendar setup [[#4853](https://github.com/opencloud-eu/web/pull/4853)]
+- fix: keep focus inside the versions sidebar [[#4833](https://github.com/opencloud-eu/web/pull/4833)]
+- fix(admin-settings): polish the encrypted spaces filter [[#4847](https://github.com/opencloud-eu/web/pull/4847)]
+- fix(yjs): install corepack in the server image [[#4857](https://github.com/opencloud-eu/web/pull/4857)]
+- fix: accentuate only new or renamed items in the files list [[#4836](https://github.com/opencloud-eu/web/pull/4836)]
+- fix: correct a11y markup and add accessibility guidance for agents [[#4842](https://github.com/opencloud-eu/web/pull/4842)]
+- fix: show the copy cursor for dropped files only where they can be dropped [[#4824](https://github.com/opencloud-eu/web/pull/4824)]
+- fix: percent-encode the space id in WebDAV urls [[#4794](https://github.com/opencloud-eu/web/pull/4794)]
+- fix: make the "User Light" role name translatable [[#4825](https://github.com/opencloud-eu/web/pull/4825)]
+- fix: count spaces in the footer of favorites and search results [[#4822](https://github.com/opencloud-eu/web/pull/4822)]
+- fix: screen reader announcements and focus fixes [[#4798](https://github.com/opencloud-eu/web/pull/4798)]
+- fix: files staying in processing after upload or copy [[#4726](https://github.com/opencloud-eu/web/pull/4726)]
+- fix(design-system): close a drop on escape when the focus never entered it [[#4805](https://github.com/opencloud-eu/web/pull/4805)]
+- fix: blank files list for unknown stored view modes [[#4799](https://github.com/opencloud-eu/web/pull/4799)]
+- fix: show copy action in shared with me [[#4734](https://github.com/opencloud-eu/web/pull/4734)]
+- fix: allow replacing a folder in another space than the open one [[#4788](https://github.com/opencloud-eu/web/pull/4788)]
+- fix: improve upload error handling and quota messages [[#4704](https://github.com/opencloud-eu/web/pull/4704)]
+- fix: keep publishing an event to the other subscribers when one fails [[#4778](https://github.com/opencloud-eu/web/pull/4778)]
+- fix: fall back to english for unsupported browser languages [[#4768](https://github.com/opencloud-eu/web/pull/4768)]
+- fix: say when the groups and quota of a user could not be loaded [[#4689](https://github.com/opencloud-eu/web/pull/4689)]
+- fix: wrap entity names in »« in all messages [[#4738](https://github.com/opencloud-eu/web/pull/4738)]
+- fix: show actual share expiration time in access details [[#4753](https://github.com/opencloud-eu/web/pull/4753)]
+
+### 📈 Enhancement
+
+- feat(extension-sdk): load the translations of an extension per language [[#4865](https://github.com/opencloud-eu/web/pull/4865)]
+- feat: lazy load the views of the remaining built-in apps [[#4863](https://github.com/opencloud-eu/web/pull/4863)]
+- feat: typed custom component extension points [[#4849](https://github.com/opencloud-eu/web/pull/4849)]
+- feat: independent progress bars for apps [[#4845](https://github.com/opencloud-eu/web/pull/4845)]
+- feat(web-runtime): show the name of the current app [[#4858](https://github.com/opencloud-eu/web/pull/4858)]
+- feat: lazy load built-in app views and handle missing chunks [[#4846](https://github.com/opencloud-eu/web/pull/4846)]
+- feat(web-runtime): add an extension point at the top of the sidebar navigation [[#4856](https://github.com/opencloud-eu/web/pull/4856)]
+- feat(yjs): announce the server version and check it in the client [[#4834](https://github.com/opencloud-eu/web/pull/4834)]
+- feat(admin-settings): show which spaces are end-to-end encrypted [[#4772](https://github.com/opencloud-eu/web/pull/4772)]
+- feat(design-system): load the nodes of a tree with a function [[#4838](https://github.com/opencloud-eu/web/pull/4838)]
+- feat: add an expandable folder tree to the sidebar nav [[#4662](https://github.com/opencloud-eu/web/pull/4662)]
+- feat(preview): open camera raws that have a server preview [[#4837](https://github.com/opencloud-eu/web/pull/4837)]
+- perf(design-system): render only the tree nodes a change concerns [[#4817](https://github.com/opencloud-eu/web/pull/4817)]
+- feat(design-system): make OcSelect generic [[#4809](https://github.com/opencloud-eu/web/pull/4809)]
+- feat(design-system): make OcTree generic [[#4804](https://github.com/opencloud-eu/web/pull/4804)]
+- feat(yjs): let only one writer per room autosave [[#4773](https://github.com/opencloud-eu/web/pull/4773)]
+- feat: improve OCM invitations and show the instance of external users [[#4736](https://github.com/opencloud-eu/web/pull/4736)]
+- feat(design-system): render an OcTree from data [[#4800](https://github.com/opencloud-eu/web/pull/4800)]
+- feat: show an error screen when the user context can't be initialized [[#4763](https://github.com/opencloud-eu/web/pull/4763)]
+- feat(design-system): add OcTree [[#4764](https://github.com/opencloud-eu/web/pull/4764)]
+- feat: tag length limit, colored tags and an overflow popover for tags [[#4692](https://github.com/opencloud-eu/web/pull/4692)]
+- feat: show in the app store if an app requires additional setup [[#4793](https://github.com/opencloud-eu/web/pull/4793)]
+- feat: close the right sidebar when switching apps [[#4792](https://github.com/opencloud-eu/web/pull/4792)]
+- feat: show the App Store to every signed-in user [[#4791](https://github.com/opencloud-eu/web/pull/4791)]
+- feat: report own resource changes and finished transfers on the event bus [[#4779](https://github.com/opencloud-eu/web/pull/4779)]
+- feat: make the top bar logo link configurable via theme [[#4787](https://github.com/opencloud-eu/web/pull/4787)]
+- feat: set browser theme-color from the active theme [[#4785](https://github.com/opencloud-eu/web/pull/4785)]
+- feat: show error on login page when login fails [[#4783](https://github.com/opencloud-eu/web/pull/4783)]
+- feat: show the login state of users as a status badge [[#4776](https://github.com/opencloud-eu/web/pull/4776)]
+- feat: let the sidebar get wider by dragging its edge [[#4743](https://github.com/opencloud-eu/web/pull/4743)]
+- feat: add undo to the move action and name the target folder in copy and move toasts [[#4739](https://github.com/opencloud-eu/web/pull/4739)]
+- feat: show spinner on public link password submit [[#4757](https://github.com/opencloud-eu/web/pull/4757)]
+
+### ✅ Tests
+
+- test(e2e): add tests for the sidebar folder tree [[#4864](https://github.com/opencloud-eu/web/pull/4864)]
+
+### 📚 Documentation
+
+- docs(design-system): render the API tables with the page [[#4830](https://github.com/opencloud-eu/web/pull/4830)]
+
+### 📦️ Dependencies
+
+- chore(deps): update traefik docker tag to v3.8.3 [[#4879](https://github.com/opencloud-eu/web/pull/4879)]
+- fix(deps): update dependency vue-router to v5.7.5 [[#4876](https://github.com/opencloud-eu/web/pull/4876)]
+- fix(deps): update dependency vue-router to v5.7.4 [[#4875](https://github.com/opencloud-eu/web/pull/4875)]
+- chore(deps): update dependency vue-component-type-helpers to v3.4.3 [[#4874](https://github.com/opencloud-eu/web/pull/4874)]
+- chore(deps): update dependency vue-tsc to v3.4.3 [[#4867](https://github.com/opencloud-eu/web/pull/4867)]
+- fix(deps): update dependency vue-router to v5.7.3 [[#4872](https://github.com/opencloud-eu/web/pull/4872)]
+- chore(deps): update dependency filesize to v11.0.37 [[#4871](https://github.com/opencloud-eu/web/pull/4871)]
+- chore(deps): update node.js to v26.15.1 [[#4868](https://github.com/opencloud-eu/web/pull/4868)]
+- fix(deps): update dependency vue-router to v5.7.2 [[#4862](https://github.com/opencloud-eu/web/pull/4862)]
+- chore(deps): update dependency @pinia/testing to v2.0.3 [[#4860](https://github.com/opencloud-eu/web/pull/4860)]
+- fix(deps): update dependency pinia to v4.1.1 [[#4861](https://github.com/opencloud-eu/web/pull/4861)]
+- chore(deps): update devdependencies (non-major) [[#4840](https://github.com/opencloud-eu/web/pull/4840)]
+- chore(deps): update hocuspocus monorepo to v4.11.0 [[#4859](https://github.com/opencloud-eu/web/pull/4859)]
+- fix(deps): update uppy monorepo [[#4852](https://github.com/opencloud-eu/web/pull/4852)]
+- chore(deps): update dependency highlight.js to v11.13.0 [[#4851](https://github.com/opencloud-eu/web/pull/4851)]
+- chore(deps): update hocuspocus monorepo to v4.10.0 [[#4742](https://github.com/opencloud-eu/web/pull/4742)]
+- chore(deps): update pnpm to v12.29.0 [[#4699](https://github.com/opencloud-eu/web/pull/4699)]
+- chore(deps): update dependency typescript-eslint to v8.76.0 [[#4841](https://github.com/opencloud-eu/web/pull/4841)]
+- fix(deps): update dependency vue-router to v5.7.1 [[#4813](https://github.com/opencloud-eu/web/pull/4813)]
+- chore(deps): update devdependencies (non-major) [[#4720](https://github.com/opencloud-eu/web/pull/4720)]
+- chore(deps): update dependency vue-router to v5.7.1 [[#4812](https://github.com/opencloud-eu/web/pull/4812)]
+- chore(deps): update traefik docker tag to v3.8.2 [[#4821](https://github.com/opencloud-eu/web/pull/4821)]
+- chore(deps): update shumc/imagor docker tag to v1.10.8 [[#4826](https://github.com/opencloud-eu/web/pull/4826)]
+- chore(deps): update axllent/mailpit docker tag to v1.35.1 [[#4827](https://github.com/opencloud-eu/web/pull/4827)]
+- chore(deps): update apache/tika docker tag to v4.4.0 [[#4811](https://github.com/opencloud-eu/web/pull/4811)]
+- fix(deps): update dependency qs to v6.17.2 [[#4807](https://github.com/opencloud-eu/web/pull/4807)]
+- chore(deps): update node.js to v26.15.0 [[#4797](https://github.com/opencloud-eu/web/pull/4797)]
+- chore(deps): update dependency filesize to v11.0.36 [[#4795](https://github.com/opencloud-eu/web/pull/4795)]
+- chore(deps): update node.js to v26.15.0 [[#4786](https://github.com/opencloud-eu/web/pull/4786)]
+- chore(deps): update traefik docker tag to v3.8.1 [[#4754](https://github.com/opencloud-eu/web/pull/4754)]
+- chore(deps): update dependency eslint-config-prettier to v10.2.0 [[#4774](https://github.com/opencloud-eu/web/pull/4774)]
+- chore(deps): update dependency typescript-eslint to v8.75.0 [[#4749](https://github.com/opencloud-eu/web/pull/4749)]
+- [full-ci] chore: bump opencloud for tests to v9.3.0 [[#4761](https://github.com/opencloud-eu/web/pull/4761)]
+
 ## [9.0.0](https://github.com/opencloud-eu/web/releases/tag/v9.0.0) - 2026-12-08
 
 ### ❤️ Thanks to all contributors! ❤️
