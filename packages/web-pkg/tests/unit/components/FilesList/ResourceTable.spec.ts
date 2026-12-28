@@ -846,6 +846,22 @@ describe('ResourceTable', () => {
           'Sun'
         ])
       })
+      it('shows a tooltip when hovering a tag in the popover', async () => {
+        const resource = mock<Resource>({ id: '1', tags: ['1', '2', '3'] })
+        const { wrapper } = getMountedWrapper({ props: { resources: [resource] } })
+        const drop = wrapper
+          .find(`[data-item-id="${resource.id}"]`)
+          .findComponent({ name: 'OcDrop' })
+
+        ;(drop.vm as any).show()
+        await nextTick()
+        const tag = drop.find('.resource-table-tags-more-tag')
+        await tag.trigger('mouseenter')
+        expect(document.querySelector('[role="tooltip"]')?.textContent).toBe('Search for tag 3')
+
+        await tag.trigger('mouseleave')
+        expect(document.querySelector('[role="tooltip"]')).toBeNull()
+      })
       it('labels the button with its visible text and the number of hidden tags', () => {
         const resource = mock<Resource>({ id: '1', tags: ['1', '2', '3', '4'] })
         const { wrapper } = getMountedWrapper({ props: { resources: [resource] } })
