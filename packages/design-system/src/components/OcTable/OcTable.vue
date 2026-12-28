@@ -29,7 +29,7 @@
               v-text="extractFieldTitle(field)"
             />
             <oc-icon
-              :name="sortDir === 'asc' ? 'arrow-down' : 'arrow-up'"
+              :name="sortDir === 'asc' ? 'arrow-up' : 'arrow-down'"
               fill-type="line"
               :class="{ 'sr-only': sortBy !== field.name }"
               class="p-0.5 rounded-full bg-role-secondary-container [&_svg]:!fill-role-on-secondary-container"

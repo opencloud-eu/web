@@ -119,6 +119,17 @@ describe('OcTable.sort', () => {
     )
   })
 
+  it.each([
+    { sortDir: SortDir.Asc, icon: 'arrow-up' },
+    { sortDir: SortDir.Desc, icon: 'arrow-down' }
+  ])('shows the $icon icon when sorted $sortDir', ({ sortDir, icon }) => {
+    const wrapper = mount(Table, {
+      props: { fields: tableFields, data, sortBy: tableFieldId.name, sortDir },
+      global: { plugins: [...defaultPlugins()], stubs: { 'oc-icon': true } }
+    })
+    expect(wrapper.find('[aria-sort] oc-icon-stub').attributes('name')).toBe(icon)
+  })
+
   describe('emits sort events', () => {
     it('toggles the sort direction when repeatedly clicking on the same column', async () => {
       const wrapper = mount(Table, {
