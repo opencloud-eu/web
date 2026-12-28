@@ -1,9 +1,7 @@
 import translations from 'virtual:l10n/web-app-admin-settings'
-import { urlJoin } from '@opencloud-eu/web-client'
 import {
   ActionExtension,
   ApplicationInformation,
-  AppMenuItemExtension,
   ClassicApplicationScript,
   defineWebApplication,
   Extension,
@@ -202,26 +200,26 @@ export default defineWebApplication({
     const extensions = computed<Extension[]>(() => {
       const items: Extension[] = []
 
-      const menuItemAvailable =
-        userStore.user &&
-        (can('read-all', 'Setting') ||
-          can('read-all', 'Account') ||
-          can('read-all', 'Group') ||
-          can('read-all', 'Drive'))
-
-      if (menuItemAvailable) {
-        const menuItem: AppMenuItemExtension = {
-          id: `app.${appInfo.id}.menuItem`,
-          type: 'appMenuItem',
+      const menuItem: ActionExtension = {
+        id: `app.${appInfo.id}.menuItem`,
+        extensionPointIds: ['app.runtime.header.user-menu'],
+        type: 'action',
+        action: {
+          name: 'admin-settings',
+          id: 'oc-topbar-admin-settings',
+          icon: 'user-settings',
           label: () => appInfo.name,
-          color: appInfo.color,
-          icon: appInfo.icon,
-          priority: 40,
-          path: urlJoin(appInfo.id)
+          isVisible: () =>
+            !!userStore.user &&
+            (can('read-all', 'Setting') ||
+              can('read-all', 'Account') ||
+              can('read-all', 'Group') ||
+              can('read-all', 'Drive')),
+          route: () => ({ path: `/${appInfo.id}` })
         }
-
-        items.push(menuItem)
       }
+
+      items.push(menuItem)
 
       const floatingActionButton: FloatingActionButtonExtension = {
         id: `com.github.opencloud-eu.web.${appInfo.id}.floating-action-button`,

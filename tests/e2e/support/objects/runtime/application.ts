@@ -4,6 +4,8 @@ import { appConfig } from '../../../playwright.config'
 
 const appSwitcherButton = '#_appSwitcherButton'
 const appSelector = `//ul[contains(@class, "applications-list")]//*[@data-test-id="%s"]`
+const userMenuButton = '#_userMenuButton'
+const adminSettingsMenuItem = '#oc-topbar-admin-settings'
 const notificationsBell = `#oc-notifications-bell`
 const notificationsDrop = `#oc-notifications-drop`
 const notificationsLoading = `#oc-notifications-drop .oc-notifications-loading`
@@ -39,6 +41,11 @@ export class Application {
   }
 
   async open({ name }: { name: string }): Promise<void> {
+    if (name === 'admin-settings') {
+      await this.#page.locator(userMenuButton).click()
+      await this.#page.locator(adminSettingsMenuItem).click()
+      return
+    }
     await this.#page.locator(appSwitcherButton).click()
     await this.#page.locator(util.format(appSelector, `app.${name}.menuItem`)).click()
   }

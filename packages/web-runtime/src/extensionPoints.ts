@@ -1,5 +1,6 @@
 import {
   AccountExtension,
+  ActionExtension,
   AppMenuItemExtension,
   CustomComponentExtension,
   Extension,
@@ -44,6 +45,12 @@ export const topBarRightExtensionPoint: ExtensionPoint<CustomComponentExtension>
   multiple: true
 }
 
+export const userMenuExtensionPoint: ExtensionPoint<ActionExtension> = {
+  id: 'app.runtime.header.user-menu',
+  extensionType: 'action',
+  multiple: true
+}
+
 export const extensionPoints = () => {
   return computed<ExtensionPoint<Extension>[]>(() => {
     return [
@@ -53,7 +60,8 @@ export const extensionPoints = () => {
       snackbarExtensionPoint,
       topBarCenterExtensionPoint,
       topBarLeftExtensionPoint,
-      topBarRightExtensionPoint
+      topBarRightExtensionPoint,
+      userMenuExtensionPoint
     ]
   })
 }

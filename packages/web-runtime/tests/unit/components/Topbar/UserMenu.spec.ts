@@ -9,7 +9,14 @@ import {
 import { mock } from 'vitest-mock-extended'
 import { SpaceResource } from '@opencloud-eu/web-client'
 import { Quota } from '@opencloud-eu/web-client/graph/generated'
-import { AuthServiceInterface, useSpacesStore, WebThemeType } from '@opencloud-eu/web-pkg'
+import {
+  ActionExtension,
+  ActionMenuItem,
+  AuthServiceInterface,
+  useExtensionRegistry,
+  useSpacesStore,
+  WebThemeType
+} from '@opencloud-eu/web-pkg'
 import { OcButton, OcDrop } from '@opencloud-eu/design-system/components'
 
 const totalQuota = 1000
@@ -155,6 +162,27 @@ describe('User Menu component', () => {
       expect((button.props('to') as RouteLocation).query).toEqual({})
     })
   })
+  describe('menu actions', () => {
+    const extensions = [
+      { action: { name: 'visible', isVisible: () => true } },
+      { action: { name: 'hidden', isVisible: () => false } }
+    ] as ActionExtension[]
+
+    it('shows the visible actions of the user menu extension point', () => {
+      const { wrapper } = getWrapper({}, email, false, false, false, extensions)
+      const items = wrapper.findAllComponents(ActionMenuItem)
+
+      expect(items.map((item) => item.props('action').name)).toEqual(['visible'])
+      expect(useExtensionRegistry().requestExtensions).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'app.runtime.header.user-menu' })
+      )
+    })
+    it('shows no actions when no user is logged in', () => {
+      const { wrapper } = getWrapper({}, noEmail, true, false, false, extensions)
+
+      expect(wrapper.findComponent(ActionMenuItem).exists()).toBeFalsy()
+    })
+  })
   describe('guest context', () => {
     it('shows a guest label instead of the login button', () => {
       const wrapper = getMountedWrapper({}, noEmail, true, false, true)
@@ -253,7 +281,8 @@ const getWrapper = (
   userEmail: string,
   noUser = false,
   areThemeUrlsSet = false,
-  isGuest = false
+  isGuest = false,
+  menuExtensions: ActionExtension[] = []
 ) => {
   const mocks = {
     ...defaultComponentMocks({
@@ -262,52 +291,54 @@ const getWrapper = (
     $authService: mock<AuthServiceInterface>()
   }
 
+  const plugins = defaultPlugins({
+    piniaOptions: {
+      themeState: {
+        currentTheme: {
+          urls: {
+            privacy: areThemeUrlsSet ? 'https://privacy.url.theme' : '',
+            imprint: areThemeUrlsSet ? 'https://imprint.url.theme' : '',
+            accessibility: areThemeUrlsSet ? 'https://accessibility.url.theme' : ''
+          }
+        } as WebThemeType
+      },
+      userState: {
+        user: noUser
+          ? null
+          : {
+              id: '1',
+              onPremisesSamAccountName: 'einstein',
+              displayName: 'Albert Einstein',
+              mail: userEmail || ''
+            }
+      },
+      spacesState: {
+        spaces: [
+          mock<SpaceResource>({
+            id: 'personal-space-id',
+            spaceQuota: quota,
+            isOwner: () => true,
+            driveType: 'personal'
+          })
+        ]
+      },
+      authState: {
+        userContextReady: !noUser,
+        publicLinkContextReady: noUser && !isGuest,
+        publicLinkToken: noUser && !isGuest ? 'token' : null,
+        guestContextReady: isGuest,
+        guestEmail: isGuest ? userEmail : null
+      }
+    }
+  })
+
+  vi.mocked(useExtensionRegistry().requestExtensions).mockReturnValue(menuExtensions)
+
   const wrapper = shallowMount(UserMenu, {
     global: {
       provide: mocks,
       renderStubDefaultSlot: true,
-      plugins: [
-        ...defaultPlugins({
-          piniaOptions: {
-            themeState: {
-              currentTheme: {
-                urls: {
-                  privacy: areThemeUrlsSet ? 'https://privacy.url.theme' : '',
-                  imprint: areThemeUrlsSet ? 'https://imprint.url.theme' : '',
-                  accessibility: areThemeUrlsSet ? 'https://accessibility.url.theme' : ''
-                }
-              } as WebThemeType
-            },
-            userState: {
-              user: noUser
-                ? null
-                : {
-                    id: '1',
-                    onPremisesSamAccountName: 'einstein',
-                    displayName: 'Albert Einstein',
-                    mail: userEmail || ''
-                  }
-            },
-            spacesState: {
-              spaces: [
-                mock<SpaceResource>({
-                  id: 'personal-space-id',
-                  spaceQuota: quota,
-                  isOwner: () => true,
-                  driveType: 'personal'
-                })
-              ]
-            },
-            authState: {
-              userContextReady: !noUser,
-              publicLinkContextReady: noUser && !isGuest,
-              publicLinkToken: noUser && !isGuest ? 'token' : null,
-              guestContextReady: isGuest,
-              guestEmail: isGuest ? userEmail : null
-            }
-          }
-        })
-      ],
+      plugins,
       stubs: {
         OcAvatar: false,
         UserAvatar: false

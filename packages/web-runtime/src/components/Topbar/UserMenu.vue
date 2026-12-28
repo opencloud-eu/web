@@ -130,6 +130,13 @@
               <span v-text="$gettext('Preferences')" />
             </oc-button>
           </li>
+          <action-menu-item
+            v-for="action in menuActions"
+            :key="action.name"
+            :action="action"
+            :action-options="{}"
+            class="flex items-center"
+          />
           <li class="flex items-center">
             <oc-button
               id="oc-topbar-account-logout"
@@ -191,11 +198,13 @@ import { storeToRefs } from 'pinia'
 import { computed, unref } from 'vue'
 import { RouteLocationRaw } from 'vue-router'
 import {
+  ActionMenuItem,
   contextRouteNameKey,
   contextRouteParamsKey,
   useAuthService,
   useAuthStore,
   useClientService,
+  useExtensionRegistry,
   UserAvatar,
   useRoute,
   useSpacesStore,
@@ -203,6 +212,7 @@ import {
   useUserStore
 } from '@opencloud-eu/web-pkg'
 import QuotaInformation from '../Account/QuotaInformation.vue'
+import { userMenuExtensionPoint } from '../../extensionPoints'
 
 const route = useRoute()
 const userStore = useUserStore()
@@ -211,8 +221,16 @@ const spacesStore = useSpacesStore()
 const authService = useAuthService()
 const authStore = useAuthStore()
 const clientService = useClientService()
+const extensionRegistry = useExtensionRegistry()
 
 const { user } = storeToRefs(userStore)
+
+const menuActions = computed(() =>
+  extensionRegistry
+    .requestExtensions(userMenuExtensionPoint)
+    .map(({ action }) => action)
+    .filter((action) => action.isVisible())
+)
 
 const guestAvatarName = computed(() => authStore.guestEmail?.split('@')[0].replace(/[._]/g, ' '))
 
