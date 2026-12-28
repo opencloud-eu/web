@@ -35,13 +35,9 @@
         v-text="!!selectedItemNames.length ? selectedItemNames[0] : filterLabel"
       />
       <span v-if="selectedItemNames.length > 1" v-text="` +${selectedItemNames.length - 1}`" />
-      <oc-icon
-        v-if="!filterActive && !isToggle"
-        name="arrow-down-s"
-        size-class="size-4"
-        fill-type="line"
-        class="ms-1"
-      />
+      <slot v-if="!filterActive && !isToggle" name="icon">
+        <oc-icon name="arrow-down-s" size-class="size-4" fill-type="line" class="ms-1" />
+      </slot>
     </oc-button>
     <oc-drop
       v-if="!isToggle"
@@ -117,6 +113,10 @@ export interface Props {
    */
   selectedItemNames?: string[]
   /**
+   * @docs Describes the selection further for screen readers, e.g. if the `icon` slot conveys more than the selected items.
+   */
+  selectionDescription?: string
+  /**
    * @docs The size of the filter chip.
    * @default medium
    */
@@ -147,6 +147,10 @@ export interface Slot {
    * @docs The content of the filter chip.
    */
   default: () => unknown
+  /**
+   * @docs Replaces the arrow of the filter chip. Not shown for toggles and active filters.
+   */
+  icon?: () => unknown
 }
 
 const {
@@ -158,6 +162,7 @@ const {
   raw = false,
   hasActiveState = true,
   selectedItemNames = [],
+  selectionDescription = '',
   size = 'medium'
 } = defineProps<Props>()
 
@@ -183,10 +188,11 @@ const selectionLabel = computed(() => {
   if (!selectedItemNames.length) {
     return undefined
   }
-  const selection =
+  const selectedItems =
     selectedItemNames.length > 1
       ? `${selectedItemNames[0]} +${selectedItemNames.length - 1}`
       : selectedItemNames[0]
+  const selection = [selectedItems, selectionDescription].filter(Boolean).join(', ')
   return $gettext('%{filter}: %{selection}', { filter: filterLabel, selection })
 })
 

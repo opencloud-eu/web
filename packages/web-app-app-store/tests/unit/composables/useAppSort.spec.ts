@@ -27,6 +27,14 @@ describe('useAppSort', () => {
     window.localStorage.clear()
   })
 
+  it('offers the name and the release date', () => {
+    const { sortFields } = getWrapper()
+    expect(sortFields.map(({ name, label, sortDir }) => `${name} ${sortDir} ${label}`)).toEqual([
+      'name asc Name',
+      'release desc Release date'
+    ])
+  })
+
   it('sorts by name by default', () => {
     const { sortedApps } = getWrapper()
     expect(sortedApps.value.map(({ name }) => name)).toEqual([

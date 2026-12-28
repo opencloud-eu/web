@@ -1,4 +1,7 @@
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { nextTick } from 'vue'
+import { SortDir } from '@opencloud-eu/design-system/helpers'
+import { SortFilterChip } from '@opencloud-eu/web-pkg'
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import AppList from '../../../src/views/AppList.vue'
 import { useAppsStore } from '../../../src/piniaStores'
@@ -30,6 +33,7 @@ describe('AppList', () => {
 
   afterEach(() => {
     wrapper.unmount()
+    window.localStorage.clear()
   })
 
   it('focuses the link of the last opened app when coming back from its details', async () => {
@@ -45,6 +49,28 @@ describe('AppList', () => {
     expect(wrapper.findAll('a[href^="/app-store/app/"]')).toHaveLength(apps.length)
     expect(document.activeElement).toBe(document.body)
   })
+
+  it('sorts the apps by the picked sorting', async () => {
+    wrapper = await getWrapper()
+    const sortChip = wrapper.findComponent(SortFilterChip)
+    expect(sortChip.props()).toMatchObject({ sortBy: 'name', sortDir: SortDir.Asc })
+    expect(getAppLinks()).toEqual([
+      '/app-store/app/com.example.first',
+      '/app-store/app/com.example.second'
+    ])
+
+    sortChip.vm.$emit('sort', { sortBy: 'name', sortDir: SortDir.Desc })
+    await nextTick()
+    expect(sortChip.props()).toMatchObject({ sortBy: 'name', sortDir: SortDir.Desc })
+    expect(getAppLinks()).toEqual([
+      '/app-store/app/com.example.second',
+      '/app-store/app/com.example.first'
+    ])
+  })
+
+  function getAppLinks() {
+    return wrapper.findAll('a[href^="/app-store/app/"]').map((link) => link.attributes('href'))
+  }
 })
 
 async function getWrapper({ lastOpenedAppId }: { lastOpenedAppId?: string } = {}) {

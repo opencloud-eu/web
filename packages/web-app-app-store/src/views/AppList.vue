@@ -35,32 +35,13 @@
           class="app-list-results-title my-0 text-base capitalize wrap-anywhere"
           v-text="`${resultsTitle} (${filteredApps.length})`"
         />
-        <oc-filter-chip
-          class="app-list-sort [&_.oc-filter-chip-label]:text-sm"
-          :filter-label="$gettext('Sort by')"
-          :selected-item-names="[currentSortField.label]"
-          :has-active-state="false"
-          close-on-click
-          raw
-        >
-          <template #default>
-            <oc-list>
-              <li v-for="field in sortFields" :key="field.label">
-                <oc-button
-                  :appearance="currentSortField === field ? 'filled' : 'raw-inverse'"
-                  :color-role="currentSortField === field ? 'secondaryContainer' : 'surface'"
-                  :no-hover="currentSortField === field"
-                  justify-content="space-between"
-                  class="app-list-sort-item"
-                  @click="setSortField(field)"
-                >
-                  <span v-text="field.label" />
-                  <oc-icon v-if="currentSortField === field" name="check" />
-                </oc-button>
-              </li>
-            </oc-list>
-          </template>
-        </oc-filter-chip>
+        <sort-filter-chip
+          class="app-list-sort"
+          :sort-fields="sortFields"
+          :sort-by="sortBy"
+          :sort-dir="sortDir"
+          @sort="handleSort"
+        />
       </div>
       <app-view-mode-switch v-model="viewMode" />
     </div>
@@ -101,7 +82,7 @@
 import { computed, onMounted, ref, unref, useTemplateRef, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { storeToRefs } from 'pinia'
-import { NoContentMessage, useRouter } from '@opencloud-eu/web-pkg'
+import { NoContentMessage, SortFilterChip, useRouter } from '@opencloud-eu/web-pkg'
 import { useAppsStore } from '../piniaStores'
 import { useAppFilter, useAppSort, useAppViewMode } from '../composables'
 import { getAppDetailsRoute } from '../helpers'
@@ -118,7 +99,7 @@ const appListRef = useTemplateRef<HTMLElement>('appListRef')
 
 const { filterTerm, activeTag, searchedApps, filteredApps, setFilterTerm, setActiveTag } =
   useAppFilter(apps)
-const { sortFields, sortedApps, currentSortField, setSortField } = useAppSort(filteredApps)
+const { sortFields, sortedApps, sortBy, sortDir, handleSort } = useAppSort(filteredApps)
 const { viewMode } = useAppViewMode()
 
 // clicking the tag that is currently filtered by resets the filter

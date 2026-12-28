@@ -201,30 +201,18 @@ describe('TrashOverview', () => {
         expect(getRenderedIds(wrapper)).toEqual(expected)
       }
     )
-    it.each([
-      { sortDir: SortDir.Asc, expected: 'Contains deleted items first' },
-      { sortDir: SortDir.Desc, expected: 'Empty first' }
-    ])(
-      'offers the name and status sort in the tiles view with $expected active',
-      async ({ sortDir, expected }) => {
+    it.each([SortDir.Asc, SortDir.Desc])(
+      'offers the name and status sort in the tiles view, sorted by status %s',
+      async (sortDir) => {
         const { wrapper } = getWrapper({
           viewMode: 'resource-tiles',
           sort: { sortBy: 'indicators', sortDir }
         })
         await flushPromises()
         const tiles = wrapper.findComponent(ResourceTiles)
-        const sortFields = tiles.props('sortFields')
-        expect(sortFields.map(({ label }) => label)).toEqual([
-          'A-Z',
-          'Z-A',
-          'Contains deleted items first',
-          'Empty first'
-        ])
-        const activeField = sortFields.find(
-          ({ name, sortDir }) =>
-            name === tiles.props('sortBy') && sortDir === tiles.props('sortDir')
-        )
-        expect(activeField.label).toBe(expected)
+        expect(tiles.props('sortFields').map(({ label }) => label)).toEqual(['Name', 'Status'])
+        expect(tiles.props('sortBy')).toBe('indicators')
+        expect(tiles.props('sortDir')).toBe(sortDir)
       }
     )
     it('sorts names numerically', async () => {

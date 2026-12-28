@@ -12,7 +12,9 @@ function columns(fields: SortField[]) {
 }
 
 function options(fields: SortField[]) {
-  return fields.map(({ name, sortDir, label }) => `${name} ${sortDir} ${label}`)
+  return fields.map(({ name, sortDir, label, sortDirLabels }) => {
+    return `${name} ${sortDir} ${label}: ${sortDirLabels.asc} / ${sortDirLabels.desc}`
+  })
 }
 
 describe('sort fields', () => {
@@ -36,15 +38,12 @@ describe('sort fields', () => {
       title: 'files',
       preset: filesSortFields,
       tiles: [
-        'name asc A-Z',
-        'name desc Z-A',
-        'size desc Largest',
-        'size asc Smallest',
-        'mdate desc Recently modified',
-        'mdate asc Least recently modified'
+        'name asc Name: A to Z / Z to A',
+        'size desc Size: Small to large / Large to small',
+        'mdate desc Modified: Old to new / New to old'
       ]
     },
-    { title: 'shares', preset: sharesSortFields, tiles: ['name asc A-Z', 'name desc Z-A'] }
+    { title: 'shares', preset: sharesSortFields, tiles: ['name asc Name: A to Z / Z to A'] }
   ])('offers the tiles options of the $title list', ({ preset, tiles }) => {
     expect(options(preset.tiles)).toEqual(tiles)
   })

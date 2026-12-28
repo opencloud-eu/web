@@ -13,36 +13,14 @@
         :model-value="areAllResourcesSelected"
         @click.stop="toggleSelectionAll"
       />
-      <div v-if="sortFields.length" class="oc-tiles-sort">
-        <oc-filter-chip
-          class="[&_.oc-filter-chip-label]:text-sm"
-          :filter-label="$gettext('Sort by')"
-          :selected-item-names="[$gettext(currentSortField.label)]"
-          :has-active-state="false"
-          close-on-click
-          raw
-        >
-          <template #default>
-            <oc-list>
-              <li v-for="(option, index) in sortFields" :key="index">
-                <oc-button
-                  :appearance="currentSortField === option ? 'filled' : 'raw-inverse'"
-                  :color-role="currentSortField === option ? 'secondaryContainer' : 'surface'"
-                  :no-hover="currentSortField === option"
-                  justify-content="space-between"
-                  class="oc-tiles-sort-filter-chip-item"
-                  @click="selectSorting(option)"
-                >
-                  <span>{{ $gettext(option.label) }}</span>
-                  <div v-if="option === currentSortField" class="flex">
-                    <oc-icon name="check" />
-                  </div>
-                </oc-button>
-              </li>
-            </oc-list>
-          </template>
-        </oc-filter-chip>
-      </div>
+      <sort-filter-chip
+        v-if="sortFields.length"
+        class="oc-tiles-sort"
+        :sort-fields="sortFields"
+        :sort-by="sortBy"
+        :sort-dir="sortDir"
+        @sort="$emit('sort', $event)"
+      />
     </div>
     <oc-list class="oc-tiles grid justify-start gap-3">
       <li
@@ -152,9 +130,9 @@
 <script setup lang="ts">
 import { ComponentPublicInstance, computed, ref, unref, useTemplateRef, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
-import { useGettext } from 'vue3-gettext'
 import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import { ContextMenuQuickAction } from '../ContextActions'
+import SortFilterChip from '../SortFilterChip.vue'
 import ResourceTile from './ResourceTile.vue'
 import ResourceGhostElement from './ResourceGhostElement.vue'
 import {
@@ -193,7 +171,7 @@ const {
   isSelectable?: boolean
   space?: SpaceResource
   /**
-   * The sort options. Their labels are untranslated, they get translated when shown.
+   * The sort options, one per field. Their labels are untranslated, they get translated when shown.
    */
   sortFields?: SortField[]
   sortBy?: string
@@ -230,8 +208,6 @@ defineSlots<{
   footer?: () => unknown
   additionalResourceContent?: (props: { resource: Resource }) => unknown
 }>()
-
-const { $gettext } = useGettext()
 
 // load the preview of a changed resource again
 useResourceEtagChange(
@@ -299,13 +275,6 @@ function tileDragEnter(resource: Resource, event: DragEvent) {
 
 // Disable lazy loading during E2E tests to avoid having to scroll in tests
 const areTilesLazy = (window as any).__E2E__ === true ? false : lazy
-
-const currentSortField = computed(() => {
-  return sortFields.find((o) => o.name === sortBy && o.sortDir === sortDir) || sortFields[0]
-})
-const selectSorting = (field: SortField) => {
-  emit('sort', { sortBy: field.name, sortDir: unref(field.sortDir) })
-}
 
 const resourceIconSize = computed(() => {
   const sizeMap: Record<number, string> = {
