@@ -44,6 +44,7 @@ YJS_IMAGE_DESCRIPTION = "Yjs collaboration server for OpenCloud"
 WEB_PUBLISH_NPM_PACKAGES = ["design-system", "eslint-config", "extension-sdk", "prettier-config", "tsconfig", "web-client", "web-pkg", "web-test-helpers"]
 WEB_PUBLISH_NPM_ORGANIZATION = "@opencloud-eu"
 CACHE_S3_SERVER = "https://s3.ci.opencloud.eu"
+CACHE_S3_CONSOLE = "https://console.s3.ci.opencloud.eu"
 MACHINE_AUTH_API_KEY = "4f9e8d1c7a5b2e6f93c0a1d8e7b4f6c2d9a3e8f1b7c5d0a6e4f2c9b8a1d7e3f6"
 
 dir = {
@@ -55,6 +56,44 @@ dir = {
     "federatedOpenCloudConfig": "/woodpecker/src/github.com/opencloud-eu/web/web/tests/woodpecker/config-opencloud-federated.json",
     "ocmProviders": "/woodpecker/src/github.com/opencloud-eu/web/web/tests/woodpecker/providers.json",
 }
+
+# Settings that depend on the visibility of the repository, see profile
+PROFILES = {
+    "public": {
+        # npm packages, GitHub releases, the yjs image, release PRs (ready-release-go)
+        "releases": True,
+        # design system docs and e2e testing docs on GitHub Pages
+        "docs": True,
+        # nightly tests, translation-sync
+        "crons": True,
+        # the result of a pipeline in the Matrix notification channel
+        "notifications": True,
+        # the bucket for playwright reports
+        "artifactsBucket": "public",
+    },
+    "private": {
+        "releases": False,
+        "docs": False,
+        "crons": False,
+        "notifications": False,
+        "artifactsBucket": {
+            "from_secret": "cache_s3_bucket",
+        },
+    },
+}
+
+def profile(ctx):
+    """profile returns the PROFILES entry of the repository
+
+    Args:
+      ctx: woodpecker context
+
+    Returns:
+      the profile
+    """
+    if getattr(ctx.repo, "private", True):
+        return PROFILES["private"]
+    return PROFILES["public"]
 
 # every browser gets its own archive in the browsers cache
 PLAYWRIGHT_BROWSERS = ["chromium", "firefox", "webkit"]
@@ -288,8 +327,18 @@ minio_mc_environment = {
     "AWS_SECRET_ACCESS_KEY": {
         "from_secret": "cache_s3_secret_key",
     },
-    "PUBLIC_BUCKET": "public",
 }
+
+def artifactsEnv(ctx):
+    """artifactsEnv returns minio_mc_environment with the bucket for playwright reports
+
+    Args:
+      ctx: woodpecker context
+
+    Returns:
+      the environment
+    """
+    return dict(minio_mc_environment, ARTIFACTS_BUCKET = profile(ctx)["artifactsBucket"])
 
 web_workspace = {
     "base": dir["base"],
@@ -318,17 +367,21 @@ event = {
 }
 
 def main(ctx):
+    settings = profile(ctx)
+
+    if ctx.build.event == "cron" and not settings["crons"]:
+        return []
     if ctx.build.event == "cron" and ctx.build.cron == "translation-sync":
         return translation_sync(ctx)
     if isYjsRelease(ctx):
-        return publishYjsImage(ctx)
+        return publishYjsImage(ctx) if settings["releases"] else []
 
     is_release_pr = (ctx.build.event == "pull_request" and ctx.build.sender == "openclouders" and "🎉 release" in ctx.build.title.lower())
     if is_release_pr:
         license = licenseCheck()
-        return license + pipelinesDependsOn(notifyMatrixCheckSteps(), license)
+        return license + pipelinesDependsOn(notifyMatrixCheckSteps(ctx), license)
 
-    release = readyReleaseGo()
+    release = readyReleaseGo() if settings["releases"] else []
 
     before = beforePipelines(ctx)
 
@@ -338,7 +391,9 @@ def main(ctx):
         print("Errors detected. Review messages above.")
         return []
 
-    after = pipelinesDependsOn(afterPipelines(ctx), pnpmCache(ctx)) + designSystemDocs(ctx) + e2eTestingDocs(ctx)
+    after = pipelinesDependsOn(afterPipelines(ctx), pnpmCache(ctx))
+    if settings["docs"]:
+        after += designSystemDocs(ctx) + e2eTestingDocs(ctx)
 
     pipelines = release + before + stages + after
 
@@ -367,7 +422,7 @@ def stagePipelines(ctx):
     return unit_test_pipelines + e2e_pipelines + keycloak_pipelines
 
 def afterPipelines(ctx):
-    return publishRelease(ctx) + pipelinesDependsOn(notifyMatrixCheckSteps(), stagePipelines(ctx))
+    return publishRelease(ctx) + pipelinesDependsOn(notifyMatrixCheckSteps(ctx), stagePipelines(ctx))
 
 def translation_sync(ctx):
     return [{
@@ -518,6 +573,9 @@ def pnpmTypeCheck(ctx):
 
 def publishRelease(ctx):
     pipelines = []
+
+    if not profile(ctx)["releases"]:
+        return pipelines
 
     if "build" not in config:
         return pipelines
@@ -822,7 +880,7 @@ def e2eTests(ctx):
                              command,
                          ],
                      }] + \
-                     uploadTestArtifacts(pipeline_name)
+                     uploadTestArtifacts(ctx, pipeline_name)
 
             pipelines.append({
                 "name": pipeline_name,
@@ -855,8 +913,11 @@ def projectBrowser(project):
             return browser
     return project
 
-def notifyMatrixCheckSteps():
+def notifyMatrixCheckSteps(ctx):
     pipelines = []
+
+    if not profile(ctx)["notifications"]:
+        return pipelines
 
     result = {
         "name": "all-checks-finished",
@@ -1180,32 +1241,29 @@ def openCloudService(extra_env_config = {}, deploy_type = "opencloud"):
         },
     ] + wait_for_service
 
-def checkForExistingOpenCloudCache(ctx):
-    web_repo_path = "https://raw.githubusercontent.com/opencloud-eu/web/%s" % ctx.build.commit
+def checkForExistingOpenCloudCache():
     return [
         {
             "name": "check-for-existing-cache",
             "image": MINIO_MC,
             "environment": minio_mc_environment,
             "commands": [
-                "curl -o .woodpecker.env %s/.woodpecker.env" % web_repo_path,
-                "curl -o script.sh %s/tests/woodpecker/script.sh" % web_repo_path,
                 ". ./.woodpecker.env",
                 "mc alias set s3 $MC_HOST $AWS_ACCESS_KEY_ID $AWS_SECRET_ACCESS_KEY",
                 "mc ls --recursive s3/$CACHE_BUCKET/opencloud-build",
-                "bash script.sh check_opencloud_cache",
+                "bash tests/woodpecker/script.sh check_opencloud_cache",
             ],
         },
     ]
 
 def cacheOpenCloudPipeline(ctx):
-    steps = checkForExistingOpenCloudCache(ctx) + \
+    steps = checkForExistingOpenCloudCache() + \
             buildOpenCloud() + \
             cacheOpenCloud()
 
     return [{
         "name": "cache-opencloud",
-        "skip_clone": True,
+        "workspace": web_workspace,
         "steps": steps,
         "when": [
             event["base"],
@@ -1614,17 +1672,28 @@ def pipelineSanityChecks(pipelines):
     for image in images.keys():
         print(" %sx\t%s" % (images[image], image))
 
-def uploadTestArtifacts(pipeline_name):
+def uploadTestArtifacts(ctx, pipeline_name):
+    report = "$ARTIFACTS_BUCKET/web/artifacts/$CI_REPO_NAME/$CI_PIPELINE_NUMBER/%s/playwright-report.zip" % pipeline_name
+    if profile(ctx)["artifactsBucket"] == "public":
+        show_report = [
+            'echo "curl -O $MC_HOST/%s && npx playwright show-report playwright-report.zip"' % report,
+        ]
+    else:
+        # the bucket can't be read anonymously, and a presigned link would show up masked in the log
+        show_report = [
+            'echo "%s/browser/$ARTIFACTS_BUCKET/web%%2Fartifacts%%2F$CI_REPO_NAME%%2F$CI_PIPELINE_NUMBER%%2F%s%%2F"' % (CACHE_S3_CONSOLE, pipeline_name),
+            'echo "download playwright-report.zip, then: npx playwright show-report playwright-report.zip"',
+        ]
     return [{
         "name": "upload-tests-artifacts",
         "image": MINIO_MC,
-        "environment": minio_mc_environment,
+        "environment": artifactsEnv(ctx),
         "commands": [
             "mc alias set s3 $MC_HOST $AWS_ACCESS_KEY_ID $AWS_SECRET_ACCESS_KEY",
             "cd %s/tests/e2e/playwright-report && zip -r /tmp/playwright-report.zip ." % dir["web"],
-            "mc cp /tmp/playwright-report.zip s3/$PUBLIC_BUCKET/web/artifacts/$CI_REPO_NAME/$CI_PIPELINE_NUMBER/%s/playwright-report.zip" % pipeline_name,
-            'printf "=== HTML Report ===\ncurl -O $MC_HOST/$PUBLIC_BUCKET/web/artifacts/$CI_REPO_NAME/$CI_PIPELINE_NUMBER/%s/playwright-report.zip && npx playwright show-report playwright-report.zip\n"' % pipeline_name,
-        ],
+            "mc cp /tmp/playwright-report.zip s3/%s" % report,
+            'echo "=== HTML Report ==="',
+        ] + show_report,
         "when": {
             "status": ["failure", "success"],
         },
@@ -1867,7 +1936,7 @@ def e2eTestsOnKeycloak(ctx):
                      ],
                  },
              ] + \
-             uploadTestArtifacts("e2e-test-on-keycloak")
+             uploadTestArtifacts(ctx, "e2e-test-on-keycloak")
 
     return [{
         "name": "e2e-test-on-keycloak",
