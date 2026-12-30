@@ -19,7 +19,7 @@ get_latest_opencloud_commit_id() {
 # Function to check if the cache exists for the given commit ID
 check_opencloud_cache() {
     echo "Checking OpenCloud cache for commit ID: $OPENCLOUD_COMMITID"
-    opencloud_cache=$(mc find "s3/$CACHE_BUCKET/opencloud-build/$OPENCLOUD_COMMITID/opencloud" 2>&1 | grep 'Object does not exist')
+    opencloud_cache=$(mc find "s3/$CACHE_BUCKET/${OPENCLOUD_CACHE_PATH:-opencloud-build}/$OPENCLOUD_COMMITID/opencloud" 2>&1 | grep 'Object does not exist')
 
     if [[ "$opencloud_cache" != "" ]]
     then

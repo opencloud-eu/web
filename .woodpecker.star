@@ -70,6 +70,12 @@ PROFILES = {
         "notifications": True,
         # the bucket for playwright reports
         "artifactsBucket": "public",
+        # a read-only deploy key for the opencloud repository the server for the tests is built from,
+        # if that repository is private, see opencloudRepo
+        "opencloudDeployKey": None,
+        # the path of the opencloud binaries in the cache bucket; one of its own for a private repository,
+        # so that the cache listing in a public log doesn't show the commits of a private repository
+        "opencloudCachePath": "opencloud-build",
     },
     "private": {
         "releases": False,
@@ -79,6 +85,10 @@ PROFILES = {
         "artifactsBucket": {
             "from_secret": "cache_s3_bucket",
         },
+        "opencloudDeployKey": {
+            "from_secret": "opencloud_deploy_key",
+        },
+        "opencloudCachePath": "opencloud-private-build",
     },
 }
 
@@ -339,6 +349,28 @@ def artifactsEnv(ctx):
       the environment
     """
     return dict(minio_mc_environment, ARTIFACTS_BUCKET = profile(ctx)["artifactsBucket"])
+
+def opencloudRepo(ctx):
+    """opencloudRepo returns the opencloud repository that goes with this repository, e.g. opencloud-eu/opencloud for opencloud-eu/web
+
+    Args:
+      ctx: woodpecker context
+
+    Returns:
+      the full name of the repository
+    """
+    return "%s/%s" % (ctx.repo.owner, ctx.repo.name.replace("web", "opencloud", 1))
+
+def opencloudCacheEnv(ctx):
+    """opencloudCacheEnv returns minio_mc_environment with the path of the opencloud binaries in the cache bucket
+
+    Args:
+      ctx: woodpecker context
+
+    Returns:
+      the environment
+    """
+    return dict(minio_mc_environment, OPENCLOUD_CACHE_PATH = profile(ctx)["opencloudCachePath"])
 
 web_workspace = {
     "base": dir["base"],
@@ -846,7 +878,7 @@ def e2eTests(ctx):
                     installPnpm() + \
                     restoreBrowsersCache(browsers) + \
                     restoreBuildArtifactCache(ctx, "web-dist", "dist") + \
-                    restoreOpenCloudCache()
+                    restoreOpenCloudCache(ctx)
 
             for service in params["services"]:
                 steps += e2eServiceSteps(service)
@@ -1241,25 +1273,25 @@ def openCloudService(extra_env_config = {}, deploy_type = "opencloud"):
         },
     ] + wait_for_service
 
-def checkForExistingOpenCloudCache():
+def checkForExistingOpenCloudCache(ctx):
     return [
         {
             "name": "check-for-existing-cache",
             "image": MINIO_MC,
-            "environment": minio_mc_environment,
+            "environment": opencloudCacheEnv(ctx),
             "commands": [
                 ". ./.woodpecker.env",
                 "mc alias set s3 $MC_HOST $AWS_ACCESS_KEY_ID $AWS_SECRET_ACCESS_KEY",
-                "mc ls --recursive s3/$CACHE_BUCKET/opencloud-build",
+                "mc ls --recursive s3/$CACHE_BUCKET/$OPENCLOUD_CACHE_PATH",
                 "bash tests/woodpecker/script.sh check_opencloud_cache",
             ],
         },
     ]
 
 def cacheOpenCloudPipeline(ctx):
-    steps = checkForExistingOpenCloudCache() + \
-            buildOpenCloud() + \
-            cacheOpenCloud()
+    steps = checkForExistingOpenCloudCache(ctx) + \
+            buildOpenCloud(ctx) + \
+            cacheOpenCloud(ctx)
 
     return [{
         "name": "cache-opencloud",
@@ -1273,28 +1305,47 @@ def cacheOpenCloudPipeline(ctx):
         ],
     }]
 
-def restoreOpenCloudCache():
+def restoreOpenCloudCache(ctx):
     return [{
         "name": "restore-opencloud-cache",
         "image": MINIO_MC,
-        "environment": minio_mc_environment,
+        "environment": opencloudCacheEnv(ctx),
         "commands": [
             ". ./.woodpecker.env",
             "mc alias set s3 $MC_HOST $AWS_ACCESS_KEY_ID $AWS_SECRET_ACCESS_KEY",
-            "mc cp -r -a s3/$CACHE_BUCKET/opencloud-build/$OPENCLOUD_COMMITID/opencloud %s" % dir["web"],
+            "mc cp -r -a s3/$CACHE_BUCKET/$OPENCLOUD_CACHE_PATH/$OPENCLOUD_COMMITID/opencloud %s" % dir["web"],
         ],
     }]
 
-def buildOpenCloud():
-    opencloud_repo_url = "https://github.com/opencloud-eu/opencloud.git"
+def buildOpenCloud(ctx):
+    settings = profile(ctx)
+    clone_environment = {}
+    clone_auth = []
+    opencloud_repo_url = "https://github.com/%s.git" % opencloudRepo(ctx)
+    if settings["opencloudDeployKey"]:
+        clone_environment = {
+            "OPENCLOUD_DEPLOY_KEY": settings["opencloudDeployKey"],
+            "GIT_SSH_COMMAND": "ssh -i /root/.ssh/opencloud_deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=/root/.ssh/known_hosts -o StrictHostKeyChecking=yes",
+        }
+
+        # clone over ssh with the deploy key. Host key pinned to GitHub's published ed25519 key
+        # (SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU).
+        clone_auth = [
+            "mkdir -p /root/.ssh && chmod 700 /root/.ssh",
+            'echo "$${OPENCLOUD_DEPLOY_KEY}" > /root/.ssh/opencloud_deploy_key && chmod 600 /root/.ssh/opencloud_deploy_key',
+            'echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > /root/.ssh/known_hosts',
+        ]
+        opencloud_repo_url = "git@github.com:%s.git" % opencloudRepo(ctx)
 
     return [
         {
             "name": "clone-opencloud",
-            "image": OC_CI_GOLANG,
+            "image": OC_CI_NODEJS,
+            "environment": clone_environment,
             "commands": [
                 ". ./.woodpecker.env",
                 "if $OPENCLOUD_CACHE_FOUND; then exit 0; fi",
+            ] + clone_auth + [
                 # ToDo is the note below still correct?
                 # NOTE: it is important to not start repo name with opencloud*
                 # because we copy opencloud binary to root workspace
@@ -1328,17 +1379,17 @@ def buildOpenCloud():
         },
     ]
 
-def cacheOpenCloud():
+def cacheOpenCloud(ctx):
     return [{
         "name": "upload-opencloud-cache",
         "image": MINIO_MC,
-        "environment": minio_mc_environment,
+        "environment": opencloudCacheEnv(ctx),
         "commands": [
             ". ./.woodpecker.env",
             "if $OPENCLOUD_CACHE_FOUND; then exit 0; fi",
             "mc alias set s3 $MC_HOST $AWS_ACCESS_KEY_ID $AWS_SECRET_ACCESS_KEY",
-            "mc cp -a %s/opencloud s3/$CACHE_BUCKET/opencloud-build/$OPENCLOUD_COMMITID/" % dir["base"],
-            "mc ls --recursive s3/$CACHE_BUCKET/opencloud-build",
+            "mc cp -a %s/opencloud s3/$CACHE_BUCKET/$OPENCLOUD_CACHE_PATH/$OPENCLOUD_COMMITID/" % dir["base"],
+            "mc ls --recursive s3/$CACHE_BUCKET/$OPENCLOUD_CACHE_PATH",
         ],
     }]
 
@@ -1881,7 +1932,7 @@ def e2eTestsOnKeycloak(ctx):
             ldapService() + \
             keycloakService() + \
             restoreBuildArtifactCache(ctx, "web-dist", "dist") + \
-            restoreOpenCloudCache()
+            restoreOpenCloudCache(ctx)
 
     # configs to setup opencloud with keycloak and ldap
     environment = {
