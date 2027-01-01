@@ -77,7 +77,10 @@ import {
 } from '@opencloud-eu/web-pkg'
 import { useIsMobile } from '@opencloud-eu/design-system/composables'
 import { storeToRefs } from 'pinia'
-import { useCollaboraPostMessages } from './composables/useCollaboraPostMessages'
+import {
+  useCollaboraPostMessages,
+  type CollaboraAccessToken
+} from './composables/useCollaboraPostMessages'
 
 const iframeAllow = 'camera *; clipboard-read *; clipboard-write *'
 
@@ -125,6 +128,7 @@ const appName = computed(() => {
 const appUrl = ref<string>()
 const formParameters = ref<Record<string, string>>({})
 const method = ref<string>()
+const loadedViewMode = ref<string>()
 const subm = useTemplateRef('subm')
 const isLoading = computed(() => loadAppUrl.isRunning || getSharedDriveItemTask.isRunning)
 
@@ -171,6 +175,22 @@ const getCollaboraCss = () => {
     .join(';')
 }
 
+function getAppOpenUrl(viewMode: string): string {
+  const fileId = resource.fileId
+  const baseUrl = urlJoin(configStore.serverUrl, capabilityStore.filesAppProviders[0].open_url)
+
+  const query = stringify({
+    file_id: fileId,
+    lang: language.current,
+    ...(unref(appName) && { app_name: encodeURIComponent(unref(appName)) }),
+    ...(viewMode && { view_mode: viewMode }),
+    ...(unref(templateIdQueryValue) && { template_id: unref(templateIdQueryValue) }),
+    ...(unref(isMobile) && { mobile: true })
+  })
+
+  return `${baseUrl}?${query}`
+}
+
 const loadAppUrl = useTask(function* (signal, viewMode: string) {
   try {
     if (isReadOnly && viewMode === 'write') {
@@ -178,20 +198,7 @@ const loadAppUrl = useTask(function* (signal, viewMode: string) {
       return
     }
 
-    const fileId = resource.fileId
-    const baseUrl = urlJoin(configStore.serverUrl, capabilityStore.filesAppProviders[0].open_url)
-
-    const query = stringify({
-      file_id: fileId,
-      lang: language.current,
-      ...(unref(appName) && { app_name: encodeURIComponent(unref(appName)) }),
-      ...(viewMode && { view_mode: viewMode }),
-      ...(unref(templateIdQueryValue) && { template_id: unref(templateIdQueryValue) }),
-      ...(unref(isMobile) && { mobile: true })
-    })
-
-    const url = `${baseUrl}?${query}`
-    const response = yield makeRequest('POST', url, {
+    const response = yield makeRequest('POST', getAppOpenUrl(viewMode), {
       validateStatus: () => true,
       signal
     })
@@ -216,6 +223,7 @@ const loadAppUrl = useTask(function* (signal, viewMode: string) {
       throw new Error('Error in app server response')
     }
 
+    loadedViewMode.value = viewMode
     appUrl.value = response.data.app_url
     method.value = response.data.method
 
@@ -232,6 +240,22 @@ const loadAppUrl = useTask(function* (signal, viewMode: string) {
     throw e
   }
 }).restartable()
+
+async function refreshCollaboraAccessToken(): Promise<CollaboraAccessToken> {
+  const viewMode = unref(loadedViewMode)
+  if (!viewMode) {
+    throw new Error('Cannot refresh the access token before the app has been loaded')
+  }
+
+  // app/open returns a new WOPI access token and its absolute expiry timestamp for the same session.
+  const response = await makeRequest('POST', getAppOpenUrl(viewMode))
+  const parameters = response.data?.form_parameters
+  if (response.status !== 200 || !parameters?.access_token || !parameters?.access_token_ttl) {
+    throw new Error('Error refreshing app access token')
+  }
+
+  return { token: parameters.access_token, ttl: parameters.access_token_ttl }
+}
 
 const getSharedDriveItemTask = useTask(function* (signal) {
   try {
@@ -268,7 +292,8 @@ const { handlePostMessagesCollabora } = useCollaboraPostMessages({
   resource: toRef(() => resource),
   appIframeRef,
   appName,
-  onClose: () => emit('close')
+  onClose: () => emit('close'),
+  refreshAccessToken: refreshCollaboraAccessToken
 })
 
 // scrolling past the end of the cross-origin iframe chains to the page root and makes it bounce

@@ -157,6 +157,107 @@ describe('The app provider extension', () => {
       const cssVariablesInput = wrapper.find('input[name="css_variables"]')
       expect(cssVariablesInput.html()).toMatchSnapshot()
     })
+
+    it('refreshes the access token and replies to App_TokenExpiring', async () => {
+      const makeRequest = vi
+        .fn()
+        .mockResolvedValueOnce({ status: 200, data: providerSuccessResponsePost })
+        .mockResolvedValueOnce({
+          status: 200,
+          data: {
+            app_url: appUrl,
+            method: 'POST',
+            form_parameters: {
+              access_token: 'refreshed-token',
+              access_token_ttl: '223456'
+            }
+          }
+        })
+      const { wrapper } = createShallowMountWrapper({ makeRequest, appName: 'collabora' })
+      await flushPromises()
+
+      const iframe = wrapper.find('iframe').element
+      const postMessage = vi.fn()
+      Object.defineProperty(iframe, 'contentWindow', { value: { postMessage } })
+      const event = new MessageEvent('message', {
+        data: JSON.stringify({ MessageId: 'App_TokenExpiring', Values: { Timeout: 60_000 } })
+      })
+      Object.defineProperty(event, 'source', { value: iframe.contentWindow })
+
+      window.dispatchEvent(event)
+      await flushPromises()
+
+      expect(makeRequest).toHaveBeenCalledTimes(2)
+      expect(makeRequest.mock.calls[1][0]).toBe('POST')
+      expect(makeRequest.mock.calls[1][1]).toBe(makeRequest.mock.calls[0][1])
+      const resetCalls = postMessage.mock.calls
+        .map(([data]) => JSON.parse(data as string))
+        .filter((message) => message.MessageId === 'Reset_Access_Token')
+      expect(resetCalls).toHaveLength(1)
+      expect(resetCalls[0].Values).toEqual({ token: 'refreshed-token', ttl: '223456' })
+
+      wrapper.unmount()
+    })
+
+    it('does not reply when the refreshed app/open response has no access token', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const makeRequest = vi
+        .fn()
+        .mockResolvedValueOnce({ status: 200, data: providerSuccessResponsePost })
+        .mockResolvedValueOnce({
+          status: 200,
+          data: {
+            app_url: appUrl,
+            method: 'POST',
+            form_parameters: { access_token_ttl: '223456' }
+          }
+        })
+      const { wrapper } = createShallowMountWrapper({ makeRequest, appName: 'collabora' })
+      await flushPromises()
+
+      const iframe = wrapper.find('iframe').element
+      const postMessage = vi.fn()
+      Object.defineProperty(iframe, 'contentWindow', { value: { postMessage } })
+      const event = new MessageEvent('message', {
+        data: JSON.stringify({ MessageId: 'App_TokenExpiring', Values: { Timeout: 60_000 } })
+      })
+      Object.defineProperty(event, 'source', { value: iframe.contentWindow })
+
+      window.dispatchEvent(event)
+      await flushPromises()
+
+      expect(makeRequest).toHaveBeenCalledTimes(2)
+      expect(postMessage).not.toHaveBeenCalled()
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error refreshing Collabora access token',
+        expect.any(Error)
+      )
+
+      wrapper.unmount()
+    })
+
+    it('removes the Collabora message listeners on unmount', async () => {
+      const addEventListener = vi.spyOn(window, 'addEventListener')
+      const removeEventListener = vi.spyOn(window, 'removeEventListener')
+      const makeRequest = vi
+        .fn()
+        .mockResolvedValue({ status: 200, data: providerSuccessResponsePost })
+      const { wrapper } = createShallowMountWrapper({ makeRequest, appName: 'collabora' })
+      await flushPromises()
+
+      const addedMessages = addEventListener.mock.calls
+        .filter(([type]) => type === 'message')
+        .map(([, listener]) => listener)
+      expect(addedMessages.length).toBeGreaterThan(0)
+
+      wrapper.unmount()
+
+      for (const listener of addedMessages) {
+        expect(removeEventListener).toHaveBeenCalledWith('message', listener)
+      }
+      addEventListener.mockRestore()
+      removeEventListener.mockRestore()
+    })
   })
 })
 
