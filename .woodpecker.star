@@ -10,7 +10,7 @@ APACHE_TIKA = "apache/tika:4.4.0-SNAPSHOT"
 IMAGOR = "shumc/imagor:1.10.8"
 
 # renovate: datasource=docker depName=collabora/code
-COLLABORA_CODE = "collabora/code:26.04.6.2.1"
+COLLABORA_CODE = "collabora/code:26.04.7.1.1"
 
 # renovate: datasource=docker depName=quay.io/keycloak/keycloak
 KEYCLOAK = "quay.io/keycloak/keycloak:26.7.3"
