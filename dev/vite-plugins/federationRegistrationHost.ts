@@ -7,6 +7,8 @@ import type { Plugin, ViteDevServer } from 'vite'
 interface FederationRemote {
   id: string
   path: string
+  /** changes when the dev server of the remote restarts */
+  instance?: string
   metadata?: Record<string, unknown>
 }
 
@@ -82,7 +84,7 @@ export function federationRegistrationHost({
           request.on('data', (chunk: Buffer) => (body += chunk))
           request.on('end', () => {
             try {
-              const { id, path: remotePath, metadata } = JSON.parse(body)
+              const { id, path: remotePath, instance, metadata } = JSON.parse(body)
               if (!id || !remotePath) {
                 response.statusCode = 400
                 response.end(JSON.stringify({ error: 'id and path required' }))
@@ -92,6 +94,7 @@ export function federationRegistrationHost({
               const newData: FederationRemote = {
                 id,
                 path: remotePath,
+                ...(instance && { instance }),
                 ...(metadata && { metadata })
               }
               const existing = remotes.get(id)
@@ -108,6 +111,7 @@ export function federationRegistrationHost({
                 const existingData: FederationRemote = {
                   id: existing.id,
                   path: existing.path,
+                  ...(existing.instance && { instance: existing.instance }),
                   ...(existing.metadata && { metadata: existing.metadata })
                 }
                 existing.lastSeen = Date.now()

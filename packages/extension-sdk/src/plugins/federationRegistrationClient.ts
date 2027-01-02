@@ -79,6 +79,7 @@ export function federationRegistrationClient({
 
       let registrationInterval: ReturnType<typeof setInterval> | null = null
       let entryPointUrl = ''
+      const instance = crypto.randomUUID()
       const watchers: FSWatcher[] = []
 
       async function register() {
@@ -92,6 +93,7 @@ export function federationRegistrationClient({
             body: JSON.stringify({
               id: name,
               path: entryPointUrl,
+              instance,
               ...(metadata && { metadata })
             })
           })
