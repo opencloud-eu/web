@@ -15,6 +15,7 @@ import { useResourceViewSelection } from './useResourceViewSelection'
 import { ClipboardActions } from '../../helpers'
 import { storeToRefs } from 'pinia'
 import { useResourceLink } from './useResourceLink'
+import { useFileActions } from '../actions'
 
 /**
  * Shared helpers for resource view components (like ResourceTable and ResourceTiles).
@@ -40,6 +41,7 @@ export const useResourceViewHelpers = ({
   const { getMatchingSpace } = useGetMatchingSpace()
   const { canBeOpenedWithSecureView } = useCanBeOpenedWithSecureView()
   const { isResourceDisabled, isResourceInDeleteQueue } = useIsResourceDisabled()
+  const { canOpenWhileProcessing } = useFileActions()
   const { isEnabled: isEmbedModeEnabled, isFilePicker, postMessage } = useEmbedMode()
 
   const clipboardStore = useClipboardStore()
@@ -72,7 +74,16 @@ export const useResourceViewHelpers = ({
       return false
     }
 
-    return !isResourceDisabled(resource)
+    if (!isResourceDisabled(resource)) {
+      return true
+    }
+
+    // files being processed stay disabled, but may be opened read-only in an app that can do that
+    return (
+      resource.processing === true &&
+      !isResourceInDeleteQueue(resource.id) &&
+      canOpenWhileProcessing({ space: getMatchingSpace(resource), resources: [resource] })
+    )
   }
 
   const isResourceCut = (resource: Resource) => {
@@ -200,7 +211,14 @@ export const useResourceViewHelpers = ({
     fileNameClicked,
     fileCheckboxClicked,
     ...useResourceLink({ space }),
-    ...useResourceViewDrag({ selectedIds, resources, emit, isDragEnabled, isDropEnabled }),
+    ...useResourceViewDrag({
+      selectedIds,
+      resources,
+      emit,
+      isDragEnabled,
+      isDropEnabled,
+      isResourceDisabled
+    }),
     ...useResourceViewContextMenu({ isResourceDisabled, isResourceSelected, emit }),
     ...useResourceViewSelection({ resources, disabledResources, selectedIds, emit })
   }

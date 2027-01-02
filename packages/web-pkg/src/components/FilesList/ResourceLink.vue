@@ -12,6 +12,7 @@
     :no-hover="!isNavigatable ? true : undefined"
     :draggable="false"
     class="oc-resource-link max-w-full inline-flex"
+    :class="{ 'pointer-events-auto': isClickableWhileDisabled }"
     @click="emitClick"
   >
     <slot />
@@ -52,6 +53,9 @@ const { options } = storeToRefs(configStore)
 const linkTarget = computed(() => {
   return unref(options).openFilesInNewTab && link && !resource.isFolder ? '_blank' : '_self'
 })
+
+// rows and tiles of files being processed are disabled, but may be opened in some apps
+const isClickableWhileDisabled = computed(() => resource?.processing === true)
 
 const isNavigatable = computed(() => {
   if (!resource || (isSpaceResource(resource) && resource.disabled)) {

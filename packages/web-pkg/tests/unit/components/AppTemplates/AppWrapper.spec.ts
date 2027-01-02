@@ -189,7 +189,10 @@ function setup({
   errorHandler = undefined as (err: unknown) => void,
   // A real loading service, for tests about the progress bar.
   loadingService = undefined as LoadingService,
-  handleAuthError = vi.fn().mockResolvedValue(false)
+  handleAuthError = vi.fn().mockResolvedValue(false),
+  isDownloadVisible = (() => true) as FileAction['isVisible'],
+  // Real store actions, for tests about what lands in the store.
+  realStoreActions = false
 } = {}) {
   const wasWrittenByRoom = vi.fn().mockResolvedValue(writtenByRoom)
   const beginSave = vi.fn()
@@ -229,17 +232,16 @@ function setup({
   )
   const closeApp = vi.fn()
 
-  useAppDefaultsSpy.mockReturnValue(
-    useAppDefaultsMock({
-      currentFileContext,
-      getFileInfo,
-      getFileContents,
-      putFileContents,
-      closeApp,
-      getUrlForResource,
-      folderLoadingError: ref(folderLoadingError)
-    })
-  )
+  const appDefaults = useAppDefaultsMock({
+    currentFileContext,
+    getFileInfo,
+    getFileContents,
+    putFileContents,
+    closeApp,
+    getUrlForResource,
+    folderLoadingError: ref(folderLoadingError)
+  })
+  useAppDefaultsSpy.mockReturnValue(appDefaults)
 
   let sessionOptions: any
   useYjsSessionSpy.mockImplementation((options: any) => {
@@ -275,17 +277,39 @@ function setup({
   // A deep mock hands back a function for every property; the wrapper
   // compares this one against the initiator in SSE events.
   ;(mocks.$clientService as any).initiatorId = 'tab-own'
-  const sseListeners = new Map<string, (msg: MessageEvent) => void>()
+  const sseListeners = new Map<string, Set<(msg: MessageEvent) => void>>()
   vi.mocked(mocks.$clientService.sseAuthenticated.addEventListener).mockImplementation(((
     topic: string,
     listener: (msg: MessageEvent) => void
   ) => {
-    sseListeners.set(topic, listener)
+    sseListeners.set(topic, (sseListeners.get(topic) ?? new Set()).add(listener))
   }) as any)
+  vi.mocked(mocks.$clientService.sseAuthenticated.removeEventListener).mockImplementation(((
+    topic: string,
+    listener: (msg: MessageEvent) => void
+  ) => {
+    sseListeners.get(topic)?.delete(listener)
+  }) as any)
+  // Checks whether the processing of a file finished, deferred like the load.
+  let resolveCheck: (r: Resource) => void
+  let rejectCheck: (e: Error) => void
+  vi.mocked(mocks.$clientService.webdav.getFileInfo).mockImplementation(
+    () =>
+      new Promise((resolve, reject) => {
+        resolveCheck = resolve
+        rejectCheck = reject
+      })
+  )
+  function emitSseEvent(topic: string, data: Record<string, unknown>) {
+    for (const listener of sseListeners.get(topic) ?? []) {
+      listener({ data: JSON.stringify(data) } as MessageEvent)
+    }
+  }
 
   const piniaPlugins = defaultPlugins({
     gettext: !language,
     piniaOptions: {
+      stubActions: !realStoreActions,
       appsState: {
         apps: { 'test-app': { id: 'test-app', name: 'Test App', meta: { fileSizeLimit } } },
         fileExtensions
@@ -311,7 +335,12 @@ function setup({
     id === 'global.files.context-actions'
       ? [
           { action: contextAction('delete', deleteFile) },
-          { action: contextAction('download-file', downloadFile) }
+          {
+            action: {
+              ...contextAction('download-file', downloadFile),
+              isVisible: isDownloadVisible
+            }
+          }
         ]
       : []) as any)
 
@@ -380,17 +409,30 @@ function setup({
     sseListeners,
     /** The server announces a write to the open file by another tab. */
     async emitFileEvent(data: Record<string, unknown> = {}) {
-      const payload = {
+      emitSseEvent('postprocessing-finished', {
         itemid: FILE_A.id,
         initiatorid: 'tab-other',
         etag: 'etag-external',
         ...data
-      }
-      sseListeners.get('postprocessing-finished')?.({
-        data: JSON.stringify(payload)
-      } as MessageEvent)
+      })
       await flushPromises()
     },
+    /** The server announces that the processing of a file finished, which keeps its etag. */
+    async emitProcessingFinished(itemid = FILE_A.id) {
+      emitSseEvent('postprocessing-finished', { itemid, etag: FILE_A.etag })
+      await flushPromises()
+    },
+    async resolveCheck(resource: Resource) {
+      resolveCheck(resource)
+      await flushPromises()
+    },
+    async rejectCheck(error: Error) {
+      rejectCheck(error)
+      await flushPromises()
+    },
+    clientService: mocks.$clientService,
+    revokeUrl: appDefaults.revokeUrl,
+    isProcessing: () => slotProps?.isProcessing,
     currentContent: () => slotProps?.currentContent,
     slotKey: () => slotProps?.key,
     isReadOnly: () => slotProps?.isReadOnly,
@@ -2958,4 +3000,630 @@ describe('AppWrapper — external file updates via SSE', () => {
 
     expect(s.getFileContents).not.toHaveBeenCalled()
   })
+})
+
+describe('AppWrapper — files being processed', () => {
+  const fileFields = {
+    id: FILE_A.id,
+    fileId: FILE_A.fileId,
+    path: '/a.md',
+    name: 'a.md',
+    extension: 'md',
+    isFolder: false,
+    etag: 'etag-a',
+    size: 10,
+    mdate: 'Mon, 14 Dec 2026 09:00:00 GMT',
+    permissions: 'RDNVW'
+  }
+  const PROCESSING_FILE = mock<Resource>({ ...fileFields, processing: true })
+  // what the check loads once the processing finished
+  const PROCESSED_FILE = mock<Resource>({
+    ...fileFields,
+    etag: 'etag-processed',
+    size: 20,
+    mdate: 'Tue, 15 Dec 2026 11:00:00 GMT',
+    processing: false
+  })
+  // only the earlier ones, not the version being processed
+  const VERSIONS = [
+    mock<Resource>({ name: 'v1', mdate: 'Mon, 14 Dec 2026 10:00:00 GMT' }),
+    mock<Resource>({ name: 'v2', mdate: 'Tue, 15 Dec 2026 10:00:00 GMT' })
+  ]
+
+  // An office app like the external one, which gets neither the content nor a URL.
+  const officeComponent = defineComponent({
+    props: {
+      resource: { type: Object as PropType<Resource>, default: null },
+      isReadOnly: { type: Boolean, default: false },
+      isProcessing: { type: Boolean, default: false }
+    },
+    template: '<div />'
+  })
+
+  async function openProcessingFile(
+    options: Parameters<typeof setup>[0] = {},
+    versions: Resource[] | Error = VERSIONS,
+    resource: Resource = PROCESSING_FILE
+  ) {
+    const s = setup(options)
+    if (versions instanceof Error) {
+      vi.mocked(s.clientService.webdav.listFileVersions).mockRejectedValue(versions)
+    } else {
+      vi.mocked(s.clientService.webdav.listFileVersions).mockResolvedValue(versions)
+    }
+    vi.mocked(s.clientService.httpAuthenticated.get).mockResolvedValue({
+      data: new TextEncoder().encode('earlier content').buffer
+    } as any)
+    await nextTick()
+    await s.resolveResource(resource)
+    return s
+  }
+
+  /** The check right after opening finds the file processed. */
+  async function finishProcessing(s: ReturnType<typeof setup>, resource = PROCESSED_FILE) {
+    await s.resolveCheck(resource)
+  }
+
+  const notice = (s: ReturnType<typeof setup>) => s.wrapper.find('.app-wrapper-processing-notice')
+
+  const topBarActionNames = (s: ReturnType<typeof setup>, section?: string) =>
+    s
+      .topBarProps()
+      .dropDownMenuSections.filter(({ name }: { name: string }) => !section || name === section)
+      .flatMap(({ items }: { items: FileAction[] }) => items)
+      .map(({ name }: FileAction) => name)
+
+  const announcerText = (s: ReturnType<typeof setup>) =>
+    s.wrapper.findComponent({ name: 'OcHiddenAnnouncer' }).text()
+
+  it('opens them read-only and tells the app', async () => {
+    const s = await openProcessingFile()
+
+    expect(s.isReadOnly()).toBe(true)
+    expect(s.isProcessing()).toBe(true)
+  })
+
+  it('tells in a notice at the bottom that an earlier version is shown', async () => {
+    const s = await openProcessingFile()
+
+    expect(notice(s).attributes('role')).toBe('status')
+    expect(notice(s).text()).toBe(
+      'This file is being processed, an earlier version is shown until then. You can edit it once that is finished.'
+    )
+  })
+
+  it('tells users who can not edit the file only about the processing', async () => {
+    const s = await openProcessingFile(
+      { component: officeComponent, yjsEnabled: false },
+      VERSIONS,
+      mock<Resource>({ ...fileFields, permissions: 'R', processing: true })
+    )
+
+    expect(notice(s).text()).toBe('This file is being processed.')
+  })
+
+  it('shows no notice for a file that is not being processed', async () => {
+    const s = await openFile()
+
+    expect(notice(s).exists()).toBe(false)
+    expect(s.isProcessing()).toBe(false)
+  })
+
+  it('loads the content of the newest earlier version', async () => {
+    const s = await openProcessingFile()
+
+    expect(s.clientService.webdav.listFileVersions).toHaveBeenCalledWith(
+      FILE_A.fileId,
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    expect(s.getUrlForResource).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: FILE_A.id }),
+      expect.objectContaining({ version: 'v2' })
+    )
+    expect(s.clientService.httpAuthenticated.get).toHaveBeenCalledWith(
+      'blob:file-url',
+      expect.objectContaining({ responseType: 'arraybuffer' })
+    )
+    expect(s.getFileContents).not.toHaveBeenCalled()
+    expect(s.currentContent()).toBe('earlier content')
+  })
+
+  it.each([
+    ['there is no earlier version', []],
+    ['the earlier version can not be loaded', new HttpError('Forbidden', undefined, 403)]
+  ])('stays empty and read-only without an error when %s', async (_, versions) => {
+    const s = await openProcessingFile({}, versions)
+
+    expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+    expect(s.wrapper.find('.slot-content').exists()).toBe(true)
+    expect(s.currentContent()).toBeUndefined()
+    expect(s.isReadOnly()).toBe(true)
+    expect(notice(s).text()).toBe(
+      'This file is being processed, its content is shown once that is finished. You can edit it then.'
+    )
+  })
+
+  it('checks the file it opened, not the one of the route', async () => {
+    const s = await openProcessingFile()
+
+    expect(s.clientService.webdav.getFileInfo).toHaveBeenCalledWith(
+      expect.anything(),
+      { path: '/a.md', fileId: FILE_A.fileId },
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    expect(s.getFileInfo).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the Yjs session out of the room until the current version is loaded', async () => {
+    const s = await openProcessingFile()
+    expect(s.session().forceLocal()).toBe(true)
+
+    await finishProcessing(s)
+    expect(s.isEnabled()).toBe(false)
+
+    await s.resolveContent('current content')
+    expect(s.session().forceLocal()).toBe(false)
+    expect(s.isEnabled()).toBe(true)
+  })
+
+  it('shows the download action only once the processing finished', async () => {
+    const s = await openProcessingFile({
+      isDownloadVisible: ({ resources }) => resources[0].processing !== true
+    })
+    expect(topBarActionNames(s)).not.toContain('download-file')
+
+    await finishProcessing(s)
+    await s.resolveContent('current content')
+
+    expect(topBarActionNames(s)).toContain('download-file')
+  })
+
+  it('offers neither saving nor saving a copy until the processing finished', async () => {
+    const s = await openProcessingFile()
+    expect(topBarActionNames(s, 'primary')).not.toContain('save-file')
+    expect(topBarActionNames(s, 'primary')).not.toContain('save-as')
+
+    await finishProcessing(s)
+    await s.resolveContent('current content')
+
+    expect(topBarActionNames(s, 'primary')).toContain('save-file')
+    expect(topBarActionNames(s, 'primary')).toContain('save-as')
+  })
+
+  it('shows the not found message when the file got deleted meanwhile', async () => {
+    const s = await openProcessingFile()
+
+    await s.rejectCheck(new HttpError('Not found', undefined, 404))
+
+    expect(s.wrapper.find('#app-wrapper-not-found-message').exists()).toBe(true)
+  })
+
+  describe('once the processing finished', () => {
+    it('loads the current version and makes it editable', async () => {
+      const s = await openProcessingFile()
+
+      await finishProcessing(s)
+      await s.resolveContent('current content')
+
+      expect(s.getFileContents).toHaveBeenCalledTimes(1)
+      expect(s.currentContent()).toBe('current content')
+      expect(s.isReadOnly()).toBe(false)
+      expect(s.isProcessing()).toBe(false)
+      expect(notice(s).exists()).toBe(false)
+    })
+
+    it('makes it writable only along with the current content', async () => {
+      const s = await openProcessingFile()
+
+      await finishProcessing(s)
+      expect(unref(s.session().isReadOnly)).toBe(true)
+
+      await s.resolveContent('current content')
+      expect(unref(s.session().isReadOnly)).toBe(false)
+    })
+
+    it('takes the file info the check loaded', async () => {
+      const s = await openProcessingFile()
+
+      await finishProcessing(s)
+      await s.resolveContent('current content')
+
+      expect(unref(s.session().resource)).toMatchObject({
+        etag: 'etag-processed',
+        size: 20,
+        mdate: 'Tue, 15 Dec 2026 11:00:00 GMT',
+        processing: false
+      })
+    })
+
+    it('keeps it read-only when the loaded permissions do not allow to edit it', async () => {
+      const s = await openProcessingFile()
+
+      await finishProcessing(s, mock<Resource>({ ...fileFields, permissions: 'R' }))
+      await s.resolveContent('current content')
+
+      expect(s.isProcessing()).toBe(false)
+      expect(s.isReadOnly()).toBe(true)
+    })
+
+    it('switches on the event when the first check found it still processed', async () => {
+      const s = await openProcessingFile()
+      await s.resolveCheck(PROCESSING_FILE)
+      expect(s.isProcessing()).toBe(true)
+
+      await s.emitProcessingFinished()
+      await s.resolveCheck(PROCESSED_FILE)
+      await s.resolveContent('current content')
+
+      expect(s.currentContent()).toBe('current content')
+      expect(s.isReadOnly()).toBe(false)
+    })
+
+    it('does not tell about it in a message, but to screen readers', async () => {
+      vi.useFakeTimers()
+      const s = await openProcessingFile()
+
+      await finishProcessing(s)
+      await s.resolveContent('current content')
+      await vi.advanceTimersByTimeAsync(100)
+
+      const { showMessage, showErrorMessage } = useMessages()
+      expect(showMessage).not.toHaveBeenCalled()
+      expect(showErrorMessage).not.toHaveBeenCalled()
+      expect(announcerText(s)).toBe('This file has been processed and can be edited now.')
+    })
+
+    it('updates the file in the store', async () => {
+      const s = await openProcessingFile()
+
+      await finishProcessing(s)
+
+      expect(useResourcesStore().updateResourceField).toHaveBeenCalledWith({
+        id: FILE_A.id,
+        field: 'processing',
+        value: false
+      })
+    })
+
+    it('lets apps without the content switch to editing themselves', async () => {
+      vi.useFakeTimers()
+      const s = await openProcessingFile({ component: officeComponent, yjsEnabled: false })
+
+      await finishProcessing(s)
+      await vi.advanceTimersByTimeAsync(100)
+
+      expect(s.isReadOnly()).toBe(false)
+      expect(s.isProcessing()).toBe(false)
+      expect(s.getFileContents).not.toHaveBeenCalled()
+      expect(s.wrapper.find('#app-loading-spinner').exists()).toBe(false)
+      expect(s.wrapper.find('.slot-content').exists()).toBe(true)
+      expect(notice(s).exists()).toBe(false)
+      expect(announcerText(s)).toBe('This file has been processed and can be edited now.')
+    })
+
+    it('keeps them read-only without write permissions', async () => {
+      vi.useFakeTimers()
+      const readOnlyFile = mock<Resource>({ ...fileFields, permissions: 'R', processing: true })
+      const s = await openProcessingFile(
+        { component: officeComponent, yjsEnabled: false },
+        VERSIONS,
+        readOnlyFile
+      )
+
+      await finishProcessing(s, mock<Resource>({ ...fileFields, permissions: 'R' }))
+      await vi.advanceTimersByTimeAsync(100)
+
+      expect(s.isProcessing()).toBe(false)
+      expect(s.isReadOnly()).toBe(true)
+      expect(announcerText(s)).toBe('This file has been processed.')
+    })
+
+    it('drops the URL an app got while the file was being processed', async () => {
+      const getUrlForResource = vi
+        .fn()
+        .mockResolvedValueOnce('blob:processing')
+        .mockResolvedValueOnce('blob:current')
+      const s = await openProcessingFile({
+        component: urlComponent,
+        yjsEnabled: false,
+        getUrlForResource
+      })
+
+      await finishProcessing(s)
+
+      expect(s.revokeUrl).toHaveBeenCalledWith('blob:processing')
+      expect(getUrlForResource).toHaveBeenCalledTimes(2)
+    })
+
+    it('loads a URL again that failed while the file was being processed', async () => {
+      const getUrlForResource = vi
+        .fn()
+        .mockRejectedValueOnce(new HttpError('Too early', undefined, 425))
+        .mockResolvedValueOnce('blob:current')
+      const s = await openProcessingFile({
+        component: urlComponent,
+        yjsEnabled: false,
+        getUrlForResource
+      })
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(true)
+
+      await finishProcessing(s)
+
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+      expect(s.wrapper.find('.slot-content').exists()).toBe(true)
+    })
+  })
+
+  it('checks the file under its new path after a rename', async () => {
+    const s = await openProcessingFile({ realStoreActions: true })
+    await s.resolveCheck(PROCESSING_FILE)
+
+    const storedFile = useResourcesStore().resources.find(({ id }) => id === FILE_A.id)
+    storedFile.path = '/renamed.md'
+    storedFile.name = 'renamed.md'
+    await flushPromises()
+    await s.emitProcessingFinished()
+
+    expect(s.clientService.webdav.getFileInfo).toHaveBeenLastCalledWith(
+      expect.anything(),
+      { path: '/renamed.md', fileId: FILE_A.fileId },
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+  })
+
+  describe('when the file is processed again before its content is loaded', () => {
+    it('waits again for the end of the processing after it finished', async () => {
+      vi.useFakeTimers()
+      const s = await openProcessingFile()
+      await finishProcessing(s)
+
+      s.rejectContent(new HttpError('Too early', undefined, 425))
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(100)
+
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+      expect(s.isProcessing()).toBe(true)
+      expect(s.isReadOnly()).toBe(true)
+      expect(s.currentContent()).toBe('earlier content')
+      expect(notice(s).exists()).toBe(true)
+      expect(useResourcesStore().updateResourceField).toHaveBeenLastCalledWith({
+        id: FILE_A.id,
+        field: 'processing',
+        value: true
+      })
+      expect(announcerText(s)).toBe('')
+      expect(s.clientService.webdav.getFileInfo).toHaveBeenCalledTimes(2)
+
+      await s.resolveCheck(PROCESSED_FILE)
+      await s.resolveContent('current content')
+
+      expect(s.isProcessing()).toBe(false)
+      expect(s.currentContent()).toBe('current content')
+    })
+
+    it('opens it like a file being processed on the first load', async () => {
+      const s = setup()
+      vi.mocked(s.clientService.webdav.listFileVersions).mockResolvedValue(VERSIONS)
+      vi.mocked(s.clientService.httpAuthenticated.get).mockResolvedValue({
+        data: new TextEncoder().encode('earlier content').buffer
+      } as any)
+      await nextTick()
+      await s.resolveResource(PROCESSED_FILE)
+
+      s.rejectContent(new HttpError('Too early', undefined, 425))
+      await flushPromises()
+
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+      expect(s.isProcessing()).toBe(true)
+      expect(s.isReadOnly()).toBe(true)
+      expect(s.currentContent()).toBe('earlier content')
+    })
+  })
+
+  describe('when a check gets a 401', () => {
+    it('keeps waiting without an error, e.g. for an expired token', async () => {
+      const handleAuthError = vi.fn().mockResolvedValue(false)
+      const s = await openProcessingFile({ handleAuthError })
+      const error = new HttpError('Unauthorized', undefined, 401)
+
+      await s.rejectCheck(error)
+
+      expect(handleAuthError).toHaveBeenCalledWith(expect.anything(), error)
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+      expect(s.isProcessing()).toBe(true)
+      expect(notice(s).exists()).toBe(true)
+    })
+
+    it('checks again once the token got renewed', async () => {
+      const s = await openProcessingFile({ handleAuthError: vi.fn().mockResolvedValue(true) })
+
+      await s.rejectCheck(new HttpError('Unauthorized', undefined, 401))
+      expect(s.clientService.webdav.getFileInfo).toHaveBeenCalledTimes(2)
+      await s.resolveCheck(PROCESSED_FILE)
+      await s.resolveContent('current content')
+
+      expect(s.isProcessing()).toBe(false)
+      expect(s.currentContent()).toBe('current content')
+    })
+  })
+
+  describe('when another file gets opened during a check', () => {
+    async function openOtherFile(s: ReturnType<typeof setup>) {
+      s.currentFileContext.value = mock<FileContext>({ space: mock<any>(), path: '/b.md' })
+      await nextTick()
+    }
+
+    it('does not show a failure of the previous file', async () => {
+      const s = await openProcessingFile()
+      await openOtherFile(s)
+
+      await s.rejectCheck(new HttpError('Not found', undefined, 404))
+      await s.resolveResource(FILE_B)
+      await s.resolveContent('content of b')
+
+      expect(s.wrapper.find('#app-wrapper-not-found-message').exists()).toBe(false)
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+      expect(s.currentContent()).toBe('content of b')
+    })
+
+    it('does not switch the previous file to its processed version', async () => {
+      const s = await openProcessingFile()
+      await openOtherFile(s)
+
+      await s.resolveCheck(PROCESSED_FILE)
+      await s.resolveResource(FILE_B)
+      await s.resolveContent('content of b')
+
+      expect(s.getFileContents).toHaveBeenCalledTimes(1)
+      expect(s.currentContent()).toBe('content of b')
+      expect(useResourcesStore().updateResourceField).not.toHaveBeenCalledWith(
+        expect.objectContaining({ field: 'processing' })
+      )
+    })
+  })
+
+  it('ignores the end of the processing of other files', async () => {
+    const s = await openProcessingFile()
+    await s.resolveCheck(PROCESSING_FILE)
+
+    await s.emitProcessingFinished('storage$space!file-b')
+
+    expect(s.clientService.webdav.getFileInfo).toHaveBeenCalledTimes(1)
+    expect(s.isProcessing()).toBe(true)
+  })
+
+  it('stays read-only while the server still reports the file as processed', async () => {
+    const s = await openProcessingFile()
+
+    await s.resolveCheck(PROCESSING_FILE)
+
+    expect(s.isReadOnly()).toBe(true)
+    expect(notice(s).exists()).toBe(true)
+  })
+
+  it('polls the file without SSE, e.g. in public links', async () => {
+    vi.useFakeTimers()
+    const s = await openProcessingFile({ sse: false })
+    expect(s.clientService.webdav.getFileInfo).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(s.clientService.webdav.getFileInfo).toHaveBeenCalledTimes(1)
+    await finishProcessing(s)
+    await s.resolveContent('current content')
+
+    expect(s.currentContent()).toBe('current content')
+    expect(s.isReadOnly()).toBe(false)
+  })
+
+  // An own save starts a processing too. The editor stays editable, but the store entry the file
+  // actions get is reported as processed by the save.
+  it('clears the processing of the store entry after an own save once it finished', async () => {
+    const savedFields = { ...fileFields, etag: 'etag-saved' }
+    const s = setup({
+      realStoreActions: true,
+      isDownloadVisible: ({ resources }) => resources[0].processing !== true,
+      putFileContents: vi.fn().mockResolvedValue({ ...savedFields, processing: true })
+    })
+    await nextTick()
+    await s.resolveResource({ ...fileFields, processing: false } as Resource)
+    await s.resolveContent('content of a')
+    const storedFile = () => useResourcesStore().resources.find(({ id }) => id === FILE_A.id)
+    expect(topBarActionNames(s)).toContain('download-file')
+
+    await s.edit('edited content')
+    await s.pressCtrlS()
+    expect(storedFile().processing).toBe(true)
+    expect(topBarActionNames(s)).not.toContain('download-file')
+    expect(s.isReadOnly()).toBe(false)
+
+    await s.resolveCheck({ ...savedFields, processing: false } as Resource)
+
+    expect(storedFile()).toMatchObject({ etag: 'etag-saved', processing: false })
+    expect(topBarActionNames(s)).toContain('download-file')
+    expect(s.isReadOnly()).toBe(false)
+    expect(s.currentContent()).toBe('edited content')
+  })
+
+  // The check of the first save may answer after the second save started another processing.
+  it('keeps the store entry processed until the check of the latest own save', async () => {
+    const fieldsOfSave = (n: number) => ({ ...fileFields, etag: `etag-save-${n}` })
+    const s = setup({
+      realStoreActions: true,
+      isDownloadVisible: ({ resources }) => resources[0].processing !== true,
+      putFileContents: vi
+        .fn()
+        .mockResolvedValueOnce({ ...fieldsOfSave(1), processing: true })
+        .mockResolvedValueOnce({ ...fieldsOfSave(2), processing: true })
+    })
+    const checks: ReturnType<typeof deferred<Resource>>[] = []
+    vi.mocked(s.clientService.webdav.getFileInfo).mockImplementation(() => {
+      checks.push(deferred<Resource>())
+      return checks.at(-1).promise
+    })
+    await nextTick()
+    await s.resolveResource({ ...fileFields, processing: false } as Resource)
+    await s.resolveContent('content of a')
+    const storedFile = () => useResourcesStore().resources.find(({ id }) => id === FILE_A.id)
+
+    await s.edit('first edit')
+    await s.pressCtrlS()
+    await s.edit('second edit')
+    await s.pressCtrlS()
+    expect(checks).toHaveLength(2)
+
+    checks[0].resolve({ ...fieldsOfSave(1), processing: false } as Resource)
+    await flushPromises()
+    expect(storedFile()).toMatchObject({ etag: 'etag-save-2', processing: true })
+    expect(topBarActionNames(s)).not.toContain('download-file')
+
+    checks[1].resolve({ ...fieldsOfSave(2), processing: false } as Resource)
+    await flushPromises()
+    expect(storedFile()).toMatchObject({ etag: 'etag-save-2', processing: false })
+    expect(topBarActionNames(s)).toContain('download-file')
+  })
+
+  // The file the check loads has another etag then, and is processed as a whole.
+  it('clears the processing of the store entry also when someone else saved meanwhile', async () => {
+    const s = setup({
+      realStoreActions: true,
+      putFileContents: vi
+        .fn()
+        .mockResolvedValue({ ...fileFields, etag: 'etag-saved', processing: true })
+    })
+    await nextTick()
+    await s.resolveResource({ ...fileFields, processing: false } as Resource)
+    await s.resolveContent('content of a')
+    await s.edit('edited content')
+    await s.pressCtrlS()
+
+    await s.resolveCheck({ ...fileFields, etag: 'etag-of-another-save' } as Resource)
+
+    expect(useResourcesStore().resources.find(({ id }) => id === FILE_A.id).processing).toBe(false)
+  })
+
+  it.each([403, 404])(
+    'keeps the edits typed after an own save when the check of the saved file fails with %s',
+    async (statusCode) => {
+      const savedFields = { ...fileFields, etag: 'etag-saved' }
+      const s = setup({
+        realStoreActions: true,
+        putFileContents: vi.fn().mockResolvedValue({ ...savedFields, processing: true })
+      })
+      await nextTick()
+      await s.resolveResource({ ...fileFields, processing: false } as Resource)
+      await s.resolveContent('content of a')
+      await s.edit('edited content')
+      await s.pressCtrlS()
+      await s.edit('typed while processing')
+
+      await s.rejectCheck(new HttpError('Gone', undefined, statusCode))
+
+      expect(s.wrapper.findComponent({ name: 'ErrorScreen' }).exists()).toBe(false)
+      expect(s.wrapper.find('#app-wrapper-not-found-message').exists()).toBe(false)
+      expect(s.wrapper.find('.slot-content').exists()).toBe(true)
+      expect(s.currentContent()).toBe('typed while processing')
+      expect(s.isReadOnly()).toBe(false)
+    }
+  )
 })

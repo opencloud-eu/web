@@ -19,11 +19,14 @@ export const useResourceViewDrag = ({
   resources,
   emit,
   isDragEnabled = ref(true),
-  isDropEnabled = ref(true)
+  isDropEnabled = ref(true),
+  isResourceDisabled = () => false
 }: {
   selectedIds: Ref<string[]>
   resources: Ref<Resource[]>
   emit: ReturnType<typeof defineEmits>
+  /** Disabled resources can't be dragged, e.g. by the link a file being processed keeps. */
+  isResourceDisabled?: (resource: Resource) => boolean
   /**
    * Whether resources can be dragged.
    */
@@ -50,7 +53,11 @@ export const useResourceViewDrag = ({
     // only the row or tile itself is a drag source. children that are draggable by default (like
     // images and links) start a native drag with their own data, which must never become a
     // resource drag. they get draggable="false", anything missed is cancelled here.
-    if (!unref(isDragEnabled) || event.target !== event.currentTarget) {
+    if (
+      !unref(isDragEnabled) ||
+      event.target !== event.currentTarget ||
+      isResourceDisabled(resource)
+    ) {
       event.preventDefault()
       return
     }

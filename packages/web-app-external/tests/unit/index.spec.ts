@@ -14,6 +14,14 @@ describe('external app', () => {
     const { extensions } = getAppInfo('')
     expect(extensions[0].icon).toBeUndefined()
   })
+  it.each([
+    { appName: 'Collabora', expected: true },
+    { appName: 'CollaboraOnline', expected: true },
+    { appName: 'OnlyOffice', expected: false }
+  ])('opens files that are being processed in $appName: $expected', ({ appName, expected }) => {
+    const { extensions } = getAppInfo('', {}, appName)
+    expect(extensions[0].canOpenWhileProcessing).toBe(expected)
+  })
   it('adds a translated description for known creatable types', () => {
     const { extensions } = getAppInfo('', { allow_creation: true })
     expect(extensions[0].newFileMenu.description()).toBe('Format for print')
@@ -36,13 +44,17 @@ describe('external app', () => {
   })
 })
 
-function getAppInfo(icon: string, mimeTypeOverrides: Partial<MimeType> = {}) {
+function getAppInfo(
+  icon: string,
+  mimeTypeOverrides: Partial<MimeType> = {},
+  appName = 'Collabora'
+) {
   const appProviderService = mock<AppProviderService>()
   appProviderService.getMimeTypesByAppName.mockReturnValue([
     {
       ext: 'odt',
       mime_type: 'application/vnd.oasis.opendocument.text',
-      app_providers: [{ name: 'Collabora', icon, secure_view: false }],
+      app_providers: [{ name: appName, icon, secure_view: false }],
       ...mimeTypeOverrides
     }
   ])
@@ -50,7 +62,7 @@ function getAppInfo(icon: string, mimeTypeOverrides: Partial<MimeType> = {}) {
   let script: ClassicApplicationScript
   getComposableWrapper(
     () => {
-      script = externalApp.setup({ appName: 'Collabora', applicationConfig: {} })
+      script = externalApp.setup({ appName, applicationConfig: {} })
     },
     { provide: { $appProviderService: appProviderService } }
   )

@@ -4,19 +4,22 @@ import { defaultComponentMocks, defaultPlugins, shallowMount } from '@opencloud-
 import {
   AppProviderService,
   RequestResult,
+  isMessageFromIframe,
+  useMessages,
   useRequest,
   useRoute,
   WebThemeType
 } from '@opencloud-eu/web-pkg'
 import { computed } from 'vue'
 
-import { Resource } from '@opencloud-eu/web-client'
+import { Resource, SpaceResource } from '@opencloud-eu/web-client'
 import App from '../../src/App.vue'
 import { RouteLocation } from 'vue-router'
 import { flushPromises } from '@vue/test-utils'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<any>()),
+  isMessageFromIframe: vi.fn(),
   useRequest: vi.fn(),
   useRoute: vi.fn()
 }))
@@ -158,18 +161,164 @@ describe('The app provider extension', () => {
       expect(cssVariablesInput.html()).toMatchSnapshot()
     })
   })
+  describe('file being processed', () => {
+    function getViewModes(makeRequest: ReturnType<typeof vi.fn>) {
+      return makeRequest.mock.calls.map(([, url]) =>
+        new URL(url, 'https://cloud.test').searchParams.get('view_mode')
+      )
+    }
+
+    function successfulRequest() {
+      return vi.fn().mockResolvedValue({ ok: true, status: 200, data: providerSuccessResponseGet })
+    }
+
+    // the test DOM doesn't load the app into the iframe, which would send the message
+    function sendEditMessage(wrapper: ReturnType<typeof createShallowMountWrapper>['wrapper']) {
+      const iframe = wrapper.find('iframe').element
+      vi.mocked(isMessageFromIframe).mockImplementation((_, from) => from === iframe)
+      window.dispatchEvent(
+        new MessageEvent('message', { data: JSON.stringify({ MessageId: 'UI_Edit' }) })
+      )
+    }
+
+    it('tells when the app refuses it', async () => {
+      const makeRequest = vi.fn().mockResolvedValue({ status: 425 })
+      createShallowMountWrapper({ makeRequest, isReadOnly: true, isProcessing: true })
+      await flushPromises()
+
+      expect(useMessages().showErrorMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          desc: 'This file is currently being processed and is not yet available for use. Please try again shortly.'
+        })
+      )
+    })
+
+    it('opens it in read mode without an error', async () => {
+      const makeRequest = successfulRequest()
+      createShallowMountWrapper({ makeRequest, isReadOnly: true, isProcessing: true })
+      await flushPromises()
+
+      expect(getViewModes(makeRequest)).toEqual(['read'])
+      expect(useMessages().showErrorMessage).not.toHaveBeenCalled()
+    })
+
+    it('reopens it in write mode once the processing finished', async () => {
+      const makeRequest = successfulRequest()
+      const { wrapper } = createShallowMountWrapper({
+        makeRequest,
+        isReadOnly: true,
+        isProcessing: true
+      })
+      await flushPromises()
+
+      await wrapper.setProps({ isReadOnly: false, isProcessing: false })
+      await flushPromises()
+
+      expect(getViewModes(makeRequest)).toEqual(['read', 'write'])
+    })
+
+    it('reloads it in read mode once the processing finished without write permissions', async () => {
+      const makeRequest = successfulRequest()
+      const { wrapper } = createShallowMountWrapper({
+        makeRequest,
+        isReadOnly: true,
+        isProcessing: true
+      })
+      await flushPromises()
+
+      await wrapper.setProps({ isProcessing: false })
+      await flushPromises()
+
+      expect(getViewModes(makeRequest)).toEqual(['read', 'read'])
+    })
+
+    it('reloads it in view mode once the processing finished if it opens as preview', async () => {
+      const makeRequest = successfulRequest()
+      const { wrapper } = createShallowMountWrapper({
+        makeRequest,
+        space: mock<SpaceResource>({ driveType: 'project' }),
+        isReadOnly: true,
+        isProcessing: true
+      })
+      await flushPromises()
+
+      await wrapper.setProps({ isReadOnly: false, isProcessing: false })
+      await flushPromises()
+
+      expect(getViewModes(makeRequest)).toEqual(['view', 'view'])
+    })
+
+    it('loads the app once the processing finished after the server refused the file', async () => {
+      const makeRequest = vi
+        .fn()
+        .mockResolvedValueOnce({ status: 425 })
+        .mockResolvedValue({ ok: true, status: 200, data: providerSuccessResponseGet })
+      const { wrapper } = createShallowMountWrapper({
+        makeRequest,
+        isReadOnly: true,
+        isProcessing: true
+      })
+      await flushPromises()
+      expect(useMessages().showErrorMessage).toHaveBeenCalledTimes(1)
+      expect(wrapper.find('iframe').exists()).toBe(false)
+
+      await wrapper.setProps({ isProcessing: false })
+      await flushPromises()
+
+      expect(getViewModes(makeRequest)).toEqual(['read', 'read'])
+      expect(wrapper.find('iframe').attributes('src')).toBe(appUrl)
+    })
+
+    it('ignores the edit button of the app while processing', async () => {
+      const makeRequest = successfulRequest()
+      const { wrapper } = createShallowMountWrapper({
+        makeRequest,
+        isReadOnly: true,
+        isProcessing: true
+      })
+      await flushPromises()
+
+      sendEditMessage(wrapper)
+      await flushPromises()
+
+      expect(getViewModes(makeRequest)).toEqual(['read'])
+      expect(useMessages().showErrorMessage).not.toHaveBeenCalled()
+      wrapper.unmount()
+    })
+
+    it('switches to write mode via the edit button of the app otherwise', async () => {
+      const makeRequest = successfulRequest()
+      const { wrapper } = createShallowMountWrapper({
+        makeRequest,
+        space: mock<SpaceResource>({ driveType: 'project' })
+      })
+      await flushPromises()
+
+      sendEditMessage(wrapper)
+      await flushPromises()
+
+      expect(getViewModes(makeRequest)).toEqual(['view', 'write'])
+      wrapper.unmount()
+    })
+  })
 })
 
 function createShallowMountWrapper({
   makeRequest = vi.fn().mockResolvedValue({ status: 200 }),
   appName = 'example-app',
   isDark = false,
-  isMobile = false
+  isMobile = false,
+  space = null,
+  isReadOnly = false,
+  isProcessing = false
 }: {
   makeRequest?: RequestResult['makeRequest']
   appName?: string
   isDark?: boolean
   isMobile?: boolean
+  space?: SpaceResource
+  isReadOnly?: boolean
+  isProcessing?: boolean
 } = {}) {
   vi.mocked(useIsMobile).mockReturnValue({
     isMobile: computed(() => isMobile),
@@ -209,9 +358,10 @@ function createShallowMountWrapper({
   return {
     wrapper: shallowMount(App, {
       props: {
-        space: null,
+        space,
         resource: mock<Resource>(),
-        isReadOnly: false
+        isReadOnly,
+        isProcessing
       },
       global: {
         plugins: [
