@@ -18,6 +18,10 @@ export interface SortField {
   sortable?: MaybeRef<boolean | Function | string>
   sortDir?: MaybeRef<SortDir>
   label?: string
+  /**
+   * What the sort directions mean for this field, e.g. "Old to new". Untranslated, like the label.
+   */
+  sortDirLabels?: Record<SortDir, string>
 }
 
 export interface SortOptions<T extends object> {

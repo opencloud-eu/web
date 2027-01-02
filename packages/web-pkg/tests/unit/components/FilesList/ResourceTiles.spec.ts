@@ -1,15 +1,15 @@
 import { defaultComponentMocks, defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import ResourceTiles from '../../../../src/components/FilesList/ResourceTiles.vue'
+import SortFilterChip from '../../../../src/components/SortFilterChip.vue'
 import { filesSortFields } from '../../../../src/helpers/ui/sortFields'
 import { Resource, SpaceResource, extractDomSelector } from '@opencloud-eu/web-client'
 import { computed, nextTick, ref } from 'vue'
 import { useElementSize } from '@vueuse/core'
-import { createGettext } from 'vue3-gettext'
 import {
   useCanBeOpenedWithSecureView,
   ResourceIndicator
 } from '../../../../src/composables/resources'
-import { OcFilterChip } from '@opencloud-eu/design-system/components'
+import { SortDir } from '@opencloud-eu/design-system/helpers'
 import { resourceDragDataType, useResourcesStore } from '../../../../src'
 import { flushPromises } from '@vue/test-utils'
 
@@ -189,44 +189,17 @@ describe('ResourceTiles component', () => {
   })
 
   describe('sorting', () => {
-    it('renders the label of the first sort field as default', () => {
-      const { wrapper } = getWrapper({ props: { sortFields: filesSortFields.tiles } })
-      expect(wrapper.find('.oc-tiles-sort .oc-filter-chip-label').text()).toEqual(
-        filesSortFields.tiles[0].label
-      )
+    it('does not offer a sorting without sort fields', () => {
+      const { wrapper } = getWrapper()
+      expect(wrapper.findComponent(SortFilterChip).exists()).toBe(false)
     })
-    it('renders the label of the current sort field as default', () => {
-      const sortField = filesSortFields.tiles[2]
+    it('emits the sorting that has been picked', async () => {
       const { wrapper } = getWrapper({
-        props: {
-          sortFields: filesSortFields.tiles,
-          sortBy: sortField.name,
-          sortDir: sortField.sortDir
-        }
-      })
-      expect(wrapper.find('.oc-tiles-sort .oc-filter-chip-label').text()).toEqual(sortField.label)
-    })
-    it('translates the labels of the sort options', () => {
-      const { wrapper } = getWrapper({
-        props: { sortFields: filesSortFields.tiles },
-        stubs: { OcDrop: true },
-        translations: { de: { 'A-Z': 'A bis Z', 'Z-A': 'Z bis A' } }
-      })
-      expect(wrapper.find('.oc-tiles-sort .oc-filter-chip-label').text()).toEqual('A bis Z')
-      const options = wrapper.findAll('.oc-tiles-sort-filter-chip-item')
-      expect(options[0].text()).toEqual('A bis Z')
-      expect(options[1].text()).toEqual('Z bis A')
-    })
-    it('emits the "sort"-event', async () => {
-      const { wrapper } = getWrapper({
-        props: { sortFields: filesSortFields.tiles },
+        props: { sortFields: filesSortFields.tiles, sortBy: 'name', sortDir: SortDir.Asc },
         stubs: { OcDrop: true }
       })
-      const filterChip = wrapper.findComponent<typeof OcFilterChip>({ name: 'oc-filter-chip' })
-      await filterChip.trigger('click')
-      const sortItem = filterChip.findAll('.oc-tiles-sort-filter-chip-item')
-      await sortItem[1].trigger('click')
-      expect(wrapper.emitted('sort')).toBeTruthy()
+      await wrapper.find('.oc-tiles-sort .sort-filter-chip-field').trigger('click')
+      expect(wrapper.emitted('sort')).toEqual([[{ sortBy: 'name', sortDir: SortDir.Desc }]])
     })
   })
   describe('drag and drop', () => {
@@ -533,8 +506,7 @@ describe('ResourceTiles component', () => {
     stubs = {},
     canBeOpenedWithSecureView = true,
     deleteQueue = [],
-    selectedIds = [],
-    translations
+    selectedIds = []
   }: {
     props?: Record<string, unknown>
     slots?: Record<string, string>
@@ -542,7 +514,6 @@ describe('ResourceTiles component', () => {
     canBeOpenedWithSecureView?: boolean
     deleteQueue?: string[]
     selectedIds?: string[]
-    translations?: Record<string, Record<string, string>>
   } = {}) {
     const mocks = defaultComponentMocks()
 
@@ -563,15 +534,11 @@ describe('ResourceTiles component', () => {
         global: {
           plugins: [
             ...defaultPlugins({
-              gettext: !translations,
               piniaOptions: {
                 resourcesStore: { deleteQueue, selectedIds },
                 spacesState: { spaces: spacesResources }
               }
-            }),
-            ...(translations
-              ? [createGettext({ translations, defaultLanguage: 'de', silent: true })]
-              : [])
+            })
           ],
           mocks: mocks,
           provide: mocks,

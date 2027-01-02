@@ -1,6 +1,7 @@
 import { defaultPlugins, mount } from '@opencloud-eu/web-test-helpers'
 import { flushPromises } from '@vue/test-utils'
 import OcFilterChip from './OcFilterChip.vue'
+import OcIcon from '../OcIcon/OcIcon.vue'
 import { useGettext } from 'vue3-gettext'
 
 vi.mock('vue3-gettext', async (importOriginal) => {
@@ -55,11 +56,36 @@ describe('OcFilterChip', () => {
     expect(document.activeElement).toBe(wrapper.find(selectors.filterChipBtn).element)
     wrapper.unmount()
   })
+  describe('icon slot', () => {
+    const slots = { icon: '<i class="custom-icon" />' }
+
+    it('replaces the arrow of the chip', () => {
+      const { wrapper } = getWrapper({ slots })
+      expect(wrapper.find('.custom-icon').exists()).toBe(true)
+      expect(getIconNames(wrapper)).not.toContain('arrow-down-s')
+    })
+    it('shows the arrow by default', () => {
+      const { wrapper } = getWrapper()
+      expect(getIconNames(wrapper)).toContain('arrow-down-s')
+    })
+    it('is not shown while the filter is active', () => {
+      const { wrapper } = getWrapper({ props: { selectedItemNames: ['Einstein'] }, slots })
+      expect(wrapper.find('.custom-icon').exists()).toBe(false)
+    })
+  })
   describe('accessible names', () => {
     it('names the chip after the filter and its selection', () => {
       const { wrapper } = getWrapper({ props: { selectedItemNames: ['Einstein', 'Marie'] } })
       expect(wrapper.find(selectors.filterChipBtn).attributes('aria-label')).toBe(
         'Users: Einstein +1'
+      )
+    })
+    it('adds the description of the selection to the chip name', () => {
+      const { wrapper } = getWrapper({
+        props: { selectedItemNames: ['Einstein'], selectionDescription: 'A to Z' }
+      })
+      expect(wrapper.find(selectors.filterChipBtn).attributes('aria-label')).toBe(
+        'Users: Einstein, A to Z'
       )
     })
     it('translates the chip name', () => {
@@ -103,14 +129,24 @@ describe('OcFilterChip', () => {
   })
 })
 
+const getIconNames = (wrapper: ReturnType<typeof getWrapper>['wrapper']) => {
+  return wrapper.findAllComponents(OcIcon).map((icon) => icon.props('name'))
+}
+
 const getWrapper = ({
   props = {},
+  slots = {},
   attachTo = undefined
-}: { props?: Record<string, unknown>; attachTo?: HTMLElement } = {}) => {
+}: {
+  props?: Record<string, unknown>
+  slots?: Record<string, string>
+  attachTo?: HTMLElement
+} = {}) => {
   return {
     wrapper: mount(OcFilterChip, {
       attachTo,
       props: { filterLabel: 'Users', selectedItemNames: [], ...props },
+      slots,
       global: { plugins: [...defaultPlugins()] }
     })
   }

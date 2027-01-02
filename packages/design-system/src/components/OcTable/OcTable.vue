@@ -29,10 +29,10 @@
               v-text="extractFieldTitle(field)"
             />
             <oc-icon
-              :name="sortDir === 'asc' ? 'arrow-down' : 'arrow-up'"
+              :name="sortDir === 'asc' ? 'arrow-up' : 'arrow-down'"
               fill-type="line"
               :class="{ 'sr-only': sortBy !== field.name }"
-              class="p-1 rounded-sm"
+              class="p-0.5 rounded-full bg-role-secondary-container [&_svg]:!fill-role-on-secondary-container"
               size-class="size-4"
             />
           </oc-button>
@@ -480,8 +480,7 @@ const handleSort = (field: FieldType) => {
   .oc-table-sticky .oc-table-header-cell {
     @apply bg-role-surface sticky z-10;
   }
-  .oc-table-hover tr:not(.oc-table-footer-row, .oc-table-header-row, .oc-table-highlighted):hover,
-  .oc-button-sort .oc-icon:hover {
+  .oc-table-hover tr:not(.oc-table-footer-row, .oc-table-header-row, .oc-table-highlighted):hover {
     @apply bg-role-surface-container;
   }
 }

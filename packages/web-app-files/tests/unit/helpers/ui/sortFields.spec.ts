@@ -11,7 +11,9 @@ function columns(fields: SortField[]) {
 }
 
 function options(fields: SortField[]) {
-  return fields.map(({ name, sortDir, label }) => `${name} ${sortDir} ${label}`)
+  return fields.map(({ name, sortDir, label, sortDirLabels }) => {
+    return `${name} ${sortDir} ${label}: ${sortDirLabels.asc} / ${sortDirLabels.desc}`
+  })
 }
 
 describe('sort fields', () => {
@@ -39,33 +41,25 @@ describe('sort fields', () => {
   })
 
   it.each([
-    { title: 'trash', preset: trashSortFields, tiles: ['name asc A-Z', 'name desc Z-A'] },
+    { title: 'trash', preset: trashSortFields, tiles: ['name asc Name: A to Z / Z to A'] },
     {
       title: 'trash overview',
       preset: trashOverviewSortFields,
       tiles: [
-        'name asc A-Z',
-        'name desc Z-A',
-        'indicators asc Contains deleted items first',
-        'indicators desc Empty first'
+        'name asc Name: A to Z / Z to A',
+        'indicators asc Status: Contains deleted items first / Empty first'
       ]
     },
     {
       title: 'spaces overview',
       preset: spacesOverviewSortFields,
       tiles: [
-        'name asc A-Z',
-        'name desc Z-A',
-        'totalQuota desc Most total quota',
-        'totalQuota asc Least total quota',
-        'usedQuota desc Most used quota',
-        'usedQuota asc Least used quota',
-        'remainingQuota desc Most remaining quota',
-        'remainingQuota asc Least remaining quota',
-        'indicators asc Enabled first',
-        'indicators desc Disabled first',
-        'mdate desc Recently modified',
-        'mdate asc Least recently modified'
+        'name asc Name: A to Z / Z to A',
+        'totalQuota desc Total quota: Small to large / Large to small',
+        'usedQuota desc Used quota: Small to large / Large to small',
+        'remainingQuota desc Remaining quota: Small to large / Large to small',
+        'indicators asc Status: Enabled first / Disabled first',
+        'mdate desc Modified: Old to new / New to old'
       ]
     }
   ])('offers the tiles options of the $title list', ({ preset, tiles }) => {

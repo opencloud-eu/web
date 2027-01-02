@@ -4,11 +4,11 @@ import { SortField } from '../../composables/sort'
 import { $gettext } from '../../utils/dummyGettext'
 
 /**
- * The sort fields of a list, per view mode. The labels of the tiles fields are untranslated,
- * the tiles view translates them when showing them.
+ * The sort fields of a list, per view mode. The tiles view needs labels for each of its fields
+ * and their directions. They are untranslated, the tiles view translates them when showing them.
  *
- * A list defines its preset where it's used. Only the sort fields, tiles options and presets
- * that several packages need live here.
+ * A list defines its preset where it's used. Only the sort fields and presets that several
+ * packages need live here.
  */
 export interface SortFieldsPreset {
   table: SortField[]
@@ -55,9 +55,39 @@ function sortableDisabled(disabled: boolean) {
   return Number(!!disabled)
 }
 
-export const nameSort: SortField = { name: 'name', sortable: true, sortDir: SortDir.Asc }
-const sizeSort: SortField = { name: 'size', sortable: true, sortDir: SortDir.Desc }
-export const mdateSort: SortField = { name: 'mdate', sortable: sortableDate, sortDir: SortDir.Desc }
+export const dateSortDirLabels: SortField['sortDirLabels'] = {
+  [SortDir.Asc]: $gettext('Old to new'),
+  [SortDir.Desc]: $gettext('New to old')
+}
+const sizeSortDirLabels: SortField['sortDirLabels'] = {
+  [SortDir.Asc]: $gettext('Small to large'),
+  [SortDir.Desc]: $gettext('Large to small')
+}
+
+export const nameSort: SortField = {
+  name: 'name',
+  label: $gettext('Name'),
+  sortable: true,
+  sortDir: SortDir.Asc,
+  sortDirLabels: {
+    [SortDir.Asc]: $gettext('A to Z'),
+    [SortDir.Desc]: $gettext('Z to A')
+  }
+}
+const sizeSort: SortField = {
+  name: 'size',
+  label: $gettext('Size'),
+  sortable: true,
+  sortDir: SortDir.Desc,
+  sortDirLabels: sizeSortDirLabels
+}
+export const mdateSort: SortField = {
+  name: 'mdate',
+  label: $gettext('Modified'),
+  sortable: sortableDate,
+  sortDir: SortDir.Desc,
+  sortDirLabels: dateSortDirLabels
+}
 const sdateSort: SortField = { name: 'sdate', sortable: sortableDate, sortDir: SortDir.Desc }
 const sharedWithSort: SortField = {
   name: 'sharedWith',
@@ -71,50 +101,48 @@ const sharedBySort: SortField = {
 }
 export const totalQuotaSort: SortField = {
   name: 'totalQuota',
+  label: $gettext('Total quota'),
   prop: 'spaceQuota.total',
   sortable: sortableTotalQuota,
-  sortDir: SortDir.Desc
+  sortDir: SortDir.Desc,
+  sortDirLabels: sizeSortDirLabels
 }
 export const usedQuotaSort: SortField = {
   name: 'usedQuota',
+  label: $gettext('Used quota'),
   prop: 'spaceQuota.used',
   sortable: true,
-  sortDir: SortDir.Desc
+  sortDir: SortDir.Desc,
+  sortDirLabels: sizeSortDirLabels
 }
 export const remainingQuotaSort: SortField = {
   name: 'remainingQuota',
+  label: $gettext('Remaining quota'),
   prop: 'spaceQuota.remaining',
   sortable: true,
-  sortDir: SortDir.Desc
+  sortDir: SortDir.Desc,
+  sortDirLabels: sizeSortDirLabels
 }
 export const disabledSort: SortField = {
   name: 'indicators',
+  label: $gettext('Status'),
   prop: 'disabled',
   sortable: sortableDisabled,
-  sortDir: SortDir.Asc
+  sortDir: SortDir.Asc,
+  sortDirLabels: {
+    [SortDir.Asc]: $gettext('Enabled first'),
+    [SortDir.Desc]: $gettext('Disabled first')
+  }
 }
-
-export const nameTiles: SortField[] = [
-  { ...nameSort, label: $gettext('A-Z'), sortDir: SortDir.Asc },
-  { ...nameSort, label: $gettext('Z-A'), sortDir: SortDir.Desc }
-]
-const sizeTiles: SortField[] = [
-  { ...sizeSort, label: $gettext('Largest'), sortDir: SortDir.Desc },
-  { ...sizeSort, label: $gettext('Smallest'), sortDir: SortDir.Asc }
-]
-export const mdateTiles: SortField[] = [
-  { ...mdateSort, label: $gettext('Recently modified'), sortDir: SortDir.Desc },
-  { ...mdateSort, label: $gettext('Least recently modified'), sortDir: SortDir.Asc }
-]
 
 /** Folders and other plain file lists like favorites and search results. */
 export const filesSortFields: SortFieldsPreset = {
   table: [nameSort, sizeSort, mdateSort],
-  tiles: [...nameTiles, ...sizeTiles, ...mdateTiles]
+  tiles: [nameSort, sizeSort, mdateSort]
 }
 
 /** Incoming and outgoing shares. */
 export const sharesSortFields: SortFieldsPreset = {
   table: [nameSort, sharedBySort, sharedWithSort, sdateSort],
-  tiles: nameTiles
+  tiles: [nameSort]
 }
