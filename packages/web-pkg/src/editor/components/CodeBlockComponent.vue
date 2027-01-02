@@ -1,6 +1,6 @@
 <template>
   <node-view-wrapper class="code-block">
-    <div class="text-editor-code-block-language" contenteditable="false">
+    <div v-if="!showDiagramOnly" class="text-editor-code-block-language" contenteditable="false">
       <oc-icon name="code-box" size="xsmall" fill-type="line" />
       <select
         v-model="selectedLanguageValue"
@@ -13,24 +13,33 @@
         </option>
       </select>
     </div>
-    <span :id="hintId" class="sr-only" contenteditable="false">
+    <span v-if="!showDiagramOnly" :id="hintId" class="sr-only" contenteditable="false">
       {{
         $gettext('Press Shift+Enter or press Enter three times in a row to exit the code block.')
       }}
     </span>
+    <!-- hidden visually only, the code is the text alternative of the diagram -->
     <pre
+      :class="{ 'sr-only': showDiagramOnly }"
       role="textbox"
-      :aria-label="$gettext('Code block')"
-      :aria-describedby="hintId"
+      :aria-label="showDiagramOnly ? $gettext('Mermaid diagram source') : $gettext('Code block')"
+      :aria-describedby="showDiagramOnly ? undefined : hintId"
       aria-multiline="true"
     ><code><node-view-content /></code></pre>
+    <mermaid-preview
+      v-if="isMermaid"
+      v-model:failed="isDiagramFailed"
+      :code="props.node.textContent"
+    />
   </node-view-wrapper>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { NodeViewContent, nodeViewProps, NodeViewWrapper } from '@tiptap/vue-3'
 import { useGettext } from 'vue3-gettext'
+import MermaidPreview from './MermaidPreview.vue'
+import { mermaidLanguage } from '../helpers/mermaid'
 
 const props = defineProps(nodeViewProps)
 const { $gettext } = useGettext()
@@ -80,6 +89,13 @@ const selectedLanguageValue = computed<string>({
 })
 
 const isReadonly = computed(() => props.editor.isEditable === false)
+
+const isMermaid = computed(() => selectedLanguage.value === mermaidLanguage)
+const isDiagramFailed = ref(false)
+// readers only get the code if the diagram can't be rendered at all
+const showDiagramOnly = computed(
+  () => isMermaid.value && isReadonly.value && !isDiagramFailed.value
+)
 </script>
 
 <style scoped>

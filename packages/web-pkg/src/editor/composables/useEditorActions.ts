@@ -12,7 +12,13 @@ import FilePickerModal from '../../components/Modals/FilePickerModal.vue'
 import EmojiPickerModal from '../../components/Modals/EmojiPickerModal.vue'
 import { arrayBufferToDataUrl, withoutExtension } from '../../helpers'
 import { TextEditorState } from '../types'
-import { requestLinkPanel, printEditorContent } from '../helpers'
+import {
+  requestLinkPanel,
+  printEditorContent,
+  mermaidLanguage,
+  mermaidTemplates,
+  type MermaidDiagramType
+} from '../helpers'
 import { canInsertImageAt, supportedImageMimeTypes } from '../extensions/imageFileHandler'
 import TextEditorSearchAndReplacePanel from '../components/TextEditorSearchAndReplacePanel.vue'
 import TextEditorTableSizeSelector from '../components/TextEditorTableSizeSelector.vue'
@@ -581,6 +587,55 @@ export function useEditorActions(state: TextEditorState) {
     showInToolbar: false
   })
 
+  const insertMermaidDiagram = (editor: Editor, type: MermaidDiagramType, range?: Range) => {
+    const chain = editor.chain().focus()
+    if (range) {
+      chain.deleteRange(range)
+    }
+    chain
+      .insertContent({
+        type: 'codeBlock',
+        attrs: { language: mermaidLanguage },
+        content: [{ type: 'text', text: mermaidTemplates[type] }]
+      })
+      .run()
+  }
+
+  const mermaidDiagram = (): EditorAction => {
+    const templates: { type: MermaidDiagramType; title: string }[] = [
+      { type: 'flowchart', title: $gettext('Flowchart') },
+      { type: 'sequence', title: $gettext('Sequence diagram') },
+      { type: 'class', title: $gettext('Class diagram') },
+      { type: 'state', title: $gettext('State diagram') },
+      { type: 'entity-relationship', title: $gettext('Entity relationship diagram') },
+      { type: 'gantt', title: $gettext('Gantt chart') },
+      { type: 'pie', title: $gettext('Pie chart') },
+      { type: 'journey', title: $gettext('User journey') },
+      { type: 'mindmap', title: $gettext('Mind map') },
+      { type: 'timeline', title: $gettext('Timeline') }
+    ]
+    const canInsert = (editor: Editor) => !editor.state.selection.$from.parent.type.spec.code
+
+    return {
+      id: 'mermaid-diagram',
+      title: $gettext('Mermaid diagram'),
+      description: $gettext('Insert a diagram from a template'),
+      icon: 'flow-chart',
+      iconFillType: 'line',
+      keywords: ['mermaid', 'diagram', 'chart', 'flowchart', 'graph'],
+      isEnabled: canInsert,
+      childActions: templates.map(({ type, title }) => ({
+        id: `mermaid-diagram-${type}`,
+        title,
+        icon: 'flow-chart',
+        iconFillType: 'line',
+        isEnabled: canInsert,
+        toolbarAction: (editor) => insertMermaidDiagram(editor, type)
+      })),
+      slashCommandAction: ({ editor, range }) => insertMermaidDiagram(editor, 'flowchart', range)
+    }
+  }
+
   // List actions
   const bulletList = (): EditorAction => ({
     id: 'bullet-list',
@@ -1104,6 +1159,7 @@ export function useEditorActions(state: TextEditorState) {
     lineHeight,
     blockquote,
     codeBlock,
+    mermaidDiagram,
     // Lists
     bulletList,
     orderedList,

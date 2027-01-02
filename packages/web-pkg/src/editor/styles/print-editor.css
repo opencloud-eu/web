@@ -121,3 +121,10 @@ a {
   color: inherit;
   text-decoration: none;
 }
+
+.mermaid-diagram {
+  margin: 1em 0;
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
