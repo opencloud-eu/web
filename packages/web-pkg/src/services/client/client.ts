@@ -10,6 +10,7 @@ import { Language } from 'vue3-gettext'
 import { FetchEventSourceInit } from '@microsoft/fetch-event-source'
 import { sse } from '@opencloud-eu/web-client/sse'
 import { AuthStore, ConfigStore } from '../../composables'
+import { createGraphWebDav } from './graphWebDav'
 import { createVaultWebDav } from './vaultWebDav'
 
 const createFetchOptions = (
@@ -172,10 +173,11 @@ export class ClientService {
       },
       () => this.authStore.guestContextReady
     )
-    // Wrap the raw client so vault path/name translation happens
-    // transparently for every caller (clear-text in, clear-text out). It's a
-    // strict pass-through for any path that isn't inside a vault.
-    this.webDavClient = createVaultWebDav(client)
+    // Two wrappers, outside in: vault translation hands clear-text paths in and
+    // clear-text names out, below it the graph layer answers what graph can
+    // answer. The vault layer stays outermost so the graph requests carry the
+    // encrypted names the server stores.
+    this.webDavClient = createVaultWebDav(createGraphWebDav(client, () => this.graphClient))
   }
 
   private applyGuestCredentials<T extends InternalAxiosRequestConfig>(config: T): T {
