@@ -99,9 +99,30 @@ import { injectGeneratorMeta } from '../helpers/meta'
 // navigations (the delegated-auth callback redirects to /files/spaces/…,
 // which strips the original query string before the second config load).
 let cachedEmbedConfig: RawConfig['options']['embed'] | undefined
+let cachedHideLogo: boolean | undefined
+// the fingerprint of the server state the page was loaded with, see getLoadedFingerprint
+let loadedFingerprint: string | undefined
+// the ETag of the first config.json, see getLoadedEtag
+let loadedEtag: string | undefined
+
+/** Header of config.json with the fingerprint of the configuration and version of the server. */
+export const FINGERPRINT_HEADER = 'X-Web-Fingerprint'
+
+/**
+ * Returns the fingerprint of the configuration and version of the server the page was loaded
+ * with: the one of the first config.json. Later checks don't change it, the page keeps running
+ * the code and configuration it loaded.
+ */
+export const getLoadedFingerprint = () => loadedFingerprint
+
+/** Returns the ETag of the first config.json, so that the first check can get a 304. */
+export const getLoadedEtag = () => loadedEtag
 
 export const _resetEmbedConfigCache = () => {
   cachedEmbedConfig = undefined
+  cachedHideLogo = undefined
+  loadedFingerprint = undefined
+  loadedEtag = undefined
 }
 
 const getEmbedConfigFromQuery = (
@@ -172,6 +193,90 @@ const getEmbedConfigFromQuery = (
 }
 
 /**
+ * fetches the runtime configuration and adds the options of the query string (embed mode, hide-logo)
+ *
+ * @param path - path to main configuration
+ * @param token - access token, if any. config.json is public, so it isn't required
+ */
+export const fetchConfiguration = async ({
+  path,
+  token
+}: {
+  path: string
+  token?: string
+}): Promise<RawConfig> => {
+  const request = await fetch(path, {
+    headers: {
+      'X-Request-ID': crypto.randomUUID(),
+      ...(token && { Authorization: `Bearer ${token}` })
+    }
+  })
+  if (request.status !== 200) {
+    throw new Error(`config could not be loaded. HTTP status-code ${request.status}`)
+  }
+  loadedFingerprint ??= request.headers.get(FINGERPRINT_HEADER) || undefined
+  loadedEtag ??= request.headers.get('ETag') || undefined
+  return parseConfiguration(request)
+}
+
+/**
+ * fetches the runtime configuration only if it differs from the one with the given ETag.
+ * The server then answers with 304 and no body. config.json is public, so no token is sent.
+ *
+ * @param path - path to main configuration
+ * @param etag - ETag of the configuration fetched last, if any
+ * @returns the configuration, undefined if it hasn't changed, and its ETag
+ */
+export const fetchConfigurationIfChanged = async ({
+  path,
+  etag
+}: {
+  path: string
+  etag?: string
+}): Promise<{ rawConfig?: RawConfig; etag?: string; fingerprint?: string }> => {
+  const request = await fetch(path, {
+    headers: {
+      'X-Request-ID': crypto.randomUUID(),
+      ...(etag && { 'If-None-Match': etag })
+    },
+    // the server marks config.json as not cacheable, the ETag is handled here instead
+    cache: 'no-store'
+  })
+  const responseEtag = request.headers.get('ETag') || undefined
+  // also sent with 304: it tells whether the server runs another version or build
+  const fingerprint = request.headers.get(FINGERPRINT_HEADER) || undefined
+  if (request.status === 304) {
+    return { etag: responseEtag || etag, fingerprint }
+  }
+  if (request.status !== 200) {
+    throw new Error(`config could not be loaded. HTTP status-code ${request.status}`)
+  }
+  return { rawConfig: await parseConfiguration(request), etag: responseEtag, fingerprint }
+}
+
+const parseConfiguration = async (request: Response): Promise<RawConfig> => {
+  const data = await request.json().catch((error) => {
+    throw new Error(`config could not be parsed. ${error}`)
+  })
+
+  const rawConfig = RawConfigSchema.parse(data)
+
+  const embedConfigFromQuery = getEmbedConfigFromQuery(
+    rawConfig.options?.embed && Object.hasOwn(rawConfig.options.embed, 'enabled')
+  )
+
+  // read once: later loads may happen after a navigation that dropped the query string
+  cachedHideLogo ??= getQueryParam('hide-logo') === 'true'
+  rawConfig.options = {
+    ...rawConfig.options,
+    embed: { ...rawConfig.options?.embed, ...embedConfigFromQuery },
+    hideLogo: cachedHideLogo
+  }
+
+  return rawConfig
+}
+
+/**
  * fetch runtime configuration, this step is optional, all later steps can use a static
  * configuration object as well
  *
@@ -189,33 +294,7 @@ export const announceConfiguration = async ({
   configStore: ConfigStore
   token?: string
 }) => {
-  const request = await fetch(path, {
-    headers: {
-      'X-Request-ID': crypto.randomUUID(),
-      ...(token && { Authorization: `Bearer ${token}` })
-    }
-  })
-  if (request.status !== 200) {
-    throw new Error(`config could not be loaded. HTTP status-code ${request.status}`)
-  }
-
-  const data = await request.json().catch((error) => {
-    throw new Error(`config could not be parsed. ${error}`)
-  })
-
-  const rawConfig = RawConfigSchema.parse(data)
-
-  const embedConfigFromQuery = getEmbedConfigFromQuery(
-    rawConfig.options?.embed && Object.hasOwn(rawConfig.options.embed, 'enabled')
-  )
-
-  rawConfig.options = {
-    ...rawConfig.options,
-    embed: { ...rawConfig.options?.embed, ...embedConfigFromQuery },
-    hideLogo: getQueryParam('hide-logo') === 'true'
-  }
-
-  configStore.loadConfig(rawConfig)
+  configStore.loadConfig(await fetchConfiguration({ path, token }))
 }
 
 /**

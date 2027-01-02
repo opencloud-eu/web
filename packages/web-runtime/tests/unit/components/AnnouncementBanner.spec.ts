@@ -78,28 +78,69 @@ describe('Announcement component', () => {
     expect(wrapper.find('.announcement').exists()).toBe(true)
     expect(wrapper.find('.announcement').text()).toContain('Second')
   })
+
+  it.each([
+    ['removed', undefined],
+    ['disabled', { bannerText: '' }],
+    ['left without banner text', { bannerText: '', infoText: '# Details' }],
+    ['left without details', { bannerText: 'Maintenance' }]
+  ])('closes the open info dialog when the announcement is %s', async (_, next) => {
+    const { wrapper } = getWrapper({ bannerText: 'Maintenance', infoText: '# Details' })
+    const { removeModal } = useModals()
+
+    await wrapper.find('.announcement-text').trigger('click')
+    useConfigStore().options.announcement = next
+    await nextTick()
+
+    expect(removeModal).toHaveBeenCalledWith('announcement-modal')
+  })
+
+  it('keeps the open info dialog when the announcement only changes', async () => {
+    const { wrapper } = getWrapper({ bannerText: 'Maintenance', infoText: '# Details' })
+    const { removeModal } = useModals()
+
+    await wrapper.find('.announcement-text').trigger('click')
+    useConfigStore().options.announcement = { bannerText: 'Maintenance', infoText: '# Later' }
+    await nextTick()
+
+    expect(removeModal).not.toHaveBeenCalled()
+  })
+
+  it('does not close anything when no info dialog was opened', async () => {
+    getWrapper({ bannerText: 'Maintenance', infoText: '# Details' })
+    const { removeModal } = useModals()
+
+    useConfigStore().options.announcement = undefined
+    await nextTick()
+
+    expect(removeModal).not.toHaveBeenCalled()
+  })
 })
 
 function getWrapper(
   announcement?: { bannerText?: string; infoText?: string },
   { embedMode = false }: { embedMode?: boolean } = {}
 ) {
-  return {
-    wrapper: shallowMount(AnnouncementBanner, {
-      global: {
-        plugins: [
-          ...defaultPlugins({
-            piniaOptions: {
-              configState: {
-                options: {
-                  ...(announcement && { announcement }),
-                  embed: { enabled: embedMode }
-                }
+  const wrapper = shallowMount(AnnouncementBanner, {
+    global: {
+      plugins: [
+        ...defaultPlugins({
+          piniaOptions: {
+            configState: {
+              options: {
+                ...(announcement && { announcement }),
+                embed: { enabled: embedMode }
               }
             }
-          })
-        ]
-      }
-    })
-  }
+          }
+        })
+      ]
+    }
+  })
+  // the stubbed store returns nothing, the real one returns the modal with its id
+  vi.mocked(useModals().dispatchModal).mockImplementation((data) => ({
+    ...data,
+    id: 'announcement-modal'
+  }))
+  return { wrapper }
 }

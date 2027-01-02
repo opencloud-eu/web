@@ -41,8 +41,19 @@ export enum MESSAGE_TYPE {
   LINK_CREATED = 'link-created',
   LINK_REMOVED = 'link-removed',
   LINK_UPDATED = 'link-updated',
-  BACKCHANNEL_LOGOUT = 'backchannel-logout'
+  BACKCHANNEL_LOGOUT = 'backchannel-logout',
+  CLIENT_RELOAD = 'client-reload'
 }
+
+/**
+ * Pseudo event, fired when the stream is open: the first time, and again after the connection
+ * was lost, but not after a reconnect on purpose (language change). Listeners can catch up on
+ * events they may have missed before. Events of the server with the same name are ignored, so the
+ * two can't be mixed up.
+ */
+export const SSE_CONNECTED_EVENT = ':connected'
+
+const EVENT_STREAM_CONTENT_TYPE = 'text/event-stream'
 
 export class RetriableError extends Error {
   name = 'RetriableError'
@@ -56,6 +67,9 @@ export class SSEAdapter implements EventSource {
   private abortController: AbortController
   private eventListenerMap: Record<string, ((event: MessageEvent) => any)[]>
   private started = false
+  // set when the connection got lost, but not when it was closed on purpose
+  private wasDisconnected = false
+  private hasOpened = false
 
   readyState: number
   readonly withCredentials: boolean
@@ -90,30 +104,55 @@ export class SSEAdapter implements EventSource {
   private connect() {
     this.started = true
     this.readyState = this.CONNECTING
+    // an aborted controller can't close the next connection anymore
+    if (this.abortController.signal.aborted) {
+      this.abortController = new AbortController()
+    }
     return fetchEventSource(this.url, {
       openWhenHidden: true,
       signal: this.abortController.signal,
       fetch: this.fetchProvider.bind(this),
       // eslint-disable-next-line require-await
-      onopen: async () => {
+      onopen: async (response) => {
+        // e.g. a proxy answering with an error page, retried via onerror
+        const contentType = response.headers.get('content-type')
+        if (!response.ok || !contentType?.startsWith(EVENT_STREAM_CONTENT_TYPE)) {
+          throw new Error(
+            `Unexpected SSE response with status ${response.status} and content type ${contentType}`
+          )
+        }
+
+        this.readyState = this.OPEN
         const event = new Event('open')
         this.onopen?.bind(this)(event)
-        this.readyState = this.OPEN
+
+        if (this.wasDisconnected || !this.hasOpened) {
+          this.wasDisconnected = false
+          this.hasOpened = true
+          this.eventListenerMap[SSE_CONNECTED_EVENT]?.forEach((l) =>
+            l(new MessageEvent(SSE_CONNECTED_EVENT))
+          )
+        }
       },
       onmessage: (msg) => {
         const event = new MessageEvent('message', { data: msg.data })
         this.onmessage?.bind(this)(event)
 
         const type = msg.event
+        if (type === SSE_CONNECTED_EVENT) {
+          return
+        }
         const eventListeners = this.eventListenerMap[type]
         eventListeners?.forEach((l) => l(event))
       },
       onclose: () => {
         this.readyState = this.CLOSED
+        this.wasDisconnected = true
         throw new RetriableError()
       },
       onerror: (err) => {
         console.warn('SSE connection error, reconnecting...', err)
+        this.wasDisconnected = true
         const event = new CustomEvent('error', { detail: err })
         this.onerror?.bind(this)(event)
 

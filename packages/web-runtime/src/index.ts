@@ -29,9 +29,12 @@ import {
   announceAppProviderService,
   announceUpdates,
   announceGroupware,
-  announceCapabilities
+  announceCapabilities,
+  getLoadedFingerprint,
+  getLoadedEtag
 } from './container/bootstrap'
 import { applicationStore } from './container/store'
+import { createClientReload } from './container/clientReload'
 import { PublicSpaceResource } from '@opencloud-eu/web-client'
 import { loadCustomTranslations } from './helpers/customTranslations'
 import { preloadCoreTranslations } from './helpers/language'
@@ -183,8 +186,20 @@ export const bootstrapApp = async (configurationPath: string, appsReadyCallback:
 
   const { crash } = useAppCrash()
 
+  const clientReload = createClientReload({
+    configurationPath,
+    configStore,
+    messageStore: messagesStore,
+    themeStore: useThemeStore(),
+    uppyService: app.config.globalProperties.$uppyService,
+    loadedFingerprint: getLoadedFingerprint(),
+    loadedEtag: getLoadedEtag(),
+    language: gettext
+  })
+  clientReload.startFallbackChecks()
+
   function registerSSE() {
-    return registerSSEEventListeners({
+    const stopSSEListeners = registerSSEEventListeners({
       language: gettext,
       resourcesStore,
       spacesStore,
@@ -197,6 +212,12 @@ export const bootstrapApp = async (configurationPath: string, appsReadyCallback:
       authStore,
       router
     })
+    const stopClientReload = clientReload.registerSSE(clientService.sseAuthenticated)
+
+    return () => {
+      stopSSEListeners()
+      stopClientReload()
+    }
   }
 
   watch(
