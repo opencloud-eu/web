@@ -228,10 +228,7 @@ export default defineConfig(({ mode, command }) => {
         registrationHost,
         l10nChunks(),
         stubDesignSystemTranslations(),
-        lazyChunks(
-          ['tiptap-vendor', ...l10nGroups.map(({ name }) => name)],
-          [/\/pdfjs-dist\//, /\/node_modules\/(mermaid|@mermaid-js\/[^/]+)\//]
-        ),
+        lazyChunks(['tiptap-vendor', ...l10nGroups.map(({ name }) => name)], [/\/pdfjs-dist\//]),
         {
           name: '@opencloud-eu/vite-plugin-runtime-config',
           configureServer(server: ViteDevServer) {

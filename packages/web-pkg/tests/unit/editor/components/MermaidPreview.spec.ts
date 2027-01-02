@@ -4,11 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import MermaidPreview from '../../../../src/editor/components/MermaidPreview.vue'
 import { useThemeStore } from '../../../../src/composables/piniaStores'
+import { MermaidSandboxError } from '../../../../src/editor/helpers/mermaid'
 
 const renderMermaidMock = vi.fn()
-vi.mock('../../../../src/editor/helpers/mermaid', () => ({
-  renderMermaid: (...args: unknown[]) => renderMermaidMock(...args)
+const releaseSandboxMock = vi.fn()
+vi.mock('../../../../src/editor/helpers/mermaid', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../src/editor/helpers/mermaid')>()),
+  renderMermaid: (...args: unknown[]) => renderMermaidMock(...args),
+  retainMermaidSandbox: () => releaseSandboxMock
 }))
+
+function diagram(svg: string) {
+  return { src: `data:image/svg+xml,${svg}`, style: { width: '200px' } }
+}
 
 const announceMock = vi.fn()
 // exposes a spy as the announce method, so the tests can check what gets announced
@@ -39,12 +47,15 @@ function mountPreview(code: string, isDark = false) {
 describe('MermaidPreview', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    renderMermaidMock.mockImplementation((code: string) => Promise.resolve(`<svg>${code}</svg>`))
+    renderMermaidMock.mockImplementation((code: string) =>
+      Promise.resolve(diagram(`<svg>${code}</svg>`))
+    )
   })
 
   afterEach(() => {
     vi.useRealTimers()
     renderMermaidMock.mockReset()
+    releaseSandboxMock.mockReset()
     announceMock.mockReset()
   })
 
@@ -53,15 +64,30 @@ describe('MermaidPreview', () => {
     await flushPromises()
 
     expect(renderMermaidMock).toHaveBeenCalledWith('pie', { dark: false })
-    expect(wrapper.find('.text-editor-mermaid-diagram').html()).toContain('<svg>pie</svg>')
+    expect(wrapper.find('img').attributes('src')).toContain('<svg>pie</svg>')
     expect(wrapper.emitted('update:failed')).toBeUndefined()
   })
 
-  it('renders with the dark theme in dark mode', async () => {
-    mountPreview('pie', true)
+  it('shows the diagram as an image, never as part of the document', async () => {
+    const wrapper = mountPreview('pie')
     await flushPromises()
 
-    expect(renderMermaidMock).toHaveBeenCalledWith('pie', { dark: true })
+    const image = wrapper.find('img')
+    expect(image.attributes('alt')).toBe('')
+    expect(image.attributes('draggable')).toBe('false')
+    expect(image.attributes('style')).toContain('width: 200px')
+    expect(wrapper.find('svg').exists()).toBe(false)
+    expect(wrapper.find('iframe').exists()).toBe(false)
+  })
+
+  it('releases the sandbox when it gets unmounted', async () => {
+    const wrapper = mountPreview('pie')
+    await flushPromises()
+    expect(releaseSandboxMock).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+
+    expect(releaseSandboxMock).toHaveBeenCalledOnce()
   })
 
   it('debounces renders while the code changes', async () => {
@@ -77,7 +103,7 @@ describe('MermaidPreview', () => {
 
     expect(renderMermaidMock).toHaveBeenCalledTimes(2)
     expect(renderMermaidMock).toHaveBeenLastCalledWith('pie title AB', { dark: false })
-    expect(wrapper.find('.text-editor-mermaid-diagram').html()).toContain('pie title AB')
+    expect(wrapper.find('img').attributes('src')).toContain('pie title AB')
   })
 
   it('re-renders when the theme changes', async () => {
@@ -100,11 +126,20 @@ describe('MermaidPreview', () => {
     await flushPromises()
 
     expect(wrapper.find('.text-editor-mermaid-error').text()).toContain('Parse error on line 1')
-    const diagram = wrapper.find('.text-editor-mermaid-diagram')
-    expect(diagram.html()).toContain('<svg>pie</svg>')
-    expect(diagram.classes()).toContain('opacity-50')
+    expect(wrapper.find('img').attributes('src')).toContain('<svg>pie</svg>')
+    expect(wrapper.find('.text-editor-mermaid-diagram').classes()).toContain('opacity-50')
     // the last good diagram still counts as rendered
     expect(wrapper.emitted('update:failed')).toBeUndefined()
+  })
+
+  it('does not show the technical details of a sandbox failure', async () => {
+    renderMermaidMock.mockRejectedValue(new MermaidSandboxError('Failed to load mermaid (404)'))
+    const wrapper = mountPreview('pie')
+    await flushPromises()
+
+    expect(wrapper.find('.text-editor-mermaid-error').text()).toBe(
+      'The diagram could not be rendered.'
+    )
   })
 
   it('reports a failure while no diagram could be rendered', async () => {
@@ -115,7 +150,7 @@ describe('MermaidPreview', () => {
     expect(wrapper.emitted('update:failed')).toEqual([[true]])
     expect(wrapper.find('.text-editor-mermaid-diagram').isVisible()).toBe(false)
 
-    renderMermaidMock.mockResolvedValue('<svg>fixed</svg>')
+    renderMermaidMock.mockResolvedValue(diagram('<svg>fixed</svg>'))
     await wrapper.setProps({ code: 'pie' })
     vi.advanceTimersByTime(300)
     await flushPromises()
@@ -124,17 +159,17 @@ describe('MermaidPreview', () => {
   })
 
   it('ignores a render that finished after a newer one', async () => {
-    let resolveFirst: (svg: string) => void
+    let resolveFirst: (rendered: ReturnType<typeof diagram>) => void
     renderMermaidMock.mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
     const wrapper = mountPreview('pie')
 
     await wrapper.setProps({ code: 'pie title new' })
     vi.advanceTimersByTime(300)
     await flushPromises()
-    resolveFirst!('<svg>old</svg>')
+    resolveFirst!(diagram('<svg>old</svg>'))
     await flushPromises()
 
-    expect(wrapper.find('.text-editor-mermaid-diagram').html()).toContain('pie title new')
+    expect(wrapper.find('img').attributes('src')).toContain('pie title new')
   })
 
   it('hides the diagram from screen readers', async () => {
@@ -173,7 +208,7 @@ describe('MermaidPreview', () => {
     await wrapper.setProps({ code: 'pie o' })
     vi.advanceTimersByTime(300)
     await flushPromises()
-    renderMermaidMock.mockResolvedValue('<svg>fixed</svg>')
+    renderMermaidMock.mockResolvedValue(diagram('<svg>fixed</svg>'))
     await wrapper.setProps({ code: 'pie' })
     vi.advanceTimersByTime(300)
     await flushPromises()
