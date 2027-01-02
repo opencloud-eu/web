@@ -1,8 +1,23 @@
-import { navItems, routes } from '../../src/index'
-import { Ability } from '@opencloud-eu/web-client'
-import { AppNavigationItem, GlobalProperties } from '@opencloud-eu/web-pkg'
+import adminSettingsApp, { navItems, routes } from '../../src/index'
+import { unref } from 'vue'
+import { Ability, AbilityRule } from '@opencloud-eu/web-client'
+import { User } from '@opencloud-eu/web-client/graph/generated'
+import {
+  ActionExtension,
+  AppNavigationItem,
+  ClassicApplicationScript,
+  GlobalProperties,
+  useUserStore
+} from '@opencloud-eu/web-pkg'
+import {
+  defaultComponentMocks,
+  getComposableWrapper,
+  RouteLocation
+} from '@opencloud-eu/web-test-helpers'
 import { mock } from 'vitest-mock-extended'
 import { RouteRecordRaw } from 'vue-router'
+
+vi.mock('virtual:l10n/web-app-admin-settings', () => ({ default: {} }))
 
 const getAbilityMock = (hasPermission: boolean) => mock<Ability>({ can: () => hasPermission })
 const callableNavItems = navItems as (args: GlobalProperties) => AppNavigationItem[]
@@ -15,6 +30,35 @@ const callBeforeEnter = (ability: Ability, path: string) => {
 }
 
 describe('admin settings index', () => {
+  describe('user menu item', () => {
+    it('is registered for the user menu only', () => {
+      const { extensions } = getAppScript()
+
+      expect(extensions.find(({ id }) => id === 'app.admin-settings.menuItem')).toMatchObject({
+        type: 'action',
+        extensionPointIds: ['app.runtime.header.user-menu']
+      })
+      expect(extensions.some(({ type }) => type === 'appMenuItem')).toBe(false)
+    })
+    it.each(['Setting', 'Account', 'Group', 'Drive'] as const)(
+      'is visible with the permission to read every %s',
+      (subject) => {
+        const { menuItem } = getAppScript({ abilities: [{ action: 'read-all', subject }] })
+        expect(menuItem.action.isVisible()).toBe(true)
+      }
+    )
+    it('is hidden without admin permissions', () => {
+      const { menuItem } = getAppScript()
+      expect(menuItem.action.isVisible()).toBe(false)
+    })
+    it('is hidden without a user', () => {
+      const { menuItem } = getAppScript({
+        user: null,
+        abilities: [{ action: 'read-all', subject: 'Setting' }]
+      })
+      expect(menuItem.action.isVisible()).toBe(false)
+    })
+  })
   describe('navItems', () => {
     describe('general', () => {
       it.each([true, false])('should be enabled according to the permissions', (enabled) => {
@@ -112,3 +156,23 @@ describe('admin settings index', () => {
     })
   })
 })
+
+function getAppScript({
+  user = mock<User>({ id: '1' }),
+  abilities = []
+}: { user?: User; abilities?: AbilityRule[] } = {}) {
+  const mocks = defaultComponentMocks({ currentRoute: mock<RouteLocation>() })
+  let script: ClassicApplicationScript
+  getComposableWrapper(
+    () => {
+      useUserStore().user = user
+      script = adminSettingsApp.setup({ applicationConfig: {} })
+    },
+    { mocks, provide: mocks, pluginOptions: { abilities } }
+  )
+  const extensions = unref(script.extensions)
+  const menuItem = extensions.find(
+    ({ id }) => id === 'app.admin-settings.menuItem'
+  ) as ActionExtension
+  return { extensions, menuItem }
+}
