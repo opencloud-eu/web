@@ -13,9 +13,16 @@ export const sidebarNavMaxWidth = 395
 export const useSidebarNavStore = defineStore('sidebarNav', () => {
   /** the width in pixels, the user can drag the edge of the nav */
   const width = ref(sidebarNavMinWidth)
+  /** the widths of the apps with a default width of their own, by app id */
+  const appWidths = ref<Record<string, number>>({})
 
-  function setWidth(value: number) {
-    width.value = Math.round(clamp(value, sidebarNavMinWidth, sidebarNavMaxWidth))
+  function setWidth(value: number, appId?: string) {
+    const newWidth = Math.round(clamp(value, sidebarNavMinWidth, sidebarNavMaxWidth))
+    if (appId) {
+      appWidths.value = { ...appWidths.value, [appId]: newWidth }
+      return
+    }
+    width.value = newWidth
   }
 
   /** the nav items showing their expandable content, by their ids, see NavItem */
@@ -29,5 +36,5 @@ export const useSidebarNavStore = defineStore('sidebarNav', () => {
     expandedItemIds.value.delete(id)
   }
 
-  return { width, setWidth, expandedItemIds, setItemExpanded }
+  return { width, appWidths, setWidth, expandedItemIds, setItemExpanded }
 })

@@ -87,7 +87,7 @@ import {
   useConfigStore,
   useEmbedMode
 } from '@opencloud-eu/web-pkg'
-import { useSidebarNavStore } from '../../composables/sidebarNav'
+import { useSidebarNavWidth } from '../../composables/sidebarNav'
 import { useIsMobile } from '@opencloud-eu/design-system/composables'
 import { useCurrentAppName } from '../../composables/appName'
 import { useDragAutoScroll } from '../../composables/dragAutoScroll'
@@ -122,12 +122,12 @@ const dynamicExtensionPointBottom = computed<ExtensionPoint<CustomComponentExten
 
 // the user can drag the edge of the nav to make it wider, see SidebarNavResizeHandle. the mobile
 // nav renders this component as well and keeps its own width.
-const sidebarNavStore = useSidebarNavStore()
+const { width } = useSidebarNavWidth()
 const draggedWidth = computed(() => {
   if (unref(isTablet)) {
     return undefined
   }
-  return { minWidth: `${sidebarNavStore.width}px`, maxWidth: `${sidebarNavStore.width}px` }
+  return { minWidth: `${unref(width)}px`, maxWidth: `${unref(width)}px` }
 })
 
 // long content, e.g. expanded folder trees, scrolls while a drag rests near the top or bottom edge

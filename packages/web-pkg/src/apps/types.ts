@@ -142,6 +142,13 @@ export interface ApplicationInformation {
   extensions?: ApplicationFileExtension[]
   defaultExtension?: string
   translations?: Translations | ApplicationTranslationLoaders
+  sidebarNav?: {
+    /**
+     * the width the sidebar nav starts with in this app, the user can still drag it. the app keeps
+     * the width of its own, apart from the one the other apps share.
+     */
+    defaultWidth?: 'min' | 'max'
+  }
 }
 
 /**
