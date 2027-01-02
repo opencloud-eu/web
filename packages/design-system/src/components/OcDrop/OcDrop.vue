@@ -217,18 +217,26 @@ const resetDropSize = () => {
   Object.assign(unref(drop).style, { maxWidth: '', maxHeight: '' })
 }
 
+let moves = 0
+
 const show = async ({
   anchorElement = undefined,
-  noFocus = false
+  noFocus = false,
+  move = false
 }: {
   anchorElement?: HTMLElement | VirtualElement
   noFocus?: boolean
+  move?: boolean
 } = {}) => {
   if (unref(useBottomDrawer)) {
     unref(bottomDrawerRef).show()
     return
   }
   if (unref(isOpen)) {
+    if (move && anchorElement) {
+      moves++
+      await update({ anchorElement })
+    }
     return
   }
   showDrop({ anchorElement })
@@ -438,8 +446,12 @@ const handleDropClickOutside = async (event: Event) => {
   if (clickedOutsideDrop) {
     const clickedOnAnchor = getAnchorElement()?.contains(target)
     if (!clickedOnAnchor) {
+      const movesBefore = moves
       await awaitAnimationFrame()
-      hideDrop()
+      // the click outside can be the one that moved the drop
+      if (moves === movesBefore) {
+        hideDrop()
+      }
     }
   }
 }

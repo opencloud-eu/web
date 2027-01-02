@@ -195,6 +195,65 @@ describe('OcDrop', () => {
     })
   })
 
+  describe('shown again while open at another anchor', () => {
+    const first = { getBoundingClientRect: () => new DOMRect(1, 1) }
+    const second = { getBoundingClientRect: () => new DOMRect(2, 2) }
+    let outside: HTMLElement
+
+    const settle = async () => {
+      await flushPromises()
+      vi.runAllTimers()
+      await flushPromises()
+    }
+
+    const rightClickOutside = async (move: boolean) => {
+      const onHideDrop = vi.fn()
+      const wrapper = mount(Drop, {
+        props: { mode: 'manual', onHideDrop },
+        global: { plugins: defaultPlugins(), stubs: { teleport: false } },
+        attachTo: document.body
+      })
+      wrapper.vm.show({ anchorElement: first, noFocus: true })
+      await settle()
+      outside.addEventListener('contextmenu', () =>
+        wrapper.vm.show({ anchorElement: second, noFocus: true, move })
+      )
+      outside.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))
+      await settle()
+      return { wrapper, onHideDrop }
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.mocked(computePosition).mockResolvedValue({ x: 0, y: 0 } as ComputePositionReturn)
+      outside = document.createElement('div')
+      document.body.append(outside)
+    })
+
+    afterEach(() => {
+      outside.remove()
+      vi.useRealTimers()
+    })
+
+    it('moves there with move and closes on the next click outside', async () => {
+      const { wrapper, onHideDrop } = await rightClickOutside(true)
+      expect(vi.mocked(computePosition).mock.lastCall[0]).toBe(second)
+      expect(onHideDrop).not.toHaveBeenCalled()
+
+      outside.click()
+      await settle()
+      expect(onHideDrop).toHaveBeenCalledTimes(1)
+      wrapper.unmount()
+    })
+
+    it('stays where it is and closes without move', async () => {
+      const { wrapper, onHideDrop } = await rightClickOutside(false)
+      expect(vi.mocked(computePosition).mock.lastCall[0]).toBe(first)
+      expect(onHideDrop).toHaveBeenCalledTimes(1)
+      wrapper.unmount()
+    })
+  })
+
   it('hands focus back to the toggle when the drop closes', async () => {
     document.body.innerHTML = ''
     const wrapper = mount(
