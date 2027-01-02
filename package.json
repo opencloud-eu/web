@@ -58,7 +58,7 @@
     "license-checker-rseidelsohn": "5.0.1",
     "node-fetch": "3.3.2",
     "playwright": "^1.61.1",
-    "playwright-bdd": "^9.2.0",
+    "playwright-bdd": "^10.0.0",
     "playwright-core": "^1.61.1",
     "prettier": "3.10.3",
     "tailwindcss": "^4.2.2",
