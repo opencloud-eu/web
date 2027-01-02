@@ -20,7 +20,7 @@
           v-bind="attrs"
           :id="dropId"
           ref="drop"
-          class="oc-drop shadow-sm/10 rounded-xl bg-role-surface border border-role-surface-container-highest"
+          class="oc-drop shadow-sm/10 rounded-xl bg-role-surface border border-role-surface-container-highest font-normal"
           data-custom-key-bindings-disabled="true"
           :class="attrs?.class"
           :tabindex="-1"
