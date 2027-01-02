@@ -57,7 +57,6 @@
                 :dom-selector="shareDomSelector"
                 :existing-share-role="share.role"
                 :existing-share-permissions="share.permissions"
-                :is-locked="isLocked"
                 :is-external="isExternalShare"
                 class="files-collaborators-collaborator-role max-w-full"
                 mode="edit"
@@ -95,7 +94,6 @@
           :share-category="shareCategory"
           :can-edit="modifiable"
           :can-remove="removable"
-          :is-locked="isLocked"
           :shared-parent-route="sharedParentRoute"
           :access-details="accessDetails"
           @expiration-date-changed="shareExpirationChanged"
@@ -135,7 +133,6 @@ const {
   modifiable = false,
   removable = false,
   sharedParentRoute = null,
-  isLocked = false,
   isSpaceShare = false,
   filterTerm = ''
 } = defineProps<{
@@ -143,7 +140,6 @@ const {
   modifiable?: boolean
   removable?: boolean
   sharedParentRoute?: RouteLocationNamedRaw
-  isLocked?: boolean
   isSpaceShare?: boolean
   filterTerm?: string
 }>()
@@ -333,7 +329,10 @@ const saveShareChanges = async ({
   } catch (e) {
     console.error(e)
     showErrorMessage({
-      title: $gettext('Error while editing the share.'),
+      title:
+        e?.response?.status === 423
+          ? $gettext('Resource is temporarily locked, unable to manage share')
+          : $gettext('Error while editing the share.'),
       errors: [e]
     })
   }

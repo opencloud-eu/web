@@ -14,7 +14,7 @@ exports[`Collaborator ListItem component > share inheritance indicators > show w
         <!--v-if-->
         <div>
           <div class="flex flex-nowrap items-center">
-            <role-dropdown-stub existingsharerole="undefined" existingsharepermissions="" domselector="1" mode="edit" islocked="false" isexternal="false" class="files-collaborators-collaborator-role max-w-full"></role-dropdown-stub>
+            <role-dropdown-stub existingsharerole="undefined" existingsharepermissions="" domselector="1" mode="edit" isexternal="false" class="files-collaborators-collaborator-role max-w-full"></role-dropdown-stub>
           </div>
         </div>
       </div>
@@ -22,7 +22,7 @@ exports[`Collaborator ListItem component > share inheritance indicators > show w
     <div class="flex items-center justify-end">
       <!--v-if-->
       <oc-icon-stub name="folder-shared" fill-type="line" class="files-collaborators-collaborator-shared-via ms-1 p-1"></oc-icon-stub>
-      <edit-dropdown-stub accessdetails="[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object]" sharecategory="user" canedit="true" canremove="false" islocked="false" sharedparentroute="[object Object]" class="ms-1" data-testid="collaborator-edit"></edit-dropdown-stub>
+      <edit-dropdown-stub accessdetails="[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object],[object Object]" sharecategory="user" canedit="true" canremove="false" sharedparentroute="[object Object]" class="ms-1" data-testid="collaborator-edit"></edit-dropdown-stub>
     </div>
   </div>
 </div>"

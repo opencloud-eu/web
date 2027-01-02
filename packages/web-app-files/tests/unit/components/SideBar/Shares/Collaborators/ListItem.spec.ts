@@ -180,7 +180,7 @@ describe('Collaborator ListItem component', () => {
       const messagesStore = useMessages()
       expect(messagesStore.showErrorMessage).toHaveBeenCalled()
     })
-    it('reverts the displayed role to the saved one when saving fails', async () => {
+    it('keeps the saved role and explains a lock rejection', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined)
       const savedRole = mock<ShareRole>({ id: 'viewer', displayName: 'Can view', description: '' })
       const newRole = mock<ShareRole>({ id: 'editor', displayName: 'Can edit', description: '' })
@@ -192,7 +192,7 @@ describe('Collaborator ListItem component', () => {
         availableInternalShareRoles: [savedRole, newRole]
       })
       const sharesStore = useSharesStore()
-      vi.mocked(sharesStore.updateShare).mockRejectedValue(new Error())
+      vi.mocked(sharesStore.updateShare).mockRejectedValue({ response: { status: 423 } })
 
       const label = `${selectors.collaboratorRole} .files-recipient-role-select-btn .truncate`
       expect(wrapper.find(label).text()).toEqual('Can view')
@@ -204,6 +204,9 @@ describe('Collaborator ListItem component', () => {
       expect(sharesStore.updateShare).toHaveBeenCalled()
       // ... so the dropdown must show the previously saved role again, not the new one
       expect(wrapper.find(label).text()).toEqual('Can view')
+      expect(useMessages().showErrorMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Resource is temporarily locked, unable to manage share' })
+      )
     })
     it('keeps the new role if the role change succeeds but the space refresh fails', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined)

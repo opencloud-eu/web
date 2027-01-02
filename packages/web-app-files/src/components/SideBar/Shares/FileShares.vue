@@ -30,7 +30,6 @@
             :modifiable="isShareModifiable(collaborator)"
             :removable="isShareRemovable(collaborator)"
             :shared-parent-route="getSharedParentRoute(collaborator)"
-            :is-locked="resource.locked"
             @on-delete="deleteShareConfirmation"
           />
         </li>
@@ -245,7 +244,10 @@ const deleteShareConfirmation = (collaboratorShare: CollaboratorShare) => {
       } catch (error) {
         console.error(error)
         showErrorMessage({
-          title: $gettext('Failed to remove share'),
+          title:
+            error?.response?.status === 423
+              ? $gettext('Resource is temporarily locked, unable to manage share')
+              : $gettext('Failed to remove share'),
           errors: [error]
         })
       }

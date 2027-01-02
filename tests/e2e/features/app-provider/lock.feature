@@ -32,8 +32,8 @@ Feature: lock
     # checking that user cannot 'move', 'rename', 'delete' locked file
     And "Alice" should not be able to edit file "test.odt"
 
-    # checking that user cannot delete or change share of the locked file
-    And "Alice" should not be able to manage share of a file "test.odt" for user "Brian"
+    # A content lock does not prevent share changes.
+    And "Alice" should be able to manage share of a file "test.odt" for user "Brian"
 
     # checking that sharing and creating link of the locked file is possible
     And "Alice" creates a public link of following resource using the sidebar panel
@@ -43,11 +43,17 @@ Feature: lock
       | resource | recipient | type | role     | resourceType |
       | test.odt | Carol     | user | Can view | file         |
 
+    # The editor must release the lock after the owner revokes access.
+    When "Alice" removes following sharee
+      | resource | recipient |
+      | test.odt | Brian     |
+    And for "Alice" file "test.odt" should be locked
+
     # file-unlocked
     When "Brian" closes the file viewer
     Then "Alice" should get "file-unlocked" SSE event
     And for "Alice" file "test.odt" should not be locked
-    And "Alice" should be able to manage share of a file "test.odt" for user "Brian"
+    And "Alice" should be able to manage share of a file "test.odt" for user "Carol"
 
     And "Brian" logs out
     And "Alice" logs out

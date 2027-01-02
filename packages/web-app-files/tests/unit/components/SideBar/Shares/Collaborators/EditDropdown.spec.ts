@@ -22,11 +22,6 @@ describe('EditDropdown', () => {
       expect(wrapper.find(selectors.editBtn).exists()).toBeTruthy()
       expect(btn.props('disabled')).toBeFalsy()
     })
-    it('is being disabled when locked', () => {
-      const { wrapper } = getWrapper({ isLocked: true })
-      const btn = wrapper.findComponent<typeof OcButton>(selectors.editBtn)
-      expect(btn.props('disabled')).toBeTruthy()
-    })
   })
   describe('remove share action', () => {
     it('is being rendered when canRemove is true', () => {

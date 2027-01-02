@@ -78,6 +78,14 @@ describe('FileShares', () => {
       expect(wrapper.findAll('#files-collaborators-list li').length).toBe(collaborators.length)
       expect(wrapper.html()).toMatchSnapshot()
     })
+    it('allows share changes when the file has a content lock', () => {
+      const resource = mock<Resource>({ locked: true, isReceivedShare: () => false })
+      const { wrapper } = getWrapper({ collaborators, resource })
+      const item = wrapper.findComponent(CollaboratorListItem)
+      expect(item.props('modifiable')).toBe(true)
+      expect(item.props('removable')).toBe(true)
+      expect(item.attributes('islocked')).toBeUndefined()
+    })
     it('reacts on delete events', async () => {
       const { wrapper } = getWrapper({ collaborators })
       const { dispatchModal } = useModals()

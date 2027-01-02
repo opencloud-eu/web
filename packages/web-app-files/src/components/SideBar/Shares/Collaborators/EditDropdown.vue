@@ -2,13 +2,9 @@
   <div class="flex items-center">
     <oc-button
       :id="editShareBtnId"
-      v-oc-tooltip="dropButtonTooltip"
       class="collaborator-edit-dropdown-options-btn raw-hover-surface p-1"
-      :aria-label="
-        isLocked ? dropButtonTooltip : $gettext('Open context menu with share editing options')
-      "
+      :aria-label="$gettext('Open context menu with share editing options')"
       appearance="raw"
-      :disabled="isLocked"
     >
       <oc-icon name="more-2" />
     </oc-button>
@@ -81,7 +77,6 @@ const {
   canEdit,
   canRemove,
   accessDetails,
-  isLocked = false,
   sharedParentRoute = undefined
 } = defineProps<{
   expirationDate?: string
@@ -89,7 +84,6 @@ const {
   canEdit: boolean
   canRemove: boolean
   accessDetails: ContextualHelperDataListItem[]
-  isLocked?: boolean
   sharedParentRoute?: RouteLocationNamedRaw
 }>()
 
@@ -105,14 +99,6 @@ const expirationDateDrop = useTemplateRef<typeof OcDrop>('expirationDateDrop')
 const accessDetailsDrop = useTemplateRef<typeof OcInfoDrop>('accessDetailsDrop')
 
 const resource = inject<Ref<Resource>>('resource')
-
-const dropButtonTooltip = computed(() => {
-  if (isLocked) {
-    return $gettext('Resource is temporarily locked, unable to manage share')
-  }
-
-  return ''
-})
 
 const navigateToParentOption = computed<EditOption>(() => {
   return {
