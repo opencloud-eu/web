@@ -10,7 +10,7 @@
     :is-selected="isSelected"
     @expand="emit('expand', node)"
     @collapse="emit('collapse', node)"
-    @select="emit('select', node)"
+    @select="emit('select', node, $event)"
   >
     <item-content />
     <template v-if="isExpanded && children.length" #children>
@@ -23,7 +23,7 @@
         :setsize="children.length"
         @expand="emit('expand', $event)"
         @collapse="emit('collapse', $event)"
-        @select="emit('select', $event)"
+        @select="(child, mode) => emit('select', child, mode)"
       />
     </template>
   </oc-tree-item>
@@ -31,6 +31,7 @@
 
 <script setup lang="ts" generic="T">
 import { computed, onBeforeUnmount, unref, watch } from 'vue'
+import type { TreeSelectMode } from '../../helpers'
 import OcTreeItem from './OcTreeItem.vue'
 import { useTreeNodes } from './useTreeNodes'
 import { useTreeNodeItemProps } from './useTreeNodeItemProps'
@@ -45,7 +46,7 @@ const { node, level, posinset, setsize } = defineProps<{
 const emit = defineEmits<{
   (e: 'expand', node: T): void
   (e: 'collapse', node: T): void
-  (e: 'select', node: T): void
+  (e: 'select', node: T, mode: TreeSelectMode): void
 }>()
 
 const tree = useTreeNodes<T>()

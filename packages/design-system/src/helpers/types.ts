@@ -118,6 +118,11 @@ export type TreeNodeId = string | number
  * asked to load them again (`reload`).
  */
 export type TreeLoadReason = 'expand' | 'show' | 'reload'
+/**
+ * What a user asks for who selects an item of a tree: only that item (`only`), that item more or
+ * less (`toggle`, with Ctrl or Meta) or all items up to it (`range`, with Shift).
+ */
+export type TreeSelectMode = 'only' | 'toggle' | 'range'
 /** the names of the properties of a node that hold a value of the given type */
 export type TreeNodeKey<T, V> = {
   [K in keyof T & string]-?: T[K] extends V | undefined ? K : never
