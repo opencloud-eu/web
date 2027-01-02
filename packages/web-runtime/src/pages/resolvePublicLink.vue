@@ -115,6 +115,18 @@ const { getLinkTargetRoute } = useLinkTargetRoute()
 const loadedSpace = ref<PublicSpaceResource>()
 const isPasswordRequired = ref(false)
 
+/**
+ * The server blocks a password protected link for a while after too many wrong passwords. Another
+ * attempt, even with the correct password, doesn't help and a wrong one prolongs the block.
+ */
+function getBlockedLinkError() {
+  return new Error(
+    $gettext(
+      'This link is temporarily blocked after too many incorrect password attempts. Please try again later.'
+    )
+  )
+}
+
 const loadPublicSpaceTask = useTask(function* (signal) {
   try {
     loadedSpace.value = yield clientService.webdav.getFileInfo(
@@ -134,6 +146,9 @@ const loadPublicSpaceTask = useTask(function* (signal) {
     }
     if (err.statusCode === 404) {
       throw new Error($gettext('The resource could not be located, it may not exist anymore.'))
+    }
+    if (err.statusCode === 429) {
+      throw getBlockedLinkError()
     }
     throw err
   }
@@ -156,6 +171,9 @@ const verifyPasswordTask = useTask(function* (signal) {
     }
     if (e.statusCode === 404) {
       throw new Error($gettext('The resource could not be located, it may not exist anymore.'))
+    }
+    if (e.statusCode === 429) {
+      throw getBlockedLinkError()
     }
     console.error(e)
     return false
