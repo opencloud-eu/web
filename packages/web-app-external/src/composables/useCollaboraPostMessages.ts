@@ -30,6 +30,11 @@ interface CollaboraMessage {
   Values?: Record<string, unknown>
 }
 
+export interface CollaboraAccessToken {
+  token: string
+  ttl: string
+}
+
 // path of folder relative to baseFolder, null if it's outside of baseFolder
 function getSubfolderPath(baseFolder: string, folder: string): string | null {
   const base = urlJoin(baseFolder, { trailingSlash: true })
@@ -45,13 +50,15 @@ export function useCollaboraPostMessages({
   resource,
   appIframeRef,
   appName,
-  onClose
+  onClose,
+  refreshAccessToken
 }: {
   space: Ref<SpaceResource>
   resource: Ref<Resource>
   appName: Ref<string>
   appIframeRef: Ref<HTMLIFrameElement | null>
   onClose: () => void
+  refreshAccessToken: () => Promise<CollaboraAccessToken>
 }) {
   const { $gettext } = useGettext()
   const route = useRoute()
@@ -68,6 +75,8 @@ export function useCollaboraPostMessages({
   } = useMentionUsers({ space, resource })
 
   const mentionLabels = new Map<string, string>()
+  let isUnmounted = false
+  let refreshInFlight: Promise<void> | null = null
 
   // Collabora remote links
   const { handleUiGetPermanentLink } = useCollaboraRemoteLinks({
@@ -314,9 +323,46 @@ export function useCollaboraPostMessages({
   })
 
   onBeforeUnmount(() => {
+    isUnmounted = true
     window.removeEventListener('beforeunload', handleWindowBeforeUnload)
     notifyMentionedUsers()
   })
+
+  async function handleAppTokenExpiring(): Promise<void> {
+    if (isUnmounted) {
+      return
+    }
+    // Collabora repeats App_TokenExpiring until it receives a fresh token.
+    if (refreshInFlight) {
+      await refreshInFlight
+      return
+    }
+
+    const refresh = (async () => {
+      try {
+        const { token, ttl } = await refreshAccessToken()
+        if (isUnmounted) {
+          return
+        }
+        if (!token || !ttl) {
+          console.error('Collabora access token refresh returned no token or TTL')
+          return
+        }
+        postMessageToCollabora('Reset_Access_Token', { token, ttl })
+      } catch (e) {
+        console.error('Error refreshing Collabora access token', e)
+      }
+    })()
+
+    refreshInFlight = refresh
+    try {
+      await refresh
+    } finally {
+      if (refreshInFlight === refresh) {
+        refreshInFlight = null
+      }
+    }
+  }
 
   async function handlePostMessagesCollabora(event: MessageEvent): Promise<void> {
     if (!isMessageFromIframe(event, unref(appIframeRef))) {
@@ -332,6 +378,9 @@ export function useCollaboraPostMessages({
           break
         case 'Doc_ModifiedStatus':
           handleDocModifiedStatus(message)
+          break
+        case 'App_TokenExpiring':
+          await handleAppTokenExpiring()
           break
         case 'UI_Close':
           handleUiClose()

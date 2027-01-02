@@ -611,6 +611,171 @@ describe('useCollaboraPostMessages', () => {
       expect(consoleDebug).toHaveBeenCalled()
     })
   })
+
+  describe('App_TokenExpiring message', () => {
+    it('requests a new token and replies with Reset_Access_Token', async () => {
+      const postMessage = vi.fn()
+      const refreshAccessToken = vi.fn().mockResolvedValue({
+        token: 'new-token',
+        ttl: '1700000000000'
+      })
+      const { instance } = getWrapper({
+        appIframeRef: ref(createMockIframe(postMessage)),
+        refreshAccessToken
+      })
+
+      await instance.handlePostMessagesCollabora(
+        createMessageEvent({ MessageId: 'App_TokenExpiring', Values: { Timeout: 60_000 } })
+      )
+
+      expect(refreshAccessToken).toHaveBeenCalledOnce()
+      expect(getParsedPostMessageCalls(postMessage)).toContainEqual(
+        expect.objectContaining({
+          MessageId: 'Reset_Access_Token',
+          Values: { token: 'new-token', ttl: '1700000000000' }
+        })
+      )
+    })
+
+    it('shares one refresh between repeated events while it is in flight', async () => {
+      const postMessage = vi.fn()
+      let resolveRefresh!: (value: { token: string; ttl: string }) => void
+      const refreshAccessToken = vi.fn(
+        () =>
+          new Promise<{ token: string; ttl: string }>((resolve) => {
+            resolveRefresh = resolve
+          })
+      )
+      const { instance } = getWrapper({
+        appIframeRef: ref(createMockIframe(postMessage)),
+        refreshAccessToken
+      })
+      const message = { MessageId: 'App_TokenExpiring', Values: { Timeout: 60_000 } }
+
+      const first = instance.handlePostMessagesCollabora(createMessageEvent(message))
+      const second = instance.handlePostMessagesCollabora(createMessageEvent(message))
+      expect(refreshAccessToken).toHaveBeenCalledOnce()
+
+      resolveRefresh({ token: 'new-token', ttl: '1700000000000' })
+      await Promise.all([first, second])
+
+      const resets = getParsedPostMessageCalls(postMessage).filter(
+        (message) => message.MessageId === 'Reset_Access_Token'
+      )
+      expect(resets).toHaveLength(1)
+    })
+
+    it('starts a new refresh for an event after the previous one completed', async () => {
+      const postMessage = vi.fn()
+      const refreshAccessToken = vi
+        .fn()
+        .mockResolvedValueOnce({ token: 'first-token', ttl: '1700000000000' })
+        .mockResolvedValueOnce({ token: 'second-token', ttl: '1700086400000' })
+      const { instance } = getWrapper({
+        appIframeRef: ref(createMockIframe(postMessage)),
+        refreshAccessToken
+      })
+      const message = { MessageId: 'App_TokenExpiring', Values: { Timeout: 0 } }
+
+      await instance.handlePostMessagesCollabora(createMessageEvent(message))
+      await instance.handlePostMessagesCollabora(createMessageEvent(message))
+
+      expect(refreshAccessToken).toHaveBeenCalledTimes(2)
+      const resets = getParsedPostMessageCalls(postMessage).filter(
+        (message) => message.MessageId === 'Reset_Access_Token'
+      )
+      expect(resets.map(({ Values }) => Values)).toEqual([
+        { token: 'first-token', ttl: '1700000000000' },
+        { token: 'second-token', ttl: '1700086400000' }
+      ])
+    })
+
+    it('logs a failed refresh, sends no reset and retries on a later event', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const postMessage = vi.fn()
+      const refreshAccessToken = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce({ token: 'new-token', ttl: '1700000000000' })
+      const { instance } = getWrapper({
+        appIframeRef: ref(createMockIframe(postMessage)),
+        refreshAccessToken
+      })
+      const message = { MessageId: 'App_TokenExpiring', Values: { Timeout: 0 } }
+
+      await instance.handlePostMessagesCollabora(createMessageEvent(message))
+
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error refreshing Collabora access token',
+        expect.any(Error)
+      )
+      expect(
+        getParsedPostMessageCalls(postMessage).filter(
+          (message) => message.MessageId === 'Reset_Access_Token'
+        )
+      ).toHaveLength(0)
+
+      await instance.handlePostMessagesCollabora(createMessageEvent(message))
+
+      expect(refreshAccessToken).toHaveBeenCalledTimes(2)
+      expect(getParsedPostMessageCalls(postMessage)).toContainEqual(
+        expect.objectContaining({
+          MessageId: 'Reset_Access_Token',
+          Values: { token: 'new-token', ttl: '1700000000000' }
+        })
+      )
+    })
+
+    it.each([
+      { description: 'the token is empty', token: { token: '', ttl: '1700000000000' } },
+      { description: 'the ttl is empty', token: { token: 'new-token', ttl: '' } }
+    ])('does not reply when $description', async ({ token }) => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const postMessage = vi.fn()
+      const refreshAccessToken = vi.fn().mockResolvedValue(token)
+      const { instance } = getWrapper({
+        appIframeRef: ref(createMockIframe(postMessage)),
+        refreshAccessToken
+      })
+
+      await instance.handlePostMessagesCollabora(
+        createMessageEvent({ MessageId: 'App_TokenExpiring', Values: { Timeout: 0 } })
+      )
+
+      expect(consoleError).toHaveBeenCalled()
+      expect(
+        getParsedPostMessageCalls(postMessage).filter(
+          (message) => message.MessageId === 'Reset_Access_Token'
+        )
+      ).toHaveLength(0)
+    })
+
+    it('does not reply after unmount when an in-flight refresh resolves', async () => {
+      let resolveRefresh!: (value: { token: string; ttl: string }) => void
+      const postMessage = vi.fn()
+      const refreshAccessToken = vi.fn(
+        () =>
+          new Promise<{ token: string; ttl: string }>((resolve) => {
+            resolveRefresh = resolve
+          })
+      )
+      const { wrapper, instance } = getWrapper({
+        appIframeRef: ref(createMockIframe(postMessage)),
+        refreshAccessToken
+      })
+
+      const pending = instance.handlePostMessagesCollabora(
+        createMessageEvent({ MessageId: 'App_TokenExpiring', Values: { Timeout: 60_000 } })
+      )
+      expect(refreshAccessToken).toHaveBeenCalledOnce()
+
+      wrapper.unmount()
+      resolveRefresh({ token: 'new-token', ttl: '1700000000000' })
+      await pending
+
+      expect(postMessage).not.toHaveBeenCalled()
+    })
+  })
 })
 
 function getWrapper({
@@ -624,12 +789,17 @@ function getWrapper({
       storageId: 'storage-1'
     })
   ),
-  mocks = defaultComponentMocks()
+  mocks = defaultComponentMocks(),
+  refreshAccessToken = vi.fn().mockResolvedValue({
+    token: 'refreshed-token',
+    ttl: '1700000000000'
+  })
 }: {
   appIframeRef?: Ref<HTMLIFrameElement | null>
   space?: Ref<SpaceResource>
   resource?: Ref<Resource>
   mocks?: ReturnType<typeof defaultComponentMocks>
+  refreshAccessToken?: () => Promise<{ token: string; ttl: string }>
 } = {}) {
   let instance!: ReturnType<typeof useCollaboraPostMessages>
   const onClose = vi.fn()
@@ -642,7 +812,8 @@ function getWrapper({
         resource,
         appIframeRef,
         appName: ref('Collabora'),
-        onClose
+        onClose,
+        refreshAccessToken
       })
     },
     {
