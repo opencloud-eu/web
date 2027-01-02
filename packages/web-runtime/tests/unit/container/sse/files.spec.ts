@@ -558,6 +558,24 @@ describe('file events', () => {
       expect(mocks.clientService.webdav.getFileInfo).toHaveBeenCalled()
       expect(mocks.resourcesStore.upsertResource).toHaveBeenCalled()
     })
+    it('resolves the path of the resource before loading it', async () => {
+      const resourceToLock = mock<Resource>({ id: 'file1', storageId: 'space1' })
+      const mocks = getMocks({ resources: [resourceToLock] })
+      const { getFileInfo, getPathForFileId } = mocks.clientService.webdav
+      getPathForFileId.mockResolvedValue('/folder/file1.txt')
+
+      await onSSEFileLockingEvent({
+        sseData: mock<EventSchemaType>({ itemid: resourceToLock.id }),
+        ...mocks
+      })
+
+      expect(getPathForFileId).toHaveBeenCalledWith(resourceToLock.id)
+      expect(getFileInfo).toHaveBeenCalledTimes(1)
+      expect(getFileInfo).toHaveBeenCalledWith(mocks.spacesStore.spaces[0], {
+        path: '/folder/file1.txt',
+        fileId: resourceToLock.id
+      })
+    })
     it('waits for a running folder load before updating the resource', async () => {
       const resourceToUnlock = mock<Resource>({
         id: 'file1',
@@ -981,6 +999,7 @@ describe('file events', () => {
           path: '/src/dest/fav.txt',
           parentFolderId: 'space1!dest'
         })
+        mocks.clientService.webdav.getPathForFileId.mockResolvedValue(movedResource.path)
         mocks.clientService.webdav.getFileInfo.mockResolvedValue(movedResource)
         const sseData = mock<EventSchemaType>({
           itemid: resourceToMove.id,
@@ -991,7 +1010,7 @@ describe('file events', () => {
         expect(mocks.clientService.webdav.getFileInfo).toHaveBeenCalledWith(
           mocks.spacesStore.spaces[0],
           {
-            path: '',
+            path: movedResource.path,
             fileId: resourceToMove.id
           }
         )
