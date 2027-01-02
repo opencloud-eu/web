@@ -180,6 +180,7 @@
             <oc-tag
               v-for="tag in getHiddenTags(item)"
               :key="tag"
+              v-oc-tooltip="getTagToolTip(tag)"
               :type="userContextReady ? 'router-link' : 'span'"
               v-bind="getTagComponentAttrs(tag)"
               draggable="false"
