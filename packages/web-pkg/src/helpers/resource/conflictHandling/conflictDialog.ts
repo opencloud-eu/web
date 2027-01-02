@@ -140,4 +140,33 @@ export class ConflictDialog {
       })
     })
   }
+
+  resolveMoveRemovingShares(sharedResources: Resource[]): Promise<boolean> {
+    const { dispatchModal } = useModals()
+    const count = sharedResources.length
+
+    return new Promise<boolean>((resolve) => {
+      dispatchModal({
+        title: this.$gettext('Remove shares and links?'),
+        message:
+          count === 1
+            ? this.$gettext(
+                '»%{name}« has shares or links. Moving it to another space removes them, they cannot be restored.',
+                { name: sharedResources[0].name }
+              )
+            : this.$ngettext(
+                '%{count} item has shares or links. Moving it to another space removes them, they cannot be restored.',
+                '%{count} items have shares or links. Moving them to another space removes them, they cannot be restored.',
+                count,
+                { count: count.toString() }
+              ),
+        confirmText: this.$gettext('Move'),
+        showCancelAction: true,
+        onCancel: () => {
+          resolve(false)
+        },
+        onConfirm: () => Promise.resolve(resolve(true))
+      })
+    })
+  }
 }

@@ -17,7 +17,8 @@ import {
   useFolderLink,
   useGetMatchingSpace,
   useModals,
-  useResourcesStore
+  useResourcesStore,
+  useSpacesStore
 } from '@opencloud-eu/web-pkg'
 import { useResourcesMove } from '../../resourcesMove'
 
@@ -26,6 +27,7 @@ export const useFileActionsMove = () => {
   const { $gettext } = useGettext()
   const { dispatchModal } = useModals()
   const resourcesStore = useResourcesStore()
+  const spacesStore = useSpacesStore()
   const { currentFolder } = storeToRefs(resourcesStore)
   const { getParentFolderLink } = useFolderLink()
   const { moveResources } = useResourcesMove()
@@ -43,8 +45,9 @@ export const useFileActionsMove = () => {
       return
     }
 
+    // the location picker posts a space root as plain JSON, without the methods of a space
     const targetSpace = isProjectSpaceResource(targetFolder)
-      ? targetFolder
+      ? spacesStore.getSpace(targetFolder.id) || targetFolder
       : getMatchingSpace(targetFolder)
 
     await moveResources({ resources: sourceResources, targetSpace, targetFolder })

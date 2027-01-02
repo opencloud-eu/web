@@ -17,7 +17,13 @@ import {
   useRouter,
   useVaultStore
 } from '@opencloud-eu/web-pkg'
-import { dirname, isShareSpaceResource, Resource, SpaceResource } from '@opencloud-eu/web-client'
+import {
+  dirname,
+  extractNodeId,
+  isShareSpaceResource,
+  Resource,
+  SpaceResource
+} from '@opencloud-eu/web-client'
 import { getUndoShortcutLabel } from '../useUndoMessage'
 import { useLocationGuard } from '../useLocationGuard'
 import { isFolderAbove, rebasePath } from '../../../helpers/path'
@@ -31,9 +37,18 @@ export type MovedResource = {
 
 export type UndoMoveActionOptions = {
   space: SpaceResource
+  targetSpace: SpaceResource
   targetFolder: Resource
   movedResources: MovedResource[]
   callback?: () => void
+}
+
+function isSameNode(fileId: string, otherFileId: string) {
+  if (fileId === otherFileId) {
+    return true
+  }
+  const nodeId = extractNodeId(fileId)
+  return !!nodeId && nodeId === extractNodeId(otherFileId)
 }
 
 export const useFileActionsUndoMove = () => {
@@ -71,7 +86,11 @@ export const useFileActionsUndoMove = () => {
     }
 
     if (unref(currentFolder)?.id === targetFolder.id) {
-      resourcesStore.removeResources(movedResources.map(({ moved }) => moved))
+      resourcesStore.removeResources(
+        resourcesStore.resources.filter(({ id }) =>
+          movedResources.some(({ moved }) => isSameNode(id, moved.id))
+        )
+      )
       return
     }
 
@@ -103,12 +122,13 @@ export const useFileActionsUndoMove = () => {
   // moving back is a move as well, others follow it like any other one, e.g. the folder trees
   function publishMovedBack(
     space: SpaceResource,
+    targetSpace: SpaceResource,
     movedResources: MovedResource[],
     movedBack: MovedResource[]
   ) {
     const transferData = movedResources.map<TransferData>(({ original, moved }) => ({
       resource: moved,
-      sourceSpace: space,
+      sourceSpace: targetSpace,
       targetSpace: space,
       targetFolder: {
         id: original.parentFolderId,
@@ -125,6 +145,7 @@ export const useFileActionsUndoMove = () => {
 
   async function undoMoveHandler({
     space,
+    targetSpace,
     targetFolder,
     movedResources,
     callback
@@ -139,14 +160,17 @@ export const useFileActionsUndoMove = () => {
       movedResources.map((movedResource) =>
         queue.add(async () => {
           const { original, moved } = movedResource
-          // something else may have taken the place of the moved resource meanwhile
-          const { fileId } = await webdav.getFileInfo(space, { path: moved.path })
-          if (fileId !== moved.fileId) {
+          // something else may have taken the place of the moved resource meanwhile. a resource
+          // moved into another space keeps its node id only.
+          const { fileId } = await webdav.getFileInfo(targetSpace, { path: moved.path })
+          if (!isSameNode(fileId, moved.fileId)) {
             throw new Error($gettext('»%{name}« has been replaced meanwhile', { name: moved.name }))
           }
           // no overwrite, the original location might be taken by now
-          await webdav.moveFiles(space, { path: moved.path }, space, { path: original.path })
-          vaultStore.moveEngine(space.id, moved.path, original.path)
+          await webdav.moveFiles(targetSpace, { path: moved.path }, space, { path: original.path })
+          if (targetSpace.id === space.id) {
+            vaultStore.moveEngine(space.id, moved.path, original.path)
+          }
           return movedResource
         })
       )
@@ -154,8 +178,8 @@ export const useFileActionsUndoMove = () => {
 
     const movedBack = results.filter((r) => r.status === 'fulfilled').map(({ value }) => value)
     if (movedBack.length) {
-      publishMovedBack(space, movedResources, movedBack)
-      await updateView({ space, targetFolder, movedResources: movedBack })
+      publishMovedBack(space, targetSpace, movedResources, movedBack)
+      await updateView({ space, targetSpace, targetFolder, movedResources: movedBack })
     }
 
     const errors = results.filter((r) => r.status === 'rejected').map(({ reason }) => reason)

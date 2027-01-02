@@ -220,6 +220,38 @@ Feature: Folder tree in the sidebar navigation
     And "Alice" logs out
 
 
+  Scenario: move files and folders into another space using the folder tree
+    Given "Alice" creates the following folders in personal space using API
+      | name   |
+      | drafts |
+    And "Alice" creates the following files into personal space using API
+      | pathToFile | content      |
+      | notes.txt  | some content |
+    And "Alice" logs in
+    When "Alice" drags the following resource from the files list using drag-drop
+      | resource  | to             |
+      | notes.txt | Spaces/mySpace |
+    And "Alice" drags the following resource from the folder tree using drag-drop
+      | resource        | to             |
+      | Personal/drafts | Spaces/mySpace |
+    Then "Alice" should see the following folder in the folder tree
+      | folder                |
+      | Spaces/mySpace/drafts |
+    And "Alice" should not see the following folder in the folder tree
+      | folder          |
+      | Personal/drafts |
+    And following resources should not be displayed in the files list for user "Alice"
+      | resource  |
+      | notes.txt |
+      | drafts    |
+    When "Alice" opens the folder "Spaces/mySpace" using the folder tree
+    Then following resources should be displayed in the files list for user "Alice"
+      | resource  |
+      | notes.txt |
+      | drafts    |
+    And "Alice" logs out
+
+
   Scenario: long names of folders and spaces get truncated in the folder tree
     Given "Alice" creates the following folders in personal space using API
       | name                                                                                                                                                                                       |
@@ -247,13 +279,11 @@ Feature: Folder tree in the sidebar navigation
     And "Alice" logs in
     When "Alice" opens folder "PARENT"
     Then "Alice" should not be able to drag the following resources from the files list using drag-drop
-      | resource | to              | message                               |
-      | file.txt | Spaces/mySpace  | Items can't be moved to another space |
-      | file.txt | Personal/PARENT | The items are already in this folder  |
+      | resource | to              | message                              |
+      | file.txt | Personal/PARENT | The items are already in this folder |
     And "Alice" should not be able to drag the following resources from the folder tree using drag-drop
-      | resource        | to                  | message                               |
-      | Personal/PARENT | Spaces/mySpace      | Items can't be moved to another space |
-      | Personal/PARENT | Personal/PARENT/sub | A folder can't be moved into itself   |
+      | resource        | to                  | message                             |
+      | Personal/PARENT | Personal/PARENT/sub | A folder can't be moved into itself |
     And "Alice" logs out
 
 

@@ -231,6 +231,59 @@ describe('useResourcesMove', () => {
     const { upsertResource } = useResourcesStore()
     expect(upsertResource).toHaveBeenCalledExactlyOnceWith(loaded)
   })
+  describe('moves into another space', () => {
+    it('follows the open folder into the space, without its id of the other space', async () => {
+      const currentFolder = { ...resource('b1', 'space-b', '/source/b1'), fileId: 'b1' } as Resource
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder })
+
+      await moveResources({ resources: [currentFolder], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({
+        successful: [{ ...currentFolder, path: '/target/b1' }],
+        failed: []
+      })
+
+      expect(mocks.$router.push).toHaveBeenCalledExactlyOnceWith({
+        params: { driveAliasAndItem: 'personal/a/target/b1' },
+        query: {}
+      })
+    })
+    it('replaces the row of a moved resource in search results with its new id', async () => {
+      const listed = resource('b1', 'space-b', '/source/b1')
+      const { moveResources, startWorker, mocks } = getWrapper({
+        resources: [listed],
+        routeName: 'files-common-search'
+      })
+      const loaded = resource('a-b1', 'space-a', '/target/b1')
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(loaded)
+
+      await moveResources({ resources: [listed], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({
+        successful: [{ ...listed, path: '/target/b1' }],
+        failed: []
+      })
+
+      const { removeResources, upsertResource } = useResourcesStore()
+      expect(removeResources).toHaveBeenCalledWith([listed])
+      expect(upsertResource).toHaveBeenCalledExactlyOnceWith(loaded)
+    })
+    it('lists a resource moved into the open folder, loaded by its path only', async () => {
+      const { moveResources, startWorker, mocks } = getWrapper({ currentFolder: targetFolder })
+      const moved = { ...resource('b1', 'space-b', '/source/b1'), fileId: 'b1' } as Resource
+      const loaded = resource('a-b1', 'space-a', '/target/b1')
+      mocks.$clientService.webdav.getFileInfo.mockResolvedValue(loaded)
+
+      await moveResources({ resources: [moved], targetSpace: spaceA, targetFolder })
+      await startWorker.mock.calls[0][1]({
+        successful: [{ ...moved, path: '/target/b1' }],
+        failed: []
+      })
+
+      expect(mocks.$clientService.webdav.getFileInfo).toHaveBeenCalledExactlyOnceWith(spaceA, {
+        path: '/target/b1'
+      })
+      expect(useResourcesStore().upsertResource).toHaveBeenCalledExactlyOnceWith(loaded)
+    })
+  })
   describe('folders dragged in a folder tree', () => {
     it('follows the open folder when a folder above it got moved', async () => {
       const currentFolder = {

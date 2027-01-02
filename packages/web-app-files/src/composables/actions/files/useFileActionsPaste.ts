@@ -95,6 +95,7 @@ export const useFileActionsPaste = () => {
           transferData,
           operationId,
           sourceSpace,
+          targetSpace,
           targetFolder,
           originalResources: resources,
           successful,

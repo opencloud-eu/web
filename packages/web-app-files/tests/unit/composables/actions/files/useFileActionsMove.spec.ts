@@ -16,7 +16,8 @@ import {
   useMessages,
   useModals,
   usePasteWorker,
-  useResourcesStore
+  useResourcesStore,
+  useSpacesStore
 } from '@opencloud-eu/web-pkg'
 
 vi.mock('@opencloud-eu/web-pkg', async (importOriginal) => ({
@@ -121,18 +122,21 @@ describe('useFileActionsMove', () => {
       it('navigates to the new location when the current folder is moved to a project space root', async () => {
         const currentFolder = getResource({ id: 'cf-1', fileId: 'cf-1', path: '/parent/source' })
         // the location picker posts its target as plain JSON, so a space root arrives without methods
-        const targetFolder = { id: 'space-1', driveType: 'project', path: '/' } as SpaceResource
+        const targetFolder = { id: 'space-2', driveType: 'project', path: '/' } as SpaceResource
+        const projectSpace = mock<SpaceResource>({ id: 'space-2', driveType: 'project' })
+        projectSpace.getDriveAliasAndItem.mockImplementation(({ path }) => `project${path}`)
         const { mocks, workerCallback } = await moveResources({
           currentFolder,
           targetFolder,
-          transferType: TransferType.MOVE
+          transferType: TransferType.MOVE,
+          spaces: [projectSpace]
         })
 
         await workerCallback({ successful: [{ ...currentFolder, path: '/source' }], failed: [] })
 
         expect(mocks.$router.push).toHaveBeenCalledWith({
-          params: { driveAliasAndItem: 'personal/source' },
-          query: { fileId: 'cf-1' }
+          params: { driveAliasAndItem: 'project/source' },
+          query: {}
         })
       })
 
@@ -394,7 +398,8 @@ async function moveResources({
   transferType,
   overwrite = false,
   searchLocation = false,
-  storeResources = []
+  storeResources = [],
+  spaces = []
 }: {
   currentFolder?: Resource
   resources?: Resource[]
@@ -403,6 +408,7 @@ async function moveResources({
   overwrite?: boolean
   searchLocation?: boolean
   storeResources?: Resource[]
+  spaces?: SpaceResource[]
 }) {
   let workerCallback: WorkerCallback
   const showResultMessage = vi.fn().mockReturnValue(mock<Message>())
@@ -438,6 +444,7 @@ async function moveResources({
     startWorker,
     searchLocation,
     storeResources,
+    spaces,
     setup: ({ actions }) => {
       const { dispatchModal } = useModals()
       unref(actions)[0].handler({ space: mock<SpaceResource>(), resources })
@@ -457,12 +464,14 @@ function getWrapper({
   searchLocation = false,
   startWorker = vi.fn(),
   storeResources = [],
+  spaces = [],
   setup
 }: {
   currentFolder?: Resource
   searchLocation?: boolean
   startWorker?: StartWorker
   storeResources?: Resource[]
+  spaces?: SpaceResource[]
   setup: (instance: ReturnType<typeof useFileActionsMove>) => Promise<void> | void
 }) {
   const routeName = searchLocation ? 'files-common-search' : 'files-spaces-generic'
@@ -485,6 +494,9 @@ function getWrapper({
     space,
     wrapper: getComposableWrapper(
       () => {
+        vi.mocked(useSpacesStore().getSpace).mockImplementation((id) =>
+          spaces.find((space) => space.id === id)
+        )
         const instance = useFileActionsMove()
         setup(instance)
       },

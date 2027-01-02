@@ -60,16 +60,36 @@ describe('useNavTreeDrop', () => {
         name: `drags out of ${routeName}`,
         options: { routeName, currentSpace: null as SpaceResource },
         event: undefined as DragEvent
-      })),
-      {
-        name: 'drags out of a share',
-        options: { currentSpace: shareSpace },
-        event: undefined
-      }
+      }))
     ])('ignores $name without a hint', ({ options, event }) => {
       const { drop } = getWrapper(options)
       expect(drop.isAllowed(event || getDragEvent())).toBe(false)
       expect(drop.notAllowedMessage(event || getDragEvent())).toBe('')
+    })
+    it('moves resources dragged out of a share, with paths relative to the share', async () => {
+      const share = { id: 'storage$owner!shared', driveType: 'share' } as SpaceResource
+      const personal = { id: 'storage$personal', driveType: 'personal' } as SpaceResource
+      // stored in the space of the owner, its path is the one in the share
+      const draggedResources = [{ ...folder('/target/a'), storageId: 'storage$personal' }]
+      const target = { ...folder('/target'), storageId: personal.id } as Resource
+      const { drop, moveResources } = getWrapper({
+        currentSpace: share,
+        targetSpace: personal,
+        draggedResources,
+        target
+      })
+
+      expect(drop.isAllowed(getDragEvent())).toBe(true)
+      await drop.handler(getDragEvent())
+
+      expect(moveResources).toHaveBeenCalledWith(
+        expect.objectContaining({ resources: draggedResources, sourceSpace: share })
+      )
+    })
+    it('refuses resources dragged out of a share of another storage provider', () => {
+      const { drop } = getWrapper({ currentSpace: shareSpace })
+      expect(drop.isAllowed(getDragEvent())).toBe(false)
+      expect(drop.notAllowedMessage(getDragEvent())).toBe("Items can't be moved to another space")
     })
   })
 

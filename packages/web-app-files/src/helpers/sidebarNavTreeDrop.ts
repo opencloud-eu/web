@@ -1,6 +1,7 @@
 import { dirname, Resource, SpaceResource } from '@opencloud-eu/web-client'
 import type { Language } from 'vue3-gettext'
 import { appDragDataTypePrefix } from '@opencloud-eu/design-system/helpers'
+import { canMoveBetweenSpaces } from '@opencloud-eu/web-pkg'
 import { isPathAtOrBelow, normalizePath } from './path'
 
 /** marks drags of folders out of the sidebar nav trees */
@@ -31,6 +32,7 @@ export type NavTreeDropRefusal =
  */
 export function getNavTreeDropRefusal({
   resources,
+  sourceSpace,
   areMovable,
   targetSpace,
   targetFolder,
@@ -38,6 +40,8 @@ export function getNavTreeDropRefusal({
 }: {
   /** the dragged resources, possibly of different folders and spaces */
   resources: Resource[]
+  /** the space of all resources, e.g. the open share they got dragged out of */
+  sourceSpace?: SpaceResource
   /** whether the move action allows moving the resources */
   areMovable: boolean
   targetSpace: SpaceResource
@@ -48,18 +52,24 @@ export function getNavTreeDropRefusal({
   if (!areMovable) {
     return 'notMovable'
   }
-  // moves into another space become copies. resources carry the id of the space they're stored in
-  // as storage id, like the location picker uses it.
-  if (resources.some(({ storageId }) => storageId !== targetSpace.id)) {
+  // resources carry the id of the space they're stored in as storage id, like the location picker
+  // uses it
+  const getSpaceId = ({ storageId }: Resource) => sourceSpace?.id ?? storageId
+  if (resources.some((resource) => !canMoveBetweenSpaces(getSpaceId(resource), targetSpace.id))) {
     return 'otherSpace'
   }
 
   const targetPath = normalizePath(targetFolder.path)
-  const isIntoItself = resources.some(({ path }) => isPathAtOrBelow(targetPath, path))
+  const isInTargetSpace = (resource: Resource) => getSpaceId(resource) === targetSpace.id
+  const isIntoItself = resources.some(
+    (resource) => isInTargetSpace(resource) && isPathAtOrBelow(targetPath, resource.path)
+  )
   if (isIntoItself) {
     return 'intoItself'
   }
-  if (resources.every(({ path }) => normalizePath(dirname(path)) === targetPath)) {
+  const isInTargetFolder = (resource: Resource) =>
+    isInTargetSpace(resource) && normalizePath(dirname(resource.path)) === targetPath
+  if (resources.every(isInTargetFolder)) {
     return 'sameFolder'
   }
   if (canUploadIntoTarget === null) {
